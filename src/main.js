@@ -1,3 +1,4 @@
+import {createTouchControls} from './touch-controls.js';
 import {createTerraceVisitor} from './terrace-visitor.js';
 import {createMaestroRoom,MAESTRO_POI} from './maestro.js';
 import {createSeasonDetails} from './seasons.js';
@@ -79,11 +80,22 @@ try{
 
 let frameBudgetTotal=0,frameBudgetCount=0,detailVegetationEnabled=true;
 let graphicsLevel=1,lastShadow=0,lastMusFrame=null,lastIdleFrame=0;
+const touch=createTouchControls(canvas,{
+ enabled:()=>ready&&started&&running,
+ look:lookAround,
+ action:()=>interact(true),
+ aim:()=>toggleScope(),
+ primary:()=>aimShot(),
+ pause:()=>pause(),
+});
 const qualityLabels={auto:'Calidad automática',alta:'Calidad alta',baja:'Modo fluido'};
 
 function pixelLimit(mus=false){
- const budget=mus?900000:quality==='alta'?2500000:quality==='baja'?900000:1600000;
- return Math.min(devicePixelRatio,quality==='alta'?1.5:1,Math.sqrt(budget/(innerWidth*innerHeight)));
+ const budget=touch
+  ? mus?280000:quality==='alta'?760000:quality==='baja'?180000:350000
+  : mus?900000:quality==='alta'?2500000:quality==='baja'?900000:1600000;
+ const {clientWidth:width,clientHeight:height}=canvas;
+ return Math.min(devicePixelRatio,quality==='alta'?1.5:1,Math.sqrt(budget/(width*height)));
 }
 function updateQualityLabel(){
  $('quality').textContent=qualityLabels[quality];
@@ -108,7 +120,7 @@ function tuneGraphics(rawDt){
  resetFrameBudget();
 }
 function updateShadows(time,mus){
- const enabled=!mus&&(quality==='alta'||quality==='auto'&&graphicsLevel>.64);
+ const enabled=!mus&&(quality==='alta'||!touch&&quality==='auto'&&graphicsLevel>.64);
  renderer.shadowMap.enabled=enabled;
  const interval=quality==='alta'?60:125;
  if(enabled&&time-lastShadow>=interval){
@@ -181,7 +193,7 @@ async function boot(){
 
   if(!window.WebGL2RenderingContext)throw new Error('Este navegador no ofrece WebGL 2. Prueba una versión reciente de Chrome, Edge o Firefox.');
 
-  renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(pixelLimit());renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;
+  renderer=new THREE.WebGLRenderer({canvas,antialias:!touch,powerPreference:'high-performance'});renderer.setPixelRatio(pixelLimit());renderer.setSize(canvas.clientWidth,canvas.clientHeight,false);renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;
 
   scene=new THREE.Scene();scene.background=new THREE.Color(0xc2d7dc);scene.fog=new THREE.FogExp2(0xcbd7d0,.0019);camera=new THREE.PerspectiveCamera(62,innerWidth/innerHeight,.08,1900);
 
@@ -282,7 +294,7 @@ async function boot(){
   }
   else if(!query.has('qa'))restoreSession();supplies.setSaveHandler(saveSession);
 
-  ready=true;$('loading').hidden=true;$('enter').disabled=false;$('enter-mus').disabled=false;$('enter-mus').hidden=plazaPreview;$('enter').textContent='Entrar al pueblo';$('map-subtitle').textContent='Calles y edificios sobre cartografía real';
+  ready=true;$('loading').hidden=true;$('enter').disabled=false;$('enter').textContent='Entrar al pueblo';$('map-subtitle').textContent='Calles y edificios sobre cartografía real';
 
   if(reviewView){if(reviewView.hour!==undefined)environment.set({hour:reviewView.hour,weather:reviewView.weather||'clear',cycle:false});teleport(reviewView.spawn);started=true;running=false;$('welcome').hidden=true;document.body.classList.add('review-capture');setupReviewUI();}
 
@@ -358,7 +370,7 @@ function movePlayer(point){
 function enterNiva(){
  activities.cancel();activities.equip('walk');keys.clear();mouseHeld=false;
  const point=niva.mount();avatar.visible=false;avatar.rotation.y=point.heading;movePlayer(point);yaw=point.heading+Math.PI;pitch=.34;distance=7.4;
- toast('Niva · W/S avanzar y frenar · A/D girar · Shift reductora · X mirar atrás · E bajar');
+ toast(touch?'Niva · Joystick para conducir · Mantén Freno para parar':'Niva · W/S avanzar y frenar · A/D girar · Shift reductora · X mirar atrás · E bajar');
 }
 function leaveNiva(forced=false){
  if(!forced&&Math.abs(niva.state().speed)>1){toast('Frena antes de bajar.');return false;}
@@ -372,8 +384,8 @@ function aimShot(){
  const p=body.translation();
  return activities.shoot({x:p.x,y:p.y-playerCenter,z:p.z},scopeActive);
 }
-function interact(){
- if(wantsScope())return aimShot();
+function interact(fromTouch=false){
+ if(wantsScope()&&!fromTouch)return aimShot();
  const previousAvatarPosition=avatar?.position.clone(),previousAvatarYaw=avatar?.rotation.y;
  if(!bike)return activities?.action();const p=body.translation(),feet={x:p.x,y:p.y-playerCenter,z:p.z};
  if(niva.driving()){leaveNiva();return;}
@@ -395,15 +407,24 @@ function interact(){
   const off=bike.dismount(feet);if(!off){toast('Busca un rellano más ancho para bajarte.');return;}
   body.setTranslation({x:off.x,y:off.y+playerCenter+.08,z:off.z},true);body.setNextKinematicTranslation({x:off.x,y:off.y+playerCenter+.08,z:off.z});velocityY=0;toast('Bici aparcada aquí. E para volver a montar.');
  }else if(bike.near(feet)){
-  const on=bike.mount(feet);if(!on)return;activities.cancel();activities.equip('walk');keys.delete('KeyE');body.setTranslation({x:on.x,y:on.y+playerCenter+.08,z:on.z},true);body.setNextKinematicTranslation({x:on.x,y:on.y+playerCenter+.08,z:on.z});yaw=on.heading+Math.PI;avatar.rotation.y=on.heading;velocityY=0;toast('Bici: W pedalear, S frenar, A/D girar, E bajarse.');
- }else return activities.action();
+  const on=bike.mount(feet);if(!on)return;activities.cancel();activities.equip('walk');keys.delete('KeyE');body.setTranslation({x:on.x,y:on.y+playerCenter+.08,z:on.z},true);body.setNextKinematicTranslation({x:on.x,y:on.y+playerCenter+.08,z:on.z});yaw=on.heading+Math.PI;avatar.rotation.y=on.heading;velocityY=0;toast(touch?'Bici · Joystick para pedalear y girar · Mantén Freno para parar':'Bici: W pedalear, S frenar, A/D girar, E bajarse.');
+ }else return activities.action({allowPrimary:!fromTouch});
  env.world.step();syncAvatar();if(previousAvatarPosition)avatarRig?.transition(previousAvatarPosition,bike.riding()?'mount':'dismount',previousAvatarYaw);avatarRig?.update(0,0,walkPhase,bike.riding()?bike.pose():activities?.pose());
 }
 
+function axisInput(positive,positiveArrow,negative,negativeArrow,touchValue=0){
+ const keyboard=Number(keys.has(positive)||keys.has(positiveArrow))-Number(keys.has(negative)||keys.has(negativeArrow));
+ return keyboard||touchValue;
+}
 function physics(dt,override){
 
  const old=body.translation();let dx=0,dz=0;
  const feetAtGate={x:old.x,y:old.y-playerCenter,z:old.z};
+ const forwardInput=axisInput('KeyW','ArrowUp','KeyS','ArrowDown',touch?.movement.forward);
+ const rightInput=axisInput('KeyD','ArrowRight','KeyA','ArrowLeft',touch?.movement.x);
+ const fast=keys.has('ShiftLeft')||keys.has('ShiftRight')||touch?.fast();
+ const brakeKey=keys.has('Space'),touchBrake=touch?.braking();
+ if(touch&&Math.abs(touch.movement.x)+Math.abs(touch.movement.forward)>.12&&barInterior.sitting())barInterior.stand();
  for(const gate of env.churchGates)gate.update(dt,feetAtGate);
  const gate=env.churchGates.find(gate=>gate.near(feetAtGate));
  const gateHint=$('church-gate-hint'),usable=gate&&running&&started&&!bike?.riding()&&!niva?.driving()&&$('map-panel').hidden&&$('credits').hidden;
@@ -419,28 +440,28 @@ function physics(dt,override){
   const low=keys.has('ShiftLeft')||keys.has('ShiftRight');
   let throttle=0;
   if(active){
-   throttle=(keys.has('KeyW')||keys.has('ArrowUp')?1:0)-(keys.has('KeyS')||keys.has('ArrowDown')||keys.has('Space')?1:0);
-   const steer=(keys.has('KeyD')||keys.has('ArrowRight')?1:0)-(keys.has('KeyA')||keys.has('ArrowLeft')?1:0);
-   yaw+=niva.move(dt,throttle,steer,low);
+   throttle=touchBrake?0:brakeKey&&forwardInput<=0?-1:forwardInput;
+   const steer=rightInput;
+   yaw+=niva.move(dt,throttle,steer,low,touchBrake);
   }
   const point=niva.state();avatar.rotation.y=point.heading;
   body.setNextKinematicTranslation({x:point.x,y:point.y+playerCenter+.08,z:point.z});env.world.step();syncAvatar();
   ambience?.update(dt,point,{active,yaw,weather:env.atmosphere,fire:activities?.fireState(),sound:activities?.audioEnabled(),inside:'car',vehicle:{speed:point.speed,throttle,low}});
-  networkSpeed=0;bikeHUD.hidden=!active;bikeHUD.textContent='Niva · '+Math.round(Math.abs(point.speed)*3.6)+' km/h · X mirar atrás · E bajar';return;
+  networkSpeed=0;bikeHUD.hidden=!active;bikeHUD.textContent='Niva · '+Math.round(Math.abs(point.speed)*3.6)+' km/h'+(touch?'':' · X mirar atrás · E bajar');return;
  }
 
  if(override){dx=override.x;dz=override.z;}
 
  else if(running&&$('map-panel').hidden&&$('credits').hidden){
 
-  const forward=(keys.has('KeyW')||keys.has('ArrowUp')?1:0)-(keys.has('KeyS')||keys.has('ArrowDown')?1:0),right=(keys.has('KeyD')||keys.has('ArrowRight')?1:0)-(keys.has('KeyA')||keys.has('ArrowLeft')?1:0);
+  const forward=forwardInput,right=rightInput;
 
   dx=-Math.sin(yaw)*forward+Math.cos(yaw)*right;dz=-Math.cos(yaw)*forward-Math.sin(yaw)*right;
 
  }
 
  const manual=Math.hypot(dx,dz);if(manual>.01)activities?.cancel();const auto=running&&started&&manual<.01?activities?.intent():null;if(auto){dx=auto.x;dz=auto.z;}
- let len=Math.hypot(dx,dz);let speed=auto?auto.speed:keys.has('ShiftLeft')||keys.has('ShiftRight')?5.7*(activities?.speedFactor()||1):3.0;
+ let len=Math.hypot(dx,dz);let speed=auto?auto.speed:fast?5.7*(activities?.speedFactor()||1):3.0;
 
  if(len>1){dx/=len;dz/=len;}
 
@@ -448,7 +469,7 @@ function physics(dt,override){
 
  const translation={x:dx*speed*dt,y:velocityY*dt,z:dz*speed*dt};
  if(bike?.riding()){
-  const on=running&&started&&$('map-panel').hidden&&$('credits').hidden,forward=(keys.has('KeyW')||keys.has('ArrowUp')?1:0)-(keys.has('KeyS')||keys.has('ArrowDown')||keys.has('Space')?1:0),steer=(keys.has('KeyD')||keys.has('ArrowRight')?1:0)-(keys.has('KeyA')||keys.has('ArrowLeft')?1:0),motion=bike.drive(on?dt:0,{forward,steer,fast:keys.has('ShiftLeft')||keys.has('ShiftRight')},{x:old.x,y:old.y-playerCenter,z:old.z});
+  const on=running&&started&&$('map-panel').hidden&&$('credits').hidden,forward=brakeKey&&forwardInput<=0?-1:forwardInput,steer=rightInput,motion=bike.drive(on?dt:0,{forward,steer,fast,braking:touchBrake},{x:old.x,y:old.y-playerCenter,z:old.z});
   translation.x=motion.x;translation.z=motion.z;speed=Math.abs(motion.speed);yaw+=motion.turn;avatar.rotation.y=bike.heading();
  }
 
@@ -477,14 +498,14 @@ function physics(dt,override){
 
  if(activities?.aiming())avatar.rotation.y=yaw+Math.PI;else{const facing=activities?.facing();if(facing!==null&&facing!==undefined)avatar.rotation.y=facing;}
  if(seatMotion)avatar.rotation.y=seatMotion.heading;
- syncAvatar();avatar.updateMatrixWorld(true);const at=body.translation(),active=running&&started&&$('map-panel').hidden&&$('credits').hidden;activities?.setHeld(active&&(keys.has('KeyE')||mouseHeld));activities?.setAimPitch(pitch-.12);activities?.setScoped(wantsScope());activities?.update(dt,{x:at.x,y:at.y-playerCenter,z:at.z},active,len>.01?speed:0);
+ syncAvatar();avatar.updateMatrixWorld(true);const at=body.translation(),active=running&&started&&$('map-panel').hidden&&$('credits').hidden;activities?.setHeld(active&&(keys.has('KeyE')||mouseHeld||touch?.held()));activities?.setAimPitch(pitch-.12);activities?.setScoped(wantsScope());activities?.update(dt,{x:at.x,y:at.y-playerCenter,z:at.z},active,len>.01?speed:0);
  const feet={x:at.x,y:at.y-playerCenter,z:at.z};photoMode?.updateStation(feet,active&&!bike.riding()&&!maestro.inside()&&!barInterior.inside()&&!cal5.inside());maestro.update(feet,active&&!bike.riding()&&!barInterior.inside()&&!cal5.inside());bike?.update(dt,feet,active,Math.hypot(corrected.x,corrected.z));
  ambience?.update(dt,feet,{active,yaw,weather:env.atmosphere,fire:activities?.fireState(),sound:activities?.audioEnabled(),inside:barInterior.inside()?'bar':cal5.inside()||maestro.inside()?'house':null});
  avatarRig?.update(active?dt:0,bike?.riding()?0:Math.hypot(corrected.x,corrected.z)/Math.max(dt,.001),walkPhase,bike?.riding()?bike.pose():barInterior.pose()||{...activities?.pose(),grounded});
  snowFootprints?.step(dt,avatarRig,{active:active&&!barInterior.inside()&&!cal5.inside()&&!maestro.inside(),grounded,riding:bike.riding(),moved:Math.hypot(corrected.x,corrected.z),snow:env.atmosphere,heading:avatar.rotation.y});
  bicycleTracks?.step(bike,env.atmosphere||{},active,barInterior.inside());
  cal5.update(feet,active,bike.riding());
- if(bikeHUD){const nearNiva=!cal5.inside()&&!barInterior.inside()&&!bike.riding()&&!bike.near(feet)&&niva.near(feet);bikeHUD.hidden=!active||cal5.inside()||(!bike.riding()&&!bike.near(feet)&&!nearNiva);bikeHUD.textContent=nearNiva?(niva.driver()?'Niva ocupado':'E · Conducir el Niva'):bike.riding()?'Bici · '+Math.round(speed*3.6)+' km/h · W pedalear · S frenar · A/D girar · E bajarse':'E · Montar en bici';}
+ if(bikeHUD){const nearNiva=!cal5.inside()&&!barInterior.inside()&&!bike.riding()&&!bike.near(feet)&&niva.near(feet);bikeHUD.hidden=!active||cal5.inside()||(!bike.riding()&&!bike.near(feet)&&!nearNiva);bikeHUD.textContent=nearNiva?(niva.driver()?'Niva ocupado':'E · Conducir el Niva'):bike.riding()?'Bici · '+Math.round(speed*3.6)+' km/h'+(touch?'':' · W pedalear · S frenar · A/D girar · E bajarse'):'E · Montar en bici';}
 
 }
 
@@ -572,6 +593,10 @@ function frame(time){
  const rawDt=lastTime?(time-lastTime)/1000:1/60;
  lastTime=time;
  const mus=barInterior.musOpen();
+ if(touch){
+  const driving=niva.driving(),riding=bike.riding(),indoors=barInterior.inside()||cal5.inside()||maestro.inside();
+  touch.update({visible:started&&running&&!mus&&!reviewView,driving:driving||riding,aiming:!driving&&!riding&&!indoors&&activities.aiming(),scope:wantsScope(),actionLabel:driving||riding?'Bajar':barInterior.sitting()?'Levantar':'Acción'});
+ }
  if(mus){
   // The card game owns its camera and lights. Exterior simulation stays paused.
   const elapsed=lastMusFrame===null?1/30:(time-lastMusFrame)/1000;
@@ -659,33 +684,29 @@ function frame(time){
 function resize(){
  if(!renderer)return;
  renderer.setPixelRatio(barInterior?.musOpen()?Math.min(pixelLimit(true),pixelLimit()*graphicsLevel):pixelLimit()*graphicsLevel);
- renderer.setSize(innerWidth,innerHeight);
- camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();drawMap();
+ renderer.setSize(canvas.clientWidth,canvas.clientHeight,false);
+ camera.aspect=canvas.clientWidth/canvas.clientHeight;camera.updateProjectionMatrix();drawMap();
 }
 
 addEventListener('resize',resize);
 document.addEventListener('visibilitychange',()=>{
  lastTime=0;
  resetFrameBudget();
- if(document.hidden&&avatar)ambience?.update(0,avatar.position,{active:false});
+ if(document.hidden){touch?.reset();if(avatar)ambience?.update(0,avatar.position,{active:false});}
 });
 
 function start(){if(!ready)return;ambience?.unlock();started=true;running=true;$('welcome').hidden=true;$('pause').hidden=true;keys.clear();plazaComparison?.show();canvas.focus();if(!plazaPreview)lockMouse();}
 
-function lockMouse(){try{const request=canvas.requestPointerLock?.();if(request?.catch)request.catch(()=>{toast('Mantén pulsado el botón del ratón para mirar.');});}catch{toast('Mantén pulsado el botón del ratón para mirar.');}}
+function lockMouse(){if(touch)return;try{const request=canvas.requestPointerLock?.();if(request?.catch)request.catch(()=>{toast('Mantén pulsado el botón del ratón para mirar.');});}catch{toast('Mantén pulsado el botón del ratón para mirar.');}}
 
-function pause(){if(!started)return;saveSession();running=false;mouseHeld=false;clearScope();activities?.cancel();keys.clear();$('pause').hidden=false;document.exitPointerLock?.();}
+function pause(){if(!started)return;touch?.reset();saveSession();running=false;mouseHeld=false;clearScope();activities?.cancel();keys.clear();$('pause').hidden=false;document.exitPointerLock?.();}
 
-$('enter-mus').addEventListener('click',()=>{
- if(!ready||plazaPreview)return;
- ambience?.unlock();started=running=true;$('welcome').hidden=$('pause').hidden=true;keys.clear();
- barInterior.goToMus();
-});
 $('enter').addEventListener('click',start);$('resume').addEventListener('click',start);$('reset').addEventListener('click',()=>{teleport('way/985862469');start();});
 
 canvas.addEventListener('click',()=>{if(started&&running){if(document.pointerLockElement!==canvas&&!wantsScope())lockMouse();}});
 
 canvas.addEventListener('mousedown',e=>{
+ if(touch&&e.sourceCapabilities?.firesTouchEvents)return;
  dragging=true;
  if(!started||!running||niva?.driving()||bike?.riding()||barInterior?.inside()||cal5?.inside())return;
  if(e.button===2&&activities.aiming()){scopeHeld=true;scopeToggled=false;updateCamera(0);return;}
@@ -703,7 +724,19 @@ canvas.addEventListener('pointercancel',()=>{dragging=false;mouseHeld=false;scop
 
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
 
-addEventListener('mousemove',e=>{if(!running)return;const scoped=wantsScope();if(document.pointerLockElement===canvas||dragging||scoped){const sensitivity=scoped?.43:1;yaw-=e.movementX*.0023*sensitivity;pitch=THREE.MathUtils.clamp(pitch+e.movementY*.0019*sensitivity,-.16,.91);}});
+function lookAround(x,y){
+ const sensitivity=wantsScope()?.43:1;
+ yaw-=x*.0023*sensitivity;
+ pitch=THREE.MathUtils.clamp(pitch+y*.0019*sensitivity,-.16,.91);
+}
+function toggleScope(){
+ if(!running||!started||!activities?.aiming()||bike.riding()||niva.driving()||barInterior.inside()||cal5.inside()||maestro.inside())return;
+ scopeToggled=!scopeToggled;
+ updateCamera(0);
+}
+addEventListener('mousemove',e=>{
+ if(running&&!(touch&&e.sourceCapabilities?.firesTouchEvents)&&(document.pointerLockElement===canvas||dragging||wantsScope()))lookAround(e.movementX,e.movementY);
+});
 
 canvas.addEventListener('wheel',e=>{if(running){e.preventDefault();distance=THREE.MathUtils.clamp(distance+e.deltaY*.004,2.5,10);}}, {passive:false});
 
@@ -737,7 +770,7 @@ addEventListener('keydown',e=>{
  if(niva?.driving()&&e.code==='Space'){keys.add(e.code);return;}
  if(niva?.driving()&&(/^(Digit[1-4]|Key[QBT])$/.test(e.code)))return;
 
- if(e.code==='KeyZ'&&running&&started&&activities?.aiming()&&!bike?.riding()&&!niva?.driving()&&!barInterior?.inside()&&!cal5?.inside()){e.preventDefault();scopeToggled=!scopeToggled;updateCamera(0);return;}
+ if(e.code==='KeyZ'&&running&&started&&activities?.aiming()){e.preventDefault();toggleScope();return;}
  if(e.code==='KeyM'&&started){toggleMap();return;}if(e.code==='KeyR'&&ready&&started){teleport('way/985862469');return;}
 
  if(e.code==='KeyH'&&started){activities.toggleHelp();return;}if(e.code==='KeyF'&&started){fullscreen();return;}
@@ -746,9 +779,9 @@ addEventListener('keydown',e=>{
 
  keys.add(e.code);
 
-});addEventListener('keyup',e=>keys.delete(e.code));addEventListener('blur',()=>{keys.clear();if(started&&running)pause();});
+});addEventListener('keyup',e=>keys.delete(e.code));addEventListener('blur',()=>{touch?.reset();keys.clear();if(!touch&&started&&running)pause();});
 
-function toggleMap(force){const open=force??$('map-panel').hidden;$('map-panel').hidden=!open;keys.clear();running=!open&&started;if(open){document.exitPointerLock?.();drawMap();}else if(started){$('pause').hidden=true;canvas.focus();}}
+function toggleMap(force){touch?.reset();const open=force??$('map-panel').hidden;$('map-panel').hidden=!open;keys.clear();running=!open&&started;if(open){document.exitPointerLock?.();drawMap();}else if(started){$('pause').hidden=true;canvas.focus();}}
 
 $('map-button').addEventListener('click',()=>toggleMap());$('minimap-button').addEventListener('click',()=>toggleMap());$('close-map').addEventListener('click',()=>toggleMap(false));
 
@@ -763,6 +796,17 @@ $('quality').addEventListener('click',()=>{
  updateQualityLabel();
 });
 
+if(touch){
+ const menu=$('touch-menu'),nav=menu.closest('nav');
+ function setTouchMenu(open){
+  nav.classList.toggle('touch-menu-open',open);
+  menu.setAttribute('aria-expanded',String(open));
+ }
+ menu.onclick=()=>setTouchMenu(!nav.classList.contains('touch-menu-open'));
+ nav.addEventListener('click',event=>{if(event.target.closest('button:not(#touch-menu)'))setTouchMenu(false);});
+ canvas.addEventListener('pointerdown',()=>setTouchMenu(false));
+ if(!document.documentElement.requestFullscreen)$('fullscreen').hidden=true;
+}
 function fullscreen(){if(document.fullscreenElement)document.exitFullscreen?.();else document.documentElement.requestFullscreen?.().catch(()=>toast('Puedes ampliar la ventana del navegador.'));}
 
 $('fullscreen').addEventListener('click',fullscreen);
@@ -775,7 +819,7 @@ let toastTimer;function toast(message){$('toast').textContent=message;$('toast')
 
 function makeDestinations(){
  const byName=new Intl.Collator('es',{numeric:true});
- const destinations=[...defaultDestinations].sort(([a],[b])=>byName.compare(a,b));
+ const destinations=defaultDestinations.map(([label,id])=>[touch&&id==='ref/bar-door'?'Puerta del bar':label,id]).sort(([a],[b])=>byName.compare(a,b));
  for(const [name,id] of destinations){
   const b=document.createElement('button');b.className='destination';b.innerHTML=`<span>${name}</span><span aria-hidden="true">↗</span>`;
   b.addEventListener('click',()=>{teleport(id);if(started){running=true;$('pause').hidden=true;lockMouse();}});

@@ -157,7 +157,123 @@ body.photo-studio-active > :not(#view):not(#photo-studio):not(script):not(style)
 #mus-table .mus-transcript{font-size:12px;margin:6px 0}
 #mus-table button:disabled:not(.mus-card){opacity:.5;cursor:default}
 
-#enter-mus{margin-top:8px;background:#e6e9d8;color:#284637;border:1px solid #9cad94}
-#enter-mus:hover:not(:disabled){background:#d9e3ce}
-
 body.mus-open .hud,body.mus-open .minimap,body.mus-open #bar-mus{visibility:hidden}
+
+/* Touch layout. Browser and system gestures remain available on menus. */
+.touch-help,#touch-pause,#touch-menu{display:none}
+.touch-play{
+ --safe-left:max(12px,env(safe-area-inset-left));
+ --safe-right:max(12px,env(safe-area-inset-right));
+ --safe-top:max(8px,env(safe-area-inset-top));
+ --safe-bottom:max(10px,env(safe-area-inset-bottom));
+ --control-bottom:calc(var(--safe-bottom) + 108px);
+}
+.touch-play #view{width:100%;height:100dvh;touch-action:none}
+.touch-play .hud{inset:var(--safe-top) var(--safe-right) auto var(--safe-left);align-items:center}
+.touch-play .hud .identity{gap:7px;min-width:0}
+.touch-play .v-mark{font-size:30px}
+.touch-play .identity h1{font-size:11px;margin:0}
+.touch-play .identity p,.touch-play .compass,.touch-play .control-hint,.touch-play .minimap-shell{display:none}
+.touch-play .hud nav{display:grid;grid-template-columns:repeat(3,max-content);gap:5px;max-width:100%;justify-content:end}
+.touch-play .hud nav>button{display:none;min-height:42px;padding:7px 10px;backdrop-filter:none}
+.touch-play .hud nav :is(#map-button,#touch-pause,#touch-menu){display:block}
+.touch-play #map-button span,.touch-play #map-button kbd{display:none}
+.touch-play .hud nav.touch-menu-open{
+ position:absolute;right:0;top:0;padding:5px;max-width:100%;border-radius:11px;
+ background:#f6f1e4;grid-template-columns:repeat(3,minmax(0,max-content));
+}
+.touch-play .hud nav.touch-menu-open>button{display:block;white-space:normal}
+.touch-play .hud nav.touch-menu-open :is(#map-button,#touch-pause,#touch-menu){grid-row:1}
+.touch-play .location{inset:calc(var(--safe-top) + 48px) auto auto var(--safe-left);max-width:calc(100vw - var(--safe-left) - var(--safe-right));padding:6px 9px}
+.touch-play .bottom-right{right:var(--safe-right);top:calc(var(--safe-top) + 52px);bottom:auto;gap:4px;pointer-events:none}
+.touch-play .bottom-right button{pointer-events:auto}
+.touch-play .bottom-right>span:last-child{display:none}
+.touch-play .bottom-right .version{opacity:1}
+.touch-play .location{max-width:calc(100vw - 130px)}
+.touch-play #toast{top:calc(var(--safe-top) + 82px);max-width:calc(100vw - 2*var(--safe-left));width:max-content;padding:8px 11px;text-align:center}
+
+.touch-play .scrim{z-index:16;display:grid;place-items:safe center;padding:var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);overflow:auto;background:#f1efe8ed;backdrop-filter:none}
+.touch-play .welcome-card,.touch-play .pause-card{width:min(450px,100%);padding:16px}
+.touch-play .welcome-card h2,.touch-play .pause-card h2{font-size:clamp(34px,11vmin,54px);margin:12px 0}
+.touch-play .welcome-card p{line-height:1.45;margin:8px 0}
+.touch-play .welcome-card .touch-help,.touch-play .pause-card .touch-help{display:block;font:13px/1.5 system-ui}
+.touch-play .keyboard-help,.touch-play .welcome-rule,.touch-play .welcome-controls,.touch-play .welcome-caption{display:none}
+.touch-play .primary{min-width:0;min-height:44px;width:100%;margin-top:12px;padding:10px 14px;gap:8px}
+.touch-play .visitor-choice button{min-height:40px}
+.touch-play #loading{z-index:19;left:var(--safe-left);bottom:var(--safe-bottom);max-width:calc(100% - var(--safe-left) - var(--safe-right))}
+.touch-play .panel-scrim{backdrop-filter:none;padding:var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left)}
+.touch-play .panel-scrim>div{max-height:calc(100dvh - var(--safe-top) - var(--safe-bottom));overscroll-behavior:contain}
+.touch-play .panel-heading{gap:10px}
+.touch-play .close{flex:0 0 42px;width:42px;height:42px}
+.touch-play .map-card,.touch-play .credits-card,.touch-play .environment-card{width:min(100%,720px);padding:14px}
+.touch-play .map-layout{grid-template-columns:minmax(0,1fr);gap:8px}
+.touch-play .map-layout aside{display:block}
+.touch-play .map-layout aside h3,.touch-play .map-layout aside p{margin:8px 0}
+.touch-play #large-map{max-height:34dvh}
+.touch-play .destination{min-height:44px;padding:8px 3px}
+.touch-play :is(input:not([type=checkbox]),select,textarea){font-size:16px}
+.touch-play .photo-model{touch-action:none}
+.touch-play #supplies-panel{right:var(--safe-right)!important;max-width:calc(100vw - var(--safe-left) - var(--safe-right));max-height:calc(100dvh - 95px)!important}
+.touch-play #photo-studio{padding:var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left)}
+
+#touch-controls{position:fixed;inset:0;pointer-events:none;z-index:14;user-select:none;-webkit-user-select:none}
+#touch-stick{
+ position:absolute;left:var(--safe-left);bottom:var(--safe-bottom);
+ width:96px;height:96px;display:grid;place-items:center;
+ border:1px solid #fffa;border-radius:50%;background:#21392f70;
+ pointer-events:auto;touch-action:none;
+}
+#touch-stick span{
+ width:38px;height:38px;border:1px solid #fff9;border-radius:50%;background:#f1efe1de;
+ pointer-events:none;will-change:transform;
+}
+.touch-actions{
+ position:absolute;right:var(--safe-right);bottom:var(--safe-bottom);
+ display:grid;grid-template-columns:repeat(2,minmax(60px,max-content));gap:7px;
+}
+.touch-actions button{
+ min-height:44px;padding:6px 10px;border:1px solid #f7f3e9a6;border-radius:11px;
+ background:#213c32df;color:#fff9e9;font:600 12px system-ui;pointer-events:auto;touch-action:none;
+}
+.touch-actions button[data-touch="action"]{background:#f8f3e4ed;color:#26473b}
+.touch-actions button[aria-pressed=true],.touch-actions button:active{background:#416c55;color:#fff}
+.touch-actions button[data-touch="aim"]{grid-column:1;grid-row:1}
+.touch-actions button[data-touch="primary"]{grid-column:2;grid-row:1}
+.touch-actions button[data-touch="pace"]{grid-column:1;grid-row:2}
+.touch-actions button[data-touch="action"]{grid-column:2;grid-row:2}
+
+.touch-play #activities{top:calc(var(--safe-top) + 113px);right:var(--safe-right);width:max-content;max-width:calc(100vw - var(--safe-left) - var(--safe-right));pointer-events:none}
+.touch-play #activities button,.touch-play #activity-help{pointer-events:auto}
+.touch-play #activities #sound-toggle{min-width:42px}
+.touch-play .activity-tools button,.touch-play .activity-counts button{min-height:34px}
+.touch-play .activity-counts{gap:6px;padding:0}
+.touch-play #activity-help{max-width:100%;max-height:38dvh;overflow:auto}
+.touch-play #provision-actions{justify-content:flex-end}
+.touch-play #activity-prompt{bottom:calc(var(--control-bottom) + 20px);margin:0;padding:6px 8px;max-width:80vw;width:max-content;font-size:12px}
+.touch-play #work-progress{bottom:calc(var(--control-bottom) + 13px)}
+.touch-play #supplies-button{left:var(--safe-left)!important;top:calc(var(--safe-top) + 80px)!important;font-size:12px}
+.touch-play :is(#bar-hint,#bar-mus,#bar-exit,#bicycle-hud,#dog-hint,#villager-hint,.cal5-hint,.maestro-hint,.archive-station){
+ left:var(--safe-left)!important;top:auto!important;bottom:var(--control-bottom)!important;transform:none;
+ max-width:calc(100vw - var(--safe-left) - var(--safe-right));min-height:42px;font-size:12px;
+}
+.touch-play #bar-mus{bottom:calc(var(--control-bottom) + 48px)!important}
+.touch-play #bar-exit{top:calc(var(--safe-top) + 115px)!important;bottom:auto!important}
+.touch-play .archive-station{left:auto!important;right:var(--safe-right)}
+.touch-play #mus-table .mus-dialog{max-height:min(67dvh,590px);padding:10px}
+.touch-play #mus-table .mus-setup>label{display:flex;justify-content:space-between;margin:0 0 5px;gap:5px}
+.touch-play #mus-table .mus-setup>label[hidden]{display:none}
+.touch-play #mus-table select{max-width:68%;min-height:36px;font-size:16px}
+.touch-play #mus-table .mus-actions button{min-height:42px}
+.touch-play #mus-table .mus-card{width:clamp(45px,13vw,68px)}
+.touch-play.mus-open :is(.bottom-right,.location,#bar-exit,#bar-hint,#supplies-button){visibility:hidden}
+@media (orientation:landscape) and (max-height:520px){
+ .touch-play .welcome-card .small-note{display:none}
+ .touch-play .map-layout{grid-template-columns:minmax(0,1fr) minmax(160px,.9fr)}
+ .touch-play #large-map{max-height:65dvh}
+ .touch-play #activities{top:calc(var(--safe-top) + 48px)}
+ .touch-play .activity-tools button,.touch-play .activity-counts button{min-height:30px}
+ .touch-play .bottom-right{display:none}
+ .touch-play #mus-table{justify-content:flex-end}
+ .touch-play #mus-table .mus-dialog{width:min(430px,54vw);max-height:calc(100dvh - var(--safe-top) - var(--safe-bottom))}
+ .touch-play #mus-table .mus-card{width:clamp(40px,11dvh,55px)}
+}

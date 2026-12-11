@@ -129,11 +129,11 @@ export function createNiva(scene,env,playerCollider){
   }
   return null;
  }
- function move(dt,throttle,steer,low=false){
+ function move(dt,throttle,steer,low=false,braking=false){
   const previousSpeed=state.speed;
   steerVisual=THREE.MathUtils.lerp(steerVisual,steer,1-Math.exp(-dt*9));
   if(!throttle&&Math.abs(state.speed)<.001){state.speed=0;render(undefined,dt);return 0;}
-  const limit=throttle>0?(low?7:17):throttle<0&&state.speed<.18?-5:0,acceleration=throttle<0&&state.speed>.18?11:throttle?(low?7:5.8):3.1;
+  const limit=braking?0:throttle>0?(low?7:17):throttle<0&&state.speed<.18?-5:0,acceleration=braking||throttle<0&&state.speed>.18?11:throttle?(low?7:5.8):3.1;
   state.speed+=THREE.MathUtils.clamp(limit-state.speed,-acceleration*dt,acceleration*dt);
   const turn=-steerVisual*THREE.MathUtils.clamp(state.speed*.34,-1.65,1.65)/(1+Math.max(0,Math.abs(state.speed)-7)*.09)*dt;
   for(const [travel,steering] of [[1,1],[.48,1],[1,0],[0,1]]){

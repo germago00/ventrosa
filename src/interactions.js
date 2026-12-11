@@ -32,12 +32,13 @@ export function createActivities(scene,rig,env,camera,playerCollider,notify,opti
   if(t.state==='fallen'){addWood(forest.strike(t,position));cooldown=.3;return;}if(t.state==='falling'){notify('Espera a que termine de caer.');return;}
   if(mode!=='saw'&&mode!=='wood')equip('wood');const dx=position.x-t.x,dz=position.z-t.z,L=Math.hypot(dx,dz)||1,point={x:t.x+dx/L*1.03,z:t.z+dz/L*1.03};if(L>1.55){pending={target:t,point,wait:0};notify('Acercándote para cortar. WASD cancela.');}else beginWork(t);
  }
- function action(){
+ function action({allowPrimary=true}={}){
   if(!active||cooldown>0||pending||work)return{ok:false,reason:'busy-or-paused'};initAudio();const piece=wildlife.nearestPiece(position);
   if(piece){wildlife.collect(piece);inventory.game++;inventory.raw+=piece.meat;save();notify(piece.name+' recogido · +'+piece.meat+' carne');cooldown=.3;return{ok:true,kind:'collect'};}
   if(fire.near(position)){if(!fire.state().on&&fire.state().fuelSeconds===0)return recipe('fuel');const lit=fire.toggle();notify(lit?'Asador encendido. Q cocina · B añade leña.':'Asador apagado.');cooldown=.4;return{ok:true,kind:'fire',on:lit};}
   const near=forest.nearest(position);if(near&&mode!=='hunt'){prepare(near.target);return{ok:true,kind:near.target.kind};}
-  if(mode==='hunt')return shoot(position,scoped);
+  if(mode==='hunt'&&allowPrimary)return shoot(position,scoped);
+  if(!allowPrimary)return {ok:false,reason:'out-of-range'};
   notify(mode==='saw'||mode==='wood'?'Busca los puntos de leña del mapa.':'Pulsa H para ver los controles.');return{ok:false,reason:'out-of-range'};
  }
  function shoot(feet,throughScope){

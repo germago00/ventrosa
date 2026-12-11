@@ -5,8 +5,8 @@ const clamp=THREE.MathUtils.clamp;
 export function bicycleMotion(state,dt,input,env){
  if(dt<=0)return {x:0,z:0,turn:0,speed:state.speed};
  const drive=clamp(input.forward||0,-1,1),steer=clamp(input.steer||0,-1,1),limit=input.fast?8.4:6.4;
- const target=drive>0?limit:drive<0?(state.speed>.15?0:-1.5):0;
- const acceleration=drive<0&&state.speed>0?7:drive?3.4:2.1;
+ const target=input.braking?0:drive>0?limit:drive<0?(state.speed>.15?0:-1.5):0;
+ const acceleration=input.braking||drive<0&&state.speed>0?7:drive?3.4:2.1;
  state.speed+=clamp(target-state.speed,-acceleration*dt,acceleration*dt);
  const turn=steer*Math.min(1.25,Math.abs(state.speed)*.42)*Math.sign(state.speed||1)*dt;
  state.heading+=turn;state.steerVisual=THREE.MathUtils.lerp(state.steerVisual||0,steer,1-Math.exp(-dt*8));state.lean=THREE.MathUtils.lerp(state.lean||0,-steer*Math.min(1,Math.abs(state.speed)/6)*.11,1-Math.exp(-dt*7));

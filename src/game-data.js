@@ -1,6 +1,6 @@
 // Engine-neutral gameplay data. Local metres: +X east, +Z south, +Y up.
 // Existing buildings, landmarks and road transforms are never altered here.
-export const SCENE_VERSION='0.52.0';
+export const SCENE_VERSION='0.53.0';
 export const WOOD_SITES=[
  {id:'fountain',name:'Leña de la fuente',x:-29.2,z:157.4,spawn:{x:-26.6,z:157.6}},
  {id:'entrance',name:'Leña del camino al bar',x:-106.2,z:68.4,spawn:{x:-103.2,z:68.3}}

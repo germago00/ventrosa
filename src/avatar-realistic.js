@@ -15,18 +15,30 @@ const bonePairs=[
  }),
 ];
 
-export async function loadVisitorModels(embedded){
- const loader=new GLTFLoader();
- await Promise.all(['man','woman','man-winter','woman-winter',...Object.keys(residentLooks)].map(async look=>{
-  try{
-   const url='./assets/visitors/'+look+'.glb';
-   const gltf=embedded?.[look]
-    ?await loader.parseAsync(Uint8Array.from(atob(embedded[look]),v=>v.charCodeAt(0)).buffer,'')
-    :await loader.loadAsync(url);
-   if(bonePairs.some(([,name])=>!gltf.scene.getObjectByName(name)?.isBone))throw new Error('Esqueleto incompleto');
-   assets.set(look,gltf.scene);
-  }catch(error){console.warn('Modelo de visitante '+look,error);}
- }));
+const pending = new Map();
+
+function loadVisitorModel(look) {
+ if(assets.has(look)) return Promise.resolve(assets.get(look));
+ if(!pending.has(look)){
+  const loader = new GLTFLoader();
+  const encoded = window.VENTROSA_DATA?.visitors?.[look];
+  const model = encoded
+   ? loader.parseAsync(Uint8Array.from(atob(encoded), v => v.charCodeAt(0)).buffer, '')
+   : loader.loadAsync('./assets/visitors/'+look+'.glb?v=53');
+  pending.set(look, model.then(gltf => {
+   if(bonePairs.some(([,name]) => !gltf.scene.getObjectByName(name)?.isBone)) throw new Error('Esqueleto incompleto');
+   assets.set(look, gltf.scene);
+   return gltf.scene;
+  }).catch(error => {
+   console.warn('Modelo de visitante '+look, error);
+   return null;
+  }));
+ }
+ return pending.get(look);
+}
+
+export function loadVisitorModels(look) {
+ return Promise.all([look,...Object.keys(residentLooks)].map(loadVisitorModel));
 }
 
 export function attachVisitorModel(root,bones,fallback,outfitTint){
@@ -37,7 +49,7 @@ export function attachVisitorModel(root,bones,fallback,outfitTint){
  root.updateMatrixWorld(true);
  const inverseRest=bonePairs.map(([name])=>bones[name].getWorldQuaternion(new THREE.Quaternion()).invert());
  const hipRest=root.worldToLocal(bones.pelvis.getWorldPosition(new THREE.Vector3()));
- let active=null, faded=false;
+ let active=null, faded=false, appearanceRequest=0;
  const variants=new Map();
 
  function create(template,look){
@@ -65,6 +77,7 @@ export function attachVisitorModel(root,bones,fallback,outfitTint){
   });
   const hip=pairs[0].bone,hipPosition=hip.position.clone(),materials=[];
   model.traverse(object=>{
+   object.layers.mask=root.layers.mask;
    if(!object.isMesh)return;
    object.castShadow=true;
    object.receiveShadow=true;
@@ -89,16 +102,26 @@ export function attachVisitorModel(root,bones,fallback,outfitTint){
 
  function appearance(look,winter){
   const key=residentLooks[look]?look:(look.startsWith('woman')?'woman':'man')+(winter?'-winter':'');
-  const template=assets.get(key);
-  if(active)active.model.visible=false;
-  active=null;
-  if(template&&!look.endsWith('-original')){
+  const request = ++appearanceRequest;
+  function show(template) {
+   if(request!==appearanceRequest || !template)return;
+   if(active)active.model.visible=false;
    if(!variants.has(key))variants.set(key,create(template,key));
    active=variants.get(key);
    active.model.visible=true;
+   fallback.visible=false;
    applyFade();
   }
-  fallback.visible=!active;
+  if(look.endsWith('-original')){
+   if(active)active.model.visible=false;
+   active=null;
+   fallback.visible=true;
+  }else if(assets.has(key)){
+   show(assets.get(key));
+  }else{
+   fallback.visible=!active;
+   loadVisitorModel(key).then(show);
+  }
  }
  function applyFade(){
   for(const {material,transparent,opacity,depthWrite} of active?.materials??[]){
@@ -230,6 +253,7 @@ export function attachVisitorModel(root,bones,fallback,outfitTint){
   active.model.updateWorldMatrix(false,true);
  }
  function dispose(){
+  appearanceRequest++;
   for(const {model,materials} of variants.values()){
    model.removeFromParent();
    for(const {material} of materials)material.dispose();

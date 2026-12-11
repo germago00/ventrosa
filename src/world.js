@@ -105,7 +105,7 @@ function geometry(b){const g=new THREE.BufferGeometry();g.setAttribute('position
 
 function meshBatch(scene,b,material){if(material.polygonOffset)material.userData.snowKind='street';const mesh=new THREE.Mesh(geometry(b),material);mesh.castShadow=true;mesh.receiveShadow=true;scene.add(mesh);return mesh;}
 
-export async function makeWorld(scene,terrainData,buildingData,mapData,orthoUrl,plazaPreview=false){
+export async function makeWorld(scene,terrainData,buildingData,mapData,orthoTexture,plazaPreview=false){
 
  await RAPIER.init();const world=new RAPIER.World({x:0,y:-18,z:0});world.timestep=1/60;
 
@@ -147,12 +147,16 @@ export async function makeWorld(scene,terrainData,buildingData,mapData,orthoUrl,
  const terrainColliders=new Set(),bridgeDecks=[];
  for(let j=0;j<town.rows;j++)for(let i=0;i<town.cols;i++){
   const x=town.x0+i*town.step,z=town.z0+j*town.step;
-  if(!riverState.replaces(x,z)&&x>-140&&x<218&&z>-240&&z<184)town.heights[j*town.cols+i]=surfaceGround(x,z);
+  if(x>-140&&x<218&&z>-240&&z<184&&!riverState.replaces(x,z))town.heights[j*town.cols+i]=surfaceGround(x,z);
  }
  andoState.anchorGround=andoState.ground;andoState.rural=ruralState;
  // Subdivide both approaches, with shared fine and coarse boundary heights.
  const regions=[[47.5,125,-152.5,-82.5],[-58,12,-36,12],[-82,-43,60,106]];
- const detailDistance=(x,z)=>Math.max(...regions.map(([left,right,top,bottom])=>Math.min(x-left,right-x,z-top,bottom-z)));
+ function detailDistance(x,z){
+  let distance=-Infinity;
+  for(const [left,right,top,bottom] of regions)distance=Math.max(distance,Math.min(x-left,right-x,z-top,bottom-z));
+  return distance;
+ }
  const detailCell=(x,z)=>detailDistance(x,z)>0;
  const triangleY=(a,b,h)=>a+b<=1?h[0]+(h[1]-h[0])*a+(h[2]-h[0])*b:h[3]+(h[2]-h[3])*(1-a)+(h[1]-h[3])*(1-b);
  const detailStep=4,detailSamples=new Map();
@@ -205,7 +209,7 @@ export async function makeWorld(scene,terrainData,buildingData,mapData,orthoUrl,
  if(!mapData.pois.some(p=>p.id===CEMETERY.id))mapData.pois.push({...CEMETERY,y:ground(CEMETERY.x,CEMETERY.z)});
  const [churchWallX,churchWallZ]=CHURCH_WALL_PATH[0];
  if(!mapData.pois.some(p=>p.id==='ref/church-wall'))mapData.pois.push({id:'ref/church-wall',name:'Verja del jardín · hacia el Ayuntamiento',x:churchWallX,z:churchWallZ,y:ground(churchWallX,churchWallZ)});
- const ortho=await new THREE.TextureLoader().loadAsync(orthoUrl);ortho.colorSpace=THREE.SRGBColorSpace;ortho.anisotropy=8;
+ const ortho=await orthoTexture;ortho.colorSpace=THREE.SRGBColorSpace;ortho.anisotropy=8;
 
  const earthMat=finishTerrain(new THREE.MeshStandardMaterial({map:ortho,roughness:1,color:0xffffff}));
 
@@ -225,7 +229,7 @@ export async function makeWorld(scene,terrainData,buildingData,mapData,orthoUrl,
 
    const noise=Math.sin(x*.13+Math.cos(z*.08))*Math.sin(z*.11)*.025;
 
-   const color=new THREE.Color().setRGB(.48+noise,.49+noise,.30+noise);colors.push(color.r,color.g,color.b);
+   colors.push(.48+noise,.49+noise,.30+noise);
 
   }
 
@@ -269,7 +273,33 @@ export async function makeWorld(scene,terrainData,buildingData,mapData,orthoUrl,
    }
   }
 
-  const mesh=new THREE.Mesh(geom,far?farMat:earthMat);mesh.receiveShadow=true;scene.add(mesh);
+  // Keep the collider whole. Only the renderer needs a set of small bounds.
+  const chunks = new Map(), chunkSize = far ? 160 : 60;
+  for(let i=0;i<indices.length;i+=3){
+   const v=indices[i]*3, key=Math.floor(p[v]/chunkSize)+','+Math.floor(p[v+2]/chunkSize);
+   if(!chunks.has(key))chunks.set(key,[]);
+   chunks.get(key).push(indices[i],indices[i+1],indices[i+2]);
+  }
+  const attributes=Object.entries(geom.attributes);
+  for(const vertices of chunks.values()){
+   const chunk = new THREE.BufferGeometry(), lookup=new Map();
+   const localIndices=vertices.map(index=>{
+    if(!lookup.has(index))lookup.set(index,lookup.size);
+    return lookup.get(index);
+   });
+   for(const [name,source] of attributes){
+    const size=source.itemSize, values=new Float32Array(lookup.size*size);
+    for(const [index,local] of lookup){
+     for(let k=0;k<size;k++)values[local*size+k]=source.array[index*size+k];
+    }
+    chunk.setAttribute(name,new THREE.BufferAttribute(values,size));
+   }
+   chunk.setIndex(localIndices);
+   const mesh=new THREE.Mesh(chunk,far?farMat:earthMat);
+   mesh.receiveShadow=true;
+   scene.add(mesh);
+  }
+  geom.dispose();
 
   const groundCollider=world.createCollider(RAPIER.ColliderDesc.trimesh(new Float32Array(p),new Uint32Array(indices)));
   terrainColliders.add(groundCollider.handle);terrainTriangles+=indices.length/3;

@@ -36,7 +36,7 @@ import { createAndo, BRIDGES } from './ando.js';
 
 import { createRiverFurniture } from './rio.js';
 
-const color=c=>new THREE.Color(c);
+
 
 function random(seed){let s=seed>>>0;return()=>((s=(s*1664525+1013904223)>>>0)/4294967296);}
 
@@ -103,9 +103,22 @@ export function createArchitecture(scene,world,RAPIER,ground,structures,mapData,
  const entrances=createEntrances({box,quad,world,RAPIER,counts},andoState.surfaceGround||ground,structures,mapData.roads,andoState.entryProtection);
  const registerEntry=(x,y,z,w,a,id=currentHouse?.id)=>{if(!entrances.openSide(x,z,a))return;entrances.register(x,y,z,w,a,id);const house=structures.find(v=>v.id===id);detail.entry(x,y,z,w,a,id,house?.reference?.address);nearOnly(()=>streetCharacter.portal(house,x,y,z,w,a));};
 
- const batches=key=>{const group=detailZone?key+'|near|'+detailZone.join(','):key;if(!groups.has(group))groups.set(group,{key,near:detailZone?.slice(),pos:[],uv:[],col:[]});return groups.get(group);};
-
- function tri(key,a,b,c,shade,uv){const batch=batches(key),col=color(shade);for(let i=0;i<3;i++){const p=[a,b,c][i];batch.pos.push(...p);batch.col.push(col.r,col.g,col.b);batch.uv.push(...(uv?.[i]||[p[0]/3,p[1]/3]));}}
+ const colors=new Map();
+ function tri(key,a,b,c,shade,uv){
+  // Spatial batches allow the camera and shadow map to cull distant streets.
+  const tile=Math.floor(a[0]/100)+','+Math.floor(a[2]/100);
+  const group=detailZone?key+'|near|'+detailZone.join(','):key+'|'+tile;
+  if(!groups.has(group))groups.set(group,{key,near:detailZone?.slice(),pos:[],uv:[],col:[]});
+  const batch=groups.get(group);
+  if(!colors.has(shade))colors.set(shade,new THREE.Color(shade));
+  const col=colors.get(shade);
+  batch.pos.push(...a,...b,...c);
+  for(let i=0;i<3;i++){
+   const p=i===0?a:i===1?b:c;
+   batch.col.push(col.r,col.g,col.b);
+   batch.uv.push(uv?uv[i][0]:p[0]/3,uv?uv[i][1]:p[2]/3);
+  }
+ }
 
  function quad(key,a,b,c,d,shade,uv=[[0,0],[1,0],[1,1],[0,1]]){tri(key,a,b,d,shade,[uv[0],uv[1],uv[3]]);tri(key,b,c,d,shade,[uv[1],uv[2],uv[3]]);}
 

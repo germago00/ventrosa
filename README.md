@@ -1,10 +1,12 @@
 # Ventrosa · A tu paso
 
-Maqueta 52. Paseo 3D individual o compartido para dos a cuatro personas. Abre **Ir a la mesa de mus** en la pantalla inicial o pulsa **J** junto a la mesa del fondo del bar. En una sala, elegid allí **Jugar en mi sala**. Se cubren con bots los huecos en el modo de cuatro. Para el duelo en sala hacen falta dos personas. La mesa local permite jugar contra bots en las dos modalidades. Actualizad juntos la web y el servidor a la V52 antes de entrar en una sala. La mesa de competición se puede configurar a cuatro chicos de 40 tantos. La mesa rápida conserva por defecto un chico. El duelo usa los mismos lances con dos jugadores. `docs/` contiene el juego compilado, `src/` el código y `server/` el servidor de salas.
+Maqueta 53. Paseo 3D individual o compartido para dos a cuatro personas. Abre **Ir a la mesa de mus** en la pantalla inicial o pulsa **J** junto a la mesa del fondo del bar. En una sala, elegid allí **Jugar en mi sala**. Se cubren con bots los huecos en el modo de cuatro. Para el duelo en sala hacen falta dos personas. La mesa local permite jugar contra bots en las dos modalidades. Actualizad juntos la web y el servidor a la V52 antes de entrar en una sala. La mesa de competición se puede configurar a cuatro chicos de 40 tantos. La mesa rápida conserva por defecto un chico. El duelo usa los mismos lances con dos jugadores. `docs/` contiene el juego compilado, `src/` el código y `server/` el servidor de salas.
 
 Usa **M** para ir a la Casa del Maestro y **E** ante la puerta para entrar. **Cielo y hora** ofrece las cuatro estaciones. **Ruta de fotos** abre el archivo y cambia entre la panorámica de 2012, la ortofoto de 1956–1957 y el camino de Viniegra en 2010. Las fotos y sus créditos están incluidos en el paquete.
 
 Elige **Hombre** o **Mujer** al entrar o desde el menú de pausa. La elección se guarda en el navegador. Si vas a jugar en sala, usa el servidor de esta edición para que el personaje y la ropa se vean igual en todos los equipos. Puedes silenciar el ambiente con el botón **Sonido**.
+
+La calidad automática ajusta la resolución y las sombras durante el paseo. Con el botón de calidad puedes elegir el modo fluido o la calidad alta.
 
 Los puentes, el frontón y la piscina se pueden visitar desde **M**. La V52 amplía la mesa de mus con reglamentos de 8 y 4 reyes, mesa sin descarte y desglose de cada lance. El río crece tras un rato de lluvia y el sonido se oye cerca de los puentes, la fuente o el reloj.
 
@@ -18,7 +20,7 @@ El desglose de cada mano indica qué cartas ganaban el lance, qué pareja cobró
    ```powershell
    git init -b main
    git add .
-   git commit -m "Ventrosa V52"
+   git commit -m "Ventrosa V53"
    git remote add origin https://github.com/TU-USUARIO/ventrosa.git
    git push -u origin main
    ```

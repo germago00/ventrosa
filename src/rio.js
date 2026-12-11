@@ -9,7 +9,16 @@ function clip(poly,a,b,sign){
  for(let i=0;i<poly.length;i++){const p=poly[i],q=poly[(i+1)%poly.length],dp=d(p),dq=d(q);if(dp>=0)out.push(p);if(dp*dq<0){const t=dp/(dp-dq);out.push(p.map((v,j)=>lerp(v,q[j],t)));}}
  return out;
 }
-function bounds(points){return[Math.min(...points.map(p=>p[0])),Math.min(...points.map(p=>p.at(-1))),Math.max(...points.map(p=>p[0])),Math.max(...points.map(p=>p.at(-1)))];}
+function bounds(points){
+ let minX=Infinity,minZ=Infinity,maxX=-Infinity,maxZ=-Infinity;
+ for(const p of points){
+  const x=p[0],z=p[p.length-1];
+  minX=Math.min(minX,x);minZ=Math.min(minZ,z);
+  maxX=Math.max(maxX,x);maxZ=Math.max(maxZ,z);
+ }
+ return [minX,minZ,maxX,maxZ];
+}
+const clipBounds=new WeakMap();
 const overlaps=(a,b)=>a[0]<=b[2]&&a[2]>=b[0]&&a[1]<=b[3]&&a[3]>=b[1];
 function baryY(x,z,a,b,c){
  const d=(b[2]-c[2])*(a[0]-c[0])+(c[0]-b[0])*(a[2]-c[2]);if(Math.abs(d)<1e-10)return null;
@@ -17,7 +26,9 @@ function baryY(x,z,a,b,c){
  return u>=-1e-7&&v>=-1e-7&&u+v<=1.0000001?u*a[1]+v*b[1]+(1-u-v)*c[1]:null;
 }
 export function subtractConvex(triangle,ring){
- if(!overlaps(bounds(triangle),bounds(ring)))return null;
+ let ringBounds=clipBounds.get(ring);
+ if(!ringBounds){ringBounds=bounds(ring);clipBounds.set(ring,ringBounds);}
+ if(!overlaps(bounds(triangle),ringBounds))return null;
  let rest=triangle;const outside=[];
  for(let i=0;i<ring.length&&rest.length;i++){const a=ring[i],b=ring[(i+1)%ring.length],part=clip(rest,a,b,-1);for(let j=1;j<part.length-1;j++)outside.push([part[0],part[j],part[j+1]]);rest=clip(rest,a,b,1);}
  return outside;

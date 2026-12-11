@@ -51,7 +51,9 @@ export function createMusStage(root,table,appearance){
    if(!rig){
     rig=createAvatar({look:style.look,realistic:true,outfitTint:tints[i]});
     rig.root.name='Jugador de mus '+(i+1);rig.root.position.set(chair.x,0,chair.z);
-    rig.root.rotation.y=chair.heading;group.add(rig.root);rigs[i]=rig;
+    rig.root.rotation.y=chair.heading;
+    rig.root.traverse(object=>object.layers.enable(1));
+    group.add(rig.root);rigs[i]=rig;
    }
    rig.setAppearance(style.look,!!style.winter);rig.root.visible=true;
   }
@@ -87,7 +89,7 @@ export function createMusStage(root,table,appearance){
    mesh.position.set(THREE.MathUtils.lerp(origin.x,target.x,t),.844+Math.sin(p*Math.PI)*.093+index*.0005,THREE.MathUtils.lerp(origin.z,target.z,t));
    mesh.rotation.set(-Math.PI/2,THREE.MathUtils.lerp(chairs[dealer].heading,target.yaw,t),.48*Math.sin(p*Math.PI));
    const face=p>.78?mesh.material.userData.front:back;
-   if(face)mesh.material.map=face;
+   if(face && mesh.material.map!==face)mesh.material.map=face;
    if(p>0&&p<1)deliver={target,p};
   }
   for(const [i,rig] of rigs.entries()){

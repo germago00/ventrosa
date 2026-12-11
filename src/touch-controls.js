@@ -79,6 +79,26 @@ export function createTouchControls(canvas,{enabled,look,action,aim,primary,paus
  buttons.primary.addEventListener('click',()=>{if(enabled())primary();});
  document.getElementById('touch-pause')?.addEventListener('click',()=>{if(enabled())pause();});
 
+ const visibility=document.getElementById('touch-visibility');
+ if(visibility){
+  const preference='ventrosa.touchMinimal';
+  function setMinimal(minimal){
+   document.body.classList.toggle('touch-minimal',minimal);
+   visibility.textContent=minimal?'Mostrar botones':'Vista despejada';
+   if(minimal&&!vehicle){
+    running=false;
+    buttons.pace.setAttribute('aria-pressed','false');
+   }
+  }
+  try{setMinimal(localStorage.getItem(preference)==='true');}catch{}
+  visibility.addEventListener('click',()=>{
+   const minimal=!document.body.classList.contains('touch-minimal');
+   setMinimal(minimal);
+   try{localStorage.setItem(preference,String(minimal));}catch{}
+   if(!minimal)document.getElementById('touch-menu')?.focus({preventScroll:true});
+  });
+ }
+
  function release(event){
   const id=event.pointerId;
   if(id===steering){steering=null;setMovement(0,0);}
@@ -99,6 +119,7 @@ export function createTouchControls(canvas,{enabled,look,action,aim,primary,paus
   if(!visible){reset();return;}
   if(vehicle!==driving){
    vehicle=driving;
+   root.classList.toggle('touch-driving',vehicle);
    running=false;
    brakePointer=null;
    buttons.pace.textContent=vehicle?'Freno':'Correr';

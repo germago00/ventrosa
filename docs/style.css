@@ -160,7 +160,7 @@ body.photo-studio-active > :not(#view):not(#photo-studio):not(script):not(style)
 body.mus-open .hud,body.mus-open .minimap,body.mus-open #bar-mus{visibility:hidden}
 
 /* Touch layout. Browser and system gestures remain available on menus. */
-.touch-help,#touch-pause,#touch-menu{display:none}
+.touch-help,#touch-pause,#touch-menu,#touch-visibility{display:none}
 .touch-play{
  --safe-left:max(12px,env(safe-area-inset-left));
  --safe-right:max(12px,env(safe-area-inset-right));
@@ -183,6 +183,7 @@ body.mus-open .hud,body.mus-open .minimap,body.mus-open #bar-mus{visibility:hidd
  background:#f6f1e4;grid-template-columns:repeat(3,minmax(0,max-content));
 }
 .touch-play .hud nav.touch-menu-open>button{display:block;white-space:normal}
+.touch-play .hud nav.touch-menu-open>:is(#touch-visibility,#quality){display:block}
 .touch-play .hud nav.touch-menu-open :is(#map-button,#touch-pause,#touch-menu){grid-row:1}
 .touch-play .location{inset:calc(var(--safe-top) + 48px) auto auto var(--safe-left);max-width:calc(100vw - var(--safe-left) - var(--safe-right));padding:6px 9px}
 .touch-play .bottom-right{right:var(--safe-right);top:calc(var(--safe-top) + 52px);bottom:auto;gap:4px;pointer-events:none}
@@ -277,3 +278,17 @@ body.mus-open .hud,body.mus-open .minimap,body.mus-open #bar-mus{visibility:hidd
  .touch-play #mus-table .mus-dialog{width:min(430px,54vw);max-height:calc(100dvh - var(--safe-top) - var(--safe-bottom))}
  .touch-play #mus-table .mus-card{width:clamp(40px,11dvh,55px)}
 }
+
+.touch-play.touch-minimal .hud .identity,
+.touch-play.touch-minimal .hud nav>button:not(#touch-visibility),
+.touch-play.touch-minimal .hud nav.touch-menu-open>#quality,
+.touch-play.touch-minimal :is(.location,.bottom-right,#supplies-button,#bar-hint,#bar-exit,#dog-hint,#villager-hint,.cal5-hint,.maestro-hint,.archive-station),
+.touch-play.touch-minimal #activities :is(.activity-tools,.activity-counts,#activity-help,#provision-actions),
+.touch-play.touch-minimal #touch-controls:not(.touch-driving) [data-touch="pace"]{
+ display:none;
+}
+.touch-play.touch-minimal .hud nav{
+ position:absolute;top:0;right:0;
+ grid-template-columns:max-content;padding:0;background:transparent;
+}
+.touch-play.touch-minimal .hud nav>#touch-visibility{display:block}

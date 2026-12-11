@@ -1,6 +1,6 @@
 {
   "name": "ventrosa-a-tu-paso",
-  "version": "0.54.0",
+  "version": "0.55.0",
   "private": true,
   "description": "Paseo en tercera persona por Ventrosa para navegador",
   "scripts": {

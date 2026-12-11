@@ -1,0 +1,7 @@
+import * as THREE from 'three';
+export function createAnimalTracks(scene,ground){
+ const c=document.createElement('canvas');c.width=c.height=64;const q=c.getContext('2d');q.fillStyle='#fff';for(const x of [23,41]){q.beginPath();q.ellipse(x,32,7,21,0,0,7);q.fill();}const tex=new THREE.CanvasTexture(c),mesh=new THREE.InstancedMesh(new THREE.PlaneGeometry(.19,.29),new THREE.MeshBasicMaterial({color:0x514331,alphaMap:tex,transparent:true,opacity:.30,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3}),200);mesh.name='Animal footprints';mesh.userData.gameplayDynamic=true;mesh.frustumCulled=false;scene.add(mesh);const marks=Array.from({length:200},()=>({life:0})),last=new Map(),tmp=new THREE.Object3D();let cursor=0,timer=0;
+ function update(dt,animals){timer-=dt;for(const m of marks)m.life=Math.max(0,m.life-dt);for(const a of animals){if(a.down||a.collected||a.speed<.25)continue;const p=last.get(a.id);if(p&&Math.hypot(a.x-p.x,a.z-p.z)<1.8)continue;last.set(a.id,{x:a.x,z:a.z});for(const side of [-1,1]){const m=marks[cursor++%marks.length];Object.assign(m,{x:a.x+Math.cos(a.heading)*side*.15,z:a.z-Math.sin(a.heading)*side*.15,heading:a.heading,life:90});}}
+  if(timer>0)return;timer=.2;for(let i=0;i<marks.length;i++){const m=marks[i];tmp.position.set(m.x||0,m.life?ground(m.x,m.z)+.019:-1000,m.z||0);tmp.rotation.set(-Math.PI/2,0,-(m.heading||0));tmp.scale.setScalar(m.life?Math.min(1,m.life/10):0);tmp.updateMatrix();mesh.setMatrixAt(i,tmp.matrix);}mesh.instanceMatrix.needsUpdate=true;
+ }return{update};
+}

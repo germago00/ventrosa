@@ -1,0 +1,17 @@
+Modelos 3D incorporados a Ventrosa V41
+
+deer.glb (Stag) y dog.glb (ShibaInu) de Quaternius.
+Ultimate Animated Animal Pack. CC0 1.0.
+https://quaternius.com/packs/ultimateanimatedanimals.html
+Copia convertida a GLB de https://github.com/trebeljahr/quaternius-showcase
+
+sheep.glb (Sheep) de Gobkit. CC0 1.0.
+https://gobkit.com/api/free
+https://gobkit.com/freebies/animal005/Sheep.glb
+
+boar.glb (Wild boar) por Animundo. CC BY 4.0.
+https://animundo.app/animals/wild_boar/
+https://creativecommons.org/licenses/by/4.0/
+
+Los archivos se distribuyen tal como se descargaron. Ventrosa adapta la
+escala, el color y los movimientos en tiempo de ejecución.

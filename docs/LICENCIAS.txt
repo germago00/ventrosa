@@ -1,0 +1,268 @@
+VENTROSA · A TU PASO · MAQUETA 03
+26 de noviembre de 2026
+
+Terreno: obra derivada de MDT05 IGN/PNOA, CC BY 4.0 ign.es.
+Fecha del vuelo del MDT no determinada. Su paso original es de 5 metros.
+La rejilla del casco urbano se interpola y se adapta en la sección de las
+calles para facilitar el paseo; esa interpolación no añade detalle medido.
+La plataforma del frontón y su acceso se han nivelado para poder recorrerlo.
+https://www.ign.es/resources/licencia/Condiciones_licenciaUso_IGN.pdf
+
+Ortofoto PNOA 2023: IGN y Gobierno de La Rioja, CC BY 4.0.
+Servicio de origen: https://ogc.larioja.org/ortofotos/wms
+Huellas BTA5k: Gobierno de La Rioja. CC BY 4.0.
+https://iderioja.larioja.org/informacion/condiciones-de-utilizacion
+https://creativecommons.org/licenses/by/4.0/
+
+Trazado de caminos, plazas, río e hitos: © OpenStreetMap contributors.
+Datos bajo Open Database License 1.0. El archivo assets/osm.json contiene
+el conjunto transformado del trazado utilizado y las anchuras estimadas.
+https://www.openstreetmap.org/copyright
+https://opendatacommons.org/licenses/odbl/1-0/
+
+Alturas de edificios: aproximaciones a partir de plantas agregadas de datos
+transformados de la Dirección General del Catastro, feed 21/08/2026.
+No se distribuyen ZIP ni GML originales del Catastro. Los modelos generados
+son volúmenes de maqueta y no tienen carácter de información catastral.
+https://www.catastro.hacienda.gob.es/webinspire/documentos/Licencia.pdf
+
+Las fachadas, tejados, torre de la iglesia, reloj, anchuras de paso, árboles,
+personaje y mobiliario son interpretaciones simplificadas para la maqueta.
+No se han utilizado como texturas las fotografías sin licencia confirmada
+recopiladas en el dossier. Los materiales de piedra y teja se generan con código.
+
+LIBRERÍAS
+Three.js 0.181.2 — MIT License.
+Copyright © 2010-2025 three.js authors.
+Texto completo en licencias/three-MIT.txt.
+Rapier @dimforge/rapier3d-compat 0.19.2 — Apache License 2.0.
+Texto completo en licencias/rapier-Apache-2.0.txt.
+El paquete standalone incluye copias de los avisos del bundle; la carpeta
+completa conserva también los textos íntegros de las licencias.
+
+No hay objetivos, cuentas, analítica ni conexión a mapas de terceros durante
+el paseo. La versión web carga sus recursos desde el mismo sitio. La versión
+Ventrosa.html incluye sus recursos y puede abrirse localmente sin instalación.
+
+VERSIÓN 03
+Reloj, campanario, contrafuertes y frontón interpretados desde las fotos
+de referencia del dossier. Texturas y geometrías creadas con código; no se
+incorporan las fotografías como texturas. Volúmenes y medidas no verificados
+sobre el terreno. Nuevas fachadas agrupadas, ventanas mediante atlas compartido
+y ajuste automático de resolución para controlar el coste de renderizado.
+
+RECONSTRUCCIÓN DEL TRAMO EN V03
+Las fachadas de Revilla, Valle y Casa la Cal, fuente y asador se interpretan
+a partir de capturas de Street View aportadas por el usuario. Se conservan
+fuera del juego como referencias de investigación y no se distribuyen ni
+se convierten en texturas. Los elementos nuevos se generan con código.
+
+CORRECCIÓN V04
+Dos referencias adicionales del usuario identifican los lados de la fuente y
+la otra hilera de Casa la Cal. Se mantienen fuera de los recursos del juego;
+las texturas se generan por código. Proporciones y frentes ajustados a esas
+referencias, con medidas estimadas.
+
+V05 · ANCLAJES DE CALLE
+Numeración, coordenadas y delimitación parcelaria consultadas en los servicios
+públicos de la Dirección General del Catastro el 26/11/2026. Las coordenadas
+se transforman al sistema local del juego. No se incluyen titulares ni datos
+protegidos ni los XML originales de consulta. Texturas procedurales.
+
+V06 · FACHADAS Y REFERENCIA DE VÍDEO
+Puertas, rejas, piedra y números se generan por geometría. El vídeo del usuario
+y sus fotogramas de Street View permanecen fuera de los recursos del juego.
+
+V07 · CALLE ANDO, PARQUE, FRONTÓN Y PUENTES
+Contorno del parque y eje del puente de entrada: © OpenStreetMap contributors,
+ODbL. Segundo cruce asociado provisionalmente a senda y río OSM. Vídeo y dos
+capturas del usuario como referencia visual, fuera de los recursos del juego.
+Modelos y acabados nuevos generados por código, con medidas aproximadas.
+
+V08 · Referencias visuales consultadas 26/11/2026: Ventrosa.net (frontón y entorno),
+Edu · Eduimágenes (eduimagenes.blogspot.com, marzo 2016), La Rioja Turismo y
+vídeo/capturas aportados por el usuario. Enlaces y observaciones en el dossier
+ventrosa_preproduccion/investigacion_v08. Las fotos web no son texturas del juego.
+El cauce se adapta con una sección estimada; los datos fuente del MDT y OSM
+permanecen intactos. Los materiales de grava y agua se generan por código.
+
+V09 · Referencias de iglesia: Ventrosa.net, La Rioja Turismo, Guía de albergues
+de La Rioja, Guía La Rioja Sin Barreras y fotografías de Pili en Fotopaises
+(2012/2018). Enlaces y copias de estudio en investigacion_v09 del dossier.
+Fachadas de Ando: vídeo aportado por el usuario, capturas Street View 2024.
+No se incorporan estas fotos como texturas. Iglesia y acceso aproximados.
+Actividades, animales, herramientas y troncos creados por código para el juego.
+
+V10 · Personaje, herramientas, árboles talables, partículas y audio creados
+proceduralmente para el juego. Los materiales de piedra y sus normales son
+procedurales; las fotos de referencia no se incrustan como texturas.
+Bar de piscina: existencia contrastada en documentación pública; huellas BTA
+y PNOA para el emplazamiento, acabados y terraza aproximados.
+Paquete GLB/JSON con visor Godot opcional. Se mantienen licencias del terreno,
+ortofoto y datos OSM de las versiones anteriores.
+
+V11 · Street View consultado 27/11/2026, capturas de septiembre 2024, Google.
+Se usa como referencia visual; no se incrustan fotos web como texturas.
+Mampostería, madera, tejas, rejas y fachadas generadas con código.
+Referencias y asociaciones provisionales en investigacion_v11 del dossier.
+
+V12 · Referencia visual de Street View, septiembre 2024, consultado 27/11/2026.
+Tentetieso y recinto oeste de iglesia; consulta interrumpida por permiso
+denegado del navegador. Fotos guardadas de acceso de iglesia y PNOA 2023
+como referencia del perímetro de piscina. No se incrustan fotos de Google
+como texturas. Pavimentos y ciervos se generan con código propio.
+
+V13 · Cuatro capturas proporcionadas por el usuario el 27/11/2026.
+Tres corresponden a Google Street View de septiembre de 2024; otra muestra
+la maqueta V12. Se incluyen para documentar referencias; no son texturas.
+Bicicleta, pose de pedaleo, redil, roca y entorno se generan con código.
+Nueva consulta de navegador impedida por un permiso guardado; no se atribuye
+una nueva revisión de Google Maps que no se haya podido realizar.
+
+V14 · Observación visual: Google Maps / Street View, imágenes septiembre 2024, consultadas en Edge el 27/11/2026. Enlaces y notas en referencias_v14.json. Materiales y geometría procedurales de esta maqueta.
+
+V15 · Referencias visuales: Google Maps / Street View, imágenes de septiembre de 2024, observadas en Edge el 27/11/2026. Enlaces y límites en referencias_v15.json. Cuatro fotografías del reloj aportadas por el usuario, autoría y fecha original no determinadas, guardadas como referencia local; no se usan como texturas. Geometría y materiales procedurales de la maqueta.
+
+V16 · Cinco capturas aportadas por el usuario el 27/11/2026: plaza, frontón, arco frente al frontón y dos vistas del lavadero/asador. Autoría original y fecha de captura no determinadas. Se guardan como referencias locales y no se usan como texturas. Catastro: consulta pública de dirección y coordenadas de Llano 3; datos guardados en referencias_v16.
+
+V17 · Comparación visual con Small Magic, de blendi, versión pública 2.1.0,
+consultada el 27/11/2026 en https://patch.gg/games/blendi/small-magic .
+comparacion_v17/small-magic-autor.jpg es una captura de partida publicada por
+su autor en el README, incluida exclusivamente como referencia de comparación.
+Crédito: blendi / Small Magic. No es una textura ni un recurso del juego Ventrosa.
+No se atribuye a esta imagen la licencia MIT del código. No se han incorporado
+el personaje Mixamo, animaciones, música ni otros recursos de Small Magic.
+Fuente de la imagen: https://patch.gg/api/v1/projects/blendi/small-magic/repo/raw?ref=0ccc486051bf89ce89ffec1f85df060175c5e22d&path=docs%2Frune-circles.jpg
+Las capturas de Ventrosa se generan desde su propia maqueta. La corrección de
+postura V17 modifica únicamente la animación procedural y su actualización.
+
+V18 · Malla del visitante, ropa, pesos de piel, transición de bici, materiales de
+detalle, hojas, hierba y sombra de contacto: creados para Ventrosa mediante código.
+Locomoción: Idle, Walk y Run adaptados al esqueleto del visitante a partir de
+Soldier.glb del ejemplo oficial Three.js; el ejemplo atribuye el modelo a Mixamo.
+https://threejs.org/examples/webgl_animation_skinning_blending.html
+https://threejs.org/examples/models/gltf/Soldier.glb
+La FAQ de Adobe permite incorporar personajes y animaciones a videojuegos:
+https://helpx.adobe.com/creative-cloud/faq/mixamo-faq.html
+Los movimientos adaptados forman parte de este juego; no se presentan como
+recursos de dominio público ni como un paquete independiente con licencia MIT.
+No se redistribuyen la malla ni las texturas Soldier, ni recursos de Small Magic.
+Procedencia y SHA-256 del original de estudio: referencias_v18.json.
+Los renders de capturas_v18 son diagnósticos del esqueleto, no capturas WebGL.
+
+V19 · Herrajes, placas, sonidos de ambiente, humedad, charcos, luces, vecinos ficticios, alforjas, leñero, huellas y código de continuidad: creados por código para Ventrosa. No se añaden fotografías, voces grabadas ni recursos descargados. Se mantienen los créditos de la locomoción de V18.
+
+V20 · Nieve procedural, acumulación visual, Santiago como personaje indicado por el usuario, diálogo del paseo, ovejas, ventanales/cercado del redil, pickups y nuevos detalles de Casa la Cal: creados por código. Street View (Google, imágenes septiembre de 2024) consultado visualmente el 27/11/2026 como referencia; no se incluyen imágenes ni texturas extraídas de Google.
+
+V21 · Cobertura de nieve por superficie, mapa procedural de refugio/compactación y huellas de suela: creados por código. No se añaden imágenes ni recursos de terceros. Posiciones, giros, geometrías y colisiones del pueblo conservados.
+
+V22 · Roderas procedurales, variantes de ramas desnudas, escarcha, ropa invernal y vaho, detalles aditivos de fachada, navegación/conversación de Santiago e interior interpretado del bar: creados por código. No se añaden recursos gráficos de terceros ni se afirma fidelidad documental del interior. Se mantienen créditos de datos y animaciones anteriores.
+
+V23 · Texturas y dibujos procedurales del interior, decoración, mobiliario aditivo, luz de ventana aproximada y transición de asientos: creados por código. No se añaden fotos ni clips de animación de terceros. Las ilustraciones del reloj/iglesia son interpretadas. Referencias técnicas: documentación y ejemplos oficiales de Three.js.
+
+V24 · Materiales originales de mortero/piedra, normales, humedad, placa CALLE REVILLA, remates de lavadero y sillares/arillos del reloj: creados por código a partir de las referencias ya documentadas. PNG reutilizables, sin píxeles de fotografías. Anclajes y datos originales conservados; ancho de la puerta del reloj estimado visualmente.
+
+
+V25 · Remates de cubierta, roca con grietas/líquenes, árboles, empedrado,
+surcos, farola, colisiones y aislamiento del bar: creados por código.
+La edición pública excluye las capturas y el comparador de referencias privadas.
+
+
+V26 · Redistribución del mobiliario interior del bar y sus colisiones por código.
+Nombre del alcalde corregido a Domingo por indicación del usuario.
+Sin imágenes, sonidos, animaciones ni recursos de terceros nuevos.
+
+
+V27 · Relieves de huecos, carpintería, perfiles de acabado por vivienda, variación
+mineral, juntas de entrada, cable de fachada, remates y reducción del cauce:
+creados por código sobre las referencias ya documentadas. No se añaden
+fotografías ni recursos gráficos de terceros. Las cotas del cauce y profundidades
+de los remates son estimaciones del modelo.
+
+
+V28 · Árido de reparación, parches, juntas, tapa y recorte sobre el asfalto:
+creados por código a partir de referencias existentes. Sin imágenes nuevas
+ni recursos de terceros. Colocación y dimensiones aproximadas.
+
+V29 · Catálogo de edificios. Los identificadores internos derivan de las
+huellas BTA5k y del hito OSM del reloj. Se indican las referencias de parcela
+solo donde existe un vínculo documentado con el Catastro. Las fotos añadidas
+desde el catálogo quedan en el navegador.
+
+V30 · Lada Niva y matrícula recreados por código. Retoques de la entrada de la
+casa junto al Ayuntamiento (BTA 922942), basados en la panorámica de Google
+Street View y las observaciones ya archivadas. No se distribuye esa imagen.
+El servidor usa ws (MIT); su licencia se incluye con la dependencia npm.
+
+V31 · Interior provisional de Casa la Cal 5 y conducción todoterreno generados
+por código. No se incluyen fotografías del interior ni se afirma que su
+distribución corresponda a la vivienda real.
+
+V32 · Modelos de personaje, ropa, umbrales y ambiente posicional creados por
+código. El murmullo del bar es sintético; no incorpora voces grabadas. Se
+conserva la atribución de los clips locomotores adaptados.
+
+V33 · Acabados de fachada de la plaza de la fuente, Revilla y Ando basados en
+las fotos y el vídeo aportados anteriormente. Se modelan por código y no se
+distribuyen esas imágenes. Cámara y variantes de personaje creadas por código.
+
+V34 · Luz local, brillo del empedrado húmedo, modo foto y ruedas del Niva.
+Los archivos que el usuario abre en el modo foto no se envían al servidor.
+No se añaden fotografías al paquete público.
+
+V35 · Motor del Niva y rodadura generados por síntesis, sin grabaciones externas.
+
+V36 · Empedrado y acabados de la plaza de la fuente modelados a partir de las
+referencias aportadas. Visitantes adaptados de los recursos CC0 de MakeHuman
+con Ara 3D Gen (3d-gen-TU, revisión 3d78dcad462feeeb64db7fe667a7c34105a10a45).
+https://www.makehumancommunity.org/about/license.html
+https://github.com/TuriaArt/3d-gen-TU
+Avisos completos en assets/visitors/LICENSE.txt y licencias/ara3dgen-MIT.txt.
+Las animaciones web conservan su atribución original.
+
+V37 · Calle Valle. Referencia visual: Google Street View, septiembre de 2024,
+consultado el 9/12/2026. Pavimento, fachadas y mobiliario se modelan por código.
+Puntos observados, coordenadas locales y relación con huellas en
+src/valle-survey.js y src/valle-facades.js. Las dimensiones son aproximadas.
+
+V38 · La Serna, Ando, Río, Llano, Placita, Fuentevilla y Tentetieso.
+Referencias visuales de Google Street View (septiembre de 2024) y fotos
+aportadas. src/street-survey.js registra puntos, observaciones y cobertura.
+Los tramos sin vistas se aproximan con ortofoto y huellas ya acreditadas.
+
+ANIMALES 3D · V41
+Modelos 3D incorporados a Ventrosa V41
+
+deer.glb (Stag) y dog.glb (ShibaInu) de Quaternius.
+Ultimate Animated Animal Pack. CC0 1.0.
+https://quaternius.com/packs/ultimateanimatedanimals.html
+Copia convertida a GLB de https://github.com/trebeljahr/quaternius-showcase
+
+sheep.glb (Sheep) de Gobkit. CC0 1.0.
+https://gobkit.com/api/free
+https://gobkit.com/freebies/animal005/Sheep.glb
+
+boar.glb (Wild boar) por Animundo. CC BY 4.0.
+https://animundo.app/animals/wild_boar/
+https://creativecommons.org/licenses/by/4.0/
+
+Los archivos se distribuyen tal como se descargaron. Ventrosa adapta la
+escala, el color y los movimientos en tiempo de ejecución.
+
+Audio de ovejas: Eviatar Bach, Sheep bleat.ogg (CC0 1.0).
+https://commons.wikimedia.org/wiki/File:Sheep_bleat.ogg
+
+V50 · Cubiertas, corrales, puentes, frontón, accesos, piscina e iluminación
+recreados para el paseo. Se han usado como referencias visuales la ortofoto
+PNOA 2023, las capturas del usuario y las fichas del frontón y de la piscina.
+https://www.ventrosa.net/ventrosa/fronton/
+https://www.estudio2ar.com/inauguracion-nueva-piscina-de-ventrosa/
+
+El agua del río y la fuente y el toque horario del reloj se sintetizan en el
+navegador. No se distribuyen grabaciones locales de esos sonidos.
+
+V51 · Ajuste de cimentaciones, umbrales, rasantes, pavimento frente al
+frontón y alumbrado de las calles. Alturas y posiciones de las farolas
+nuevas estimadas en la maqueta. Se conservan las fuentes cartográficas.
+
+La edición pública inicial no incluye fotos aportadas al catálogo.

@@ -1,0 +1,15 @@
+import {CHURCH_PATH,CHURCH_WALL_PATH} from './street-surfaces.js';
+import {CLOCK_LINK} from './rural-details.js';
+// Lazy pedestrian graph over the existing street axes; it never edits a road.
+export function createVillageNavigation(env){
+ const nodes=[],bins=new Map(),bin=3.5,key=(x,z)=>Math.floor(x/bin)+','+Math.floor(z/bin);
+ function add(x,z){if(x<-325||x>425||z<-425||z>325||env.blocked(x,z,.34))return null;const cell=key(x,z),list=bins.get(cell)||[];for(const i of list)if(Math.hypot(nodes[i].x-x,nodes[i].z-z)<.55)return i;const i=nodes.length;nodes.push({x,z,y:env.ground(x,z),edges:new Map()});list.push(i);bins.set(cell,list);return i;}
+ function clear(a,b){const L=Math.hypot(a.x-b.x,a.z-b.z),n=Math.max(1,Math.ceil(L/.65));if(Math.abs(a.y-b.y)>L*.78+.10)return false;for(let i=1;i<n;i++){const t=i/n;if(env.blocked(a.x+(b.x-a.x)*t,a.z+(b.z-a.z)*t,.31))return false;}return true;}
+ function join(a,b){if(a===null||b===null||a===b)return;const A=nodes[a],B=nodes[b],L=Math.hypot(A.x-B.x,A.z-B.z);if(L>4.6||!clear(A,B))return;const cost=L+Math.abs(A.y-B.y)*.6;A.edges.set(b,cost);B.edges.set(a,cost);}
+ function line(points){const dense=[];for(let i=0;i<points.length;i++){if(!i){dense.push(points[i]);continue;}const a=points[i-1],b=points[i],n=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/1.8));for(let j=1;j<=n;j++)dense.push([a[0]+(b[0]-a[0])*j/n,a[1]+(b[1]-a[1])*j/n]);}points=dense;let old=null,last=null;for(let k=0;k<points.length;k++){const [x,z]=points[k];if(last&&k!==points.length-1&&Math.hypot(x-last[0],z-last[1])<1.35)continue;const i=add(x,z);join(old,i);old=i;last=[x,z];}}
+ for(const road of env.mapData.roads)line(road.points.map(p=>[p[0],p[2]]));line(CHURCH_PATH);line(CHURCH_WALL_PATH);line(CLOCK_LINK);
+ for(let i=0;i<nodes.length;i++){const a=nodes[i],bx=Math.floor(a.x/bin),bz=Math.floor(a.z/bin);for(let xx=bx-1;xx<=bx+1;xx++)for(let zz=bz-1;zz<=bz+1;zz++)for(const j of bins.get(xx+','+zz)||[])if(j>i&&Math.hypot(a.x-nodes[j].x,a.z-nodes[j].z)<3.4)join(i,j);}
+ function nearest(p){return nodes.map((a,i)=>({i,d:Math.hypot(a.x-p.x,a.z-p.z)})).sort((a,b)=>a.d-b.d).slice(0,18).find(q=>clear({...p,y:env.ground(p.x,p.z)},nodes[q.i]))?.i;}
+ function path(from,to){const start=nearest(from),end=nearest(to);if(start===undefined||end===undefined)return[];const distance=new Float32Array(nodes.length).fill(Infinity),parent=new Int32Array(nodes.length).fill(-1),done=new Uint8Array(nodes.length),open=[start];distance[start]=0;while(open.length){let best=0;for(let j=1;j<open.length;j++)if(distance[open[j]]<distance[open[best]])best=j;const u=open.splice(best,1)[0];if(done[u])continue;done[u]=1;if(u===end)break;for(const[v,w]of nodes[u].edges){if(done[v])continue;const d=distance[u]+w;if(d<distance[v]){distance[v]=d;parent[v]=u;open.push(v);}}}if(!Number.isFinite(distance[end]))return[];const route=[];for(let i=end;i!==-1;i=parent[i])route.push({x:nodes[i].x,z:nodes[i].z});route.reverse();if(clear(nodes[end],{...to,y:env.ground(to.x,to.z)}))route.push({x:to.x,z:to.z});return route;}
+ return{path};
+}

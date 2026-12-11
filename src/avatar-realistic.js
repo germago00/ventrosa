@@ -1,0 +1,246 @@
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {clone} from 'three/addons/utils/SkeletonUtils.js';
+
+const assets=new Map();
+const residentLooks={mayor:{height:1.72},host:{height:1.83},neighbour:{height:1.63}};
+const UP=new THREE.Vector3(0,1,0),FORWARD=new THREE.Vector3(0,0,1);
+const clamp=THREE.MathUtils.clamp;
+const bonePairs=[
+ ['pelvis','Hips'],['spine','Spine'],['chest','Spine2'],['neck','Neck'],['head','Head'],
+ ...['left','right'].flatMap(side=>{
+  const label=side[0].toUpperCase()+side.slice(1);
+  return [['UpperArm','Arm'],['Forearm','ForeArm'],['Hand','Hand'],['Thigh','UpLeg'],['Shin','Leg'],['Foot','Foot']]
+   .map(([source,target])=>[side+source,label+target]);
+ }),
+];
+
+export async function loadVisitorModels(embedded){
+ const loader=new GLTFLoader();
+ await Promise.all(['man','woman','man-winter','woman-winter',...Object.keys(residentLooks)].map(async look=>{
+  try{
+   const url='./assets/visitors/'+look+'.glb';
+   const gltf=embedded?.[look]
+    ?await loader.parseAsync(Uint8Array.from(atob(embedded[look]),v=>v.charCodeAt(0)).buffer,'')
+    :await loader.loadAsync(url);
+   if(bonePairs.some(([,name])=>!gltf.scene.getObjectByName(name)?.isBone))throw new Error('Esqueleto incompleto');
+   assets.set(look,gltf.scene);
+  }catch(error){console.warn('Modelo de visitante '+look,error);}
+ }));
+}
+
+export function attachVisitorModel(root,bones,fallback,outfitTint){
+ const q=new THREE.Quaternion(),offset=new THREE.Vector3(),rootRotation=new THREE.Quaternion(),inverseRoot=new THREE.Quaternion();
+ const hipPoint=new THREE.Vector3(),ankle=new THREE.Vector3(),knee=new THREE.Vector3(),axis=new THREE.Vector3(),pole=new THREE.Vector3();
+ const world=new THREE.Vector3(),sample=new THREE.Vector3(),soleRotation=new THREE.Quaternion();
+ const direction=new THREE.Vector3(),swing=new THREE.Quaternion(),desired=new THREE.Quaternion(),footEuler=new THREE.Euler(0,0,0,'YXZ');
+ root.updateMatrixWorld(true);
+ const inverseRest=bonePairs.map(([name])=>bones[name].getWorldQuaternion(new THREE.Quaternion()).invert());
+ const hipRest=root.worldToLocal(bones.pelvis.getWorldPosition(new THREE.Vector3()));
+ let active=null, faded=false;
+ const variants=new Map();
+
+ function create(template,look){
+  const model=clone(template);
+  const bounds=new THREE.Box3().setFromObject(model,true);
+  const scale=(residentLooks[look]?.height??1.79)/(bounds.max.y-bounds.min.y);
+  model.scale.setScalar(scale);
+  model.position.y=-bounds.min.y*scale;
+  model.updateMatrixWorld(true);
+  const pairs=bonePairs.map(([name,target],i)=>{
+   const bone=model.getObjectByName(target);
+   const rest=bone.getWorldQuaternion(new THREE.Quaternion());
+   return {bone,source:bones[name],rest,correction:inverseRest[i].clone().multiply(rest)};
+  });
+  const legs=['right','left'].map((side,i)=>{
+   const [upper,lower,foot]=['Thigh','Shin','Foot'].map(joint=>pairs.find(p=>p.source===bones[side+joint]));
+   return {side,sign:i===0?-1:1,upper:upper.bone,lower:lower.bone,foot:foot.bone,
+    footRest:foot.rest,sole:foot.bone.getWorldPosition(new THREE.Vector3()).y,
+    thighLength:lower.bone.position.length()*scale,shinLength:foot.bone.position.length()*scale};
+  });
+  const arms=['right','left'].map(side=>{
+   const [upper,lower,hand]=['UpperArm','Forearm','Hand'].map(joint=>pairs.find(p=>p.source===bones[side+joint]));
+   return {side,upper:upper.bone,lower:lower.bone,hand:hand.bone,correction:hand.correction,
+    upperLength:lower.bone.position.length()*scale,lowerLength:hand.bone.position.length()*scale};
+  });
+  const hip=pairs[0].bone,hipPosition=hip.position.clone(),materials=[];
+  model.traverse(object=>{
+   if(!object.isMesh)return;
+   object.castShadow=true;
+   object.receiveShadow=true;
+   object.frustumCulled=false;
+   object.material=object.material.clone();
+   if(outfitTint!==undefined&&object.material.name==='Outfit')object.material.color.multiply(new THREE.Color(outfitTint));
+   if(object.material.name==='Skin'){
+    object.material.roughness=.68;
+    if(object.material.normalMap)object.material.normalScale.multiplyScalar(.75);
+   }else if(object.material.name==='Hair'){
+    object.material.roughness=.88;
+   }else if(object.material.name==='Techwear jacket'){
+    object.material.roughness=.79;
+    if(object.material.normalMap)object.material.normalScale.multiplyScalar(.82);
+   }
+   const {transparent,opacity,depthWrite}=object.material;
+   materials.push({material:object.material,transparent,opacity,depthWrite});
+  });
+  root.add(model);
+  return {model,pairs,hip,hipPosition,materials,legs,arms};
+ }
+
+ function appearance(look,winter){
+  const key=residentLooks[look]?look:(look.startsWith('woman')?'woman':'man')+(winter?'-winter':'');
+  const template=assets.get(key);
+  if(active)active.model.visible=false;
+  active=null;
+  if(template&&!look.endsWith('-original')){
+   if(!variants.has(key))variants.set(key,create(template,key));
+   active=variants.get(key);
+   active.model.visible=true;
+   applyFade();
+  }
+  fallback.visible=!active;
+ }
+ function applyFade(){
+  for(const {material,transparent,opacity,depthWrite} of active?.materials??[]){
+   material.transparent=faded||transparent;
+   material.opacity=faded?opacity*.25:opacity;
+   material.depthWrite=!faded&&depthWrite;
+  }
+ }
+ function fade(value){
+  if(value===faded)return;
+  faded=value;
+  applyFade();
+ }
+ // Align each segment by its actual child direction. MakeHuman's rest stance
+ // has legs angled outwards, so copying a straight procedural bone's rotation
+ // alone diverges further at the knees and ankles.
+ function aim(bone,child,from,to){
+  bone.getWorldQuaternion(q);
+  direction.copy(child.position).normalize().applyQuaternion(q);
+  axis.copy(to).sub(from).normalize();
+  swing.setFromUnitVectors(direction,axis).multiply(q);
+  bone.quaternion.copy(bone.parent.getWorldQuaternion(q).invert().multiply(swing));
+  bone.updateWorldMatrix(false,true);
+ }
+ function fitLeg(leg,pose){
+  const {side,sign,upper,lower,foot,footRest,sole,thighLength,shinLength}=leg;
+  const source=bones[side+'Foot'];
+  hipPoint.setFromMatrixPosition(upper.matrixWorld);
+  source.getWorldPosition(ankle);
+  source.getWorldQuaternion(desired);
+  soleRotation.copy(inverseRoot).multiply(desired);
+  if(pose.feetOnGround){
+   root.worldToLocal(ankle);
+   // Keep each foot on its side of the centre line with modest outward yaw.
+   ankle.x=sign*clamp(sign*ankle.x,.087,.198);
+   ankle.y+=sole-.10;
+   root.localToWorld(ankle);
+   footEuler.setFromQuaternion(soleRotation);
+   footEuler.y=clamp(footEuler.y,-.105,.105)+sign*.075;
+   footEuler.z=clamp(footEuler.z,-.12,.12);
+   footEuler.x=clamp(footEuler.x,-.54,.66);
+   if(pose.ground){
+    const step=(pose.cycle+(sign===1?.5:0))%1;
+    const contact=THREE.MathUtils.smoothstep(step,.015,.09)*(1-THREE.MathUtils.smoothstep(step,.17,THREE.MathUtils.lerp(.34,.26,pose.run)));
+    const slope=THREE.MathUtils.smoothstep(pose.movement,0,.4)*contact+(1-pose.movement);
+    direction.copy(FORWARD).applyQuaternion(rootRotation).multiplyScalar(.13);
+    const grade=Math.atan2(pose.ground(ankle.x+direction.x,ankle.z+direction.z)-pose.ground(ankle.x-direction.x,ankle.z-direction.z),.26);
+    footEuler.x=THREE.MathUtils.lerp(footEuler.x,-clamp(grade,-.40,.40),slope*.72);
+    soleRotation.setFromEuler(footEuler).premultiply(rootRotation);
+    let lift=-Infinity;
+    for(const z of [-.055,.145]){
+     sample.set(0,-sole,z).applyQuaternion(soleRotation).add(ankle);
+     lift=Math.max(lift,pose.ground(sample.x,sample.z)+.008-sample.y);
+    }
+    ankle.y+=clamp(lift,-.10,.19)*(lift>0?1:Math.max(contact,1-pose.movement));
+   }
+   desired.setFromEuler(footEuler).premultiply(rootRotation);
+  }
+  world.copy(ankle).sub(hipPoint);
+  const distance=clamp(world.length(),.14,thighLength+shinLength-.008);
+  world.normalize();
+  ankle.copy(hipPoint).addScaledVector(world,distance);
+  pole.copy(FORWARD).applyQuaternion(rootRotation);
+  // Keep the front of the knee in the same plane as the foot, including in turns.
+  pole.addScaledVector(world,-pole.dot(world));
+  if(pole.lengthSq()<.001){
+   pole.copy(UP).applyQuaternion(rootRotation);
+   pole.addScaledVector(world,-pole.dot(world));
+  }
+  pole.normalize();
+  const centre=(thighLength**2-shinLength**2+distance**2)/(2*distance);
+  knee.copy(hipPoint).addScaledVector(world,centre).addScaledVector(pole,Math.sqrt(Math.max(0,thighLength**2-centre**2)));
+  aim(upper,lower,hipPoint,knee);
+  aim(lower,foot,knee,ankle);
+  foot.quaternion.copy(foot.parent.getWorldQuaternion(q).invert().multiply(desired).multiply(footRest));
+  foot.updateWorldMatrix(false,true);
+ }
+ function gripTool(socket,grips){
+  if(!active)return;
+  // The rendered visitor has different arm lengths from the motion rig.
+  // Position the grip frame within both visible arms' reach, then solve them.
+  for(let pass=0;pass<4;pass++)for(const arm of active.arms){
+   const grip=grips[arm.side];if(!grip)continue;
+   const shift=arm.upper.getWorldPosition(new THREE.Vector3()).sub(socket.localToWorld(new THREE.Vector3(...grip)));
+   const max=arm.upperLength+arm.lowerLength-.025,length=shift.length();
+   if(length>max){socket.position.add(shift.multiplyScalar((length-max)/length).applyQuaternion(inverseRoot));socket.updateMatrixWorld(true);}
+  }
+  const rotation=socket.getWorldQuaternion(new THREE.Quaternion());
+  for(const {side,upper,lower,hand,correction,upperLength,lowerLength} of active.arms){
+   const grip=grips[side];if(!grip)continue;
+   const shoulder=upper.getWorldPosition(hipPoint),elbow=lower.getWorldPosition(knee);
+   const target=socket.localToWorld(ankle.fromArray(grip));
+   world.subVectors(target,shoulder);
+   const length=clamp(world.length(),.10,upperLength+lowerLength-.005);world.normalize();
+   pole.subVectors(elbow,shoulder).addScaledVector(world,-pole.dot(world));
+   if(pole.lengthSq()<.001){pole.set(side==='right'?-.8:.8,-.4,-.2).applyQuaternion(rootRotation);pole.addScaledVector(world,-pole.dot(world));}
+   pole.normalize();target.copy(shoulder).addScaledVector(world,length);
+   const along=(upperLength**2-lowerLength**2+length**2)/(2*length);
+   elbow.copy(shoulder).addScaledVector(world,along).addScaledVector(pole,Math.sqrt(Math.max(0,upperLength**2-along**2)));
+   aim(upper,lower,shoulder,elbow);
+   aim(lower,hand,elbow,target);
+   hand.quaternion.copy(hand.parent.getWorldQuaternion(q).invert().multiply(rotation).multiply(correction));
+   hand.updateWorldMatrix(false,true);
+  }
+  active.model.updateWorldMatrix(false,true);
+ }
+ function gripErrors(socket,grips){
+  return Object.fromEntries((active?.arms??[]).filter(arm=>grips[arm.side]).map(arm=>[arm.side,
+   arm.hand.getWorldPosition(new THREE.Vector3()).distanceTo(socket.localToWorld(new THREE.Vector3(...grips[arm.side])))]));
+ }
+
+ function update(pose){
+  if(!active)return;
+  const {hip,hipPosition,pairs,legs}=active;
+  root.getWorldQuaternion(rootRotation);
+  inverseRoot.copy(rootRotation).invert();
+  root.worldToLocal(offset.setFromMatrixPosition(bones.pelvis.matrixWorld)).sub(hipRest);
+  // The target hip is under an armature which can itself be rotated relative
+  // to the visitor root. Convert the displacement to the hip parent's axes.
+  hip.parent.getWorldQuaternion(q).invert().multiply(rootRotation);
+  hip.position.copy(hipPosition).addScaledVector(offset.applyQuaternion(q),1/active.model.scale.x);
+  for(const {bone, source, correction} of pairs){
+   bone.parent.getWorldQuaternion(q).invert();
+   source.getWorldQuaternion(bone.quaternion).premultiply(q).multiply(correction);
+   bone.updateMatrix();
+   bone.updateWorldMatrix(false,false);
+  }
+  for(const leg of legs)fitLeg(leg,pose);
+  active.model.updateWorldMatrix(false,true);
+ }
+ function dispose(){
+  for(const {model,materials} of variants.values()){
+   model.removeFromParent();
+   for(const {material} of materials)material.dispose();
+  }
+ }
+ function solePosition(side,target){
+  if(!active)return false;
+  const {foot,footRest,sole}=active.legs[side==='right'?0:1];
+  foot.getWorldQuaternion(q).multiply(swing.copy(footRest).invert());
+  target.set(0,-sole,.05).applyQuaternion(q).add(world.setFromMatrixPosition(foot.matrixWorld));
+  return true;
+ }
+ return {appearance,fade,update,dispose,solePosition,gripTool,gripErrors,active:()=>Boolean(active)};
+}

@@ -1,7 +1,9 @@
 """Crea la plaza de Ventrosa en un proyecto Third Person existente."""
 
 from pathlib import Path
+import json
 import re
+import struct
 import traceback
 import unreal
 
@@ -9,6 +11,7 @@ import unreal
 ROOT = Path(__file__).resolve().parent
 CONTENT = "/Game/Ventrosa"
 MAP = CONTENT + "/CasaLaCal"
+ASSET_FOLDER = CONTENT + "/Escenario_Importacion2"
 MARKERS = ("VT_INICIO", "VT_VISTA_PLAZA", "VT_MIRA_PLAZA", "VT_VISTA_CASA", "VT_MIRA_CASA")
 
 
@@ -49,54 +52,121 @@ def find_blueprint(name):
     return None
 
 
+def names_for_model(path):
+    with path.open("rb") as file:
+        magic, version, _ = struct.unpack("<4sII", file.read(12))
+        size, kind = struct.unpack("<I4s", file.read(8))
+        if (magic, version, kind) != (b"glTF", 2, b"JSON"):
+            raise RuntimeError(f"No se reconoce el formato de {path}.")
+        doc = json.loads(file.read(size))
+    expected = {node["name"] for node in doc["nodes"] if "mesh" in node}
+    if not expected.issuperset(MARKERS) or not any(name.startswith("VT_SOLID_") for name in expected):
+        raise RuntimeError(f"{path.name} no contiene la geometría y los marcadores de esta demo.")
+    return expected
+
+
+def output_mesh_name(name):
+    hit = re.search(r"VT_(?:SOLID_\d+|DECOR_\d+|INICIO|(?:VISTA|MIRA)_(?:PLAZA|CASA))", name.upper())
+    return hit.group(0) if hit else None
+
+
+def import_geometry(path, expected):
+    interchange = unreal.InterchangeManager.get_interchange_manager_scripted()
+    data = interchange.create_source_data(str(path))
+    if not interchange.can_translate_source_data(data):
+        raise RuntimeError("Unreal no tiene un traductor GLB activo. Activa Interchange e Interchange Import y reinicia.")
+    params = unreal.ImportAssetParameters(is_automated=True, replace_existing=True)
+    library = unreal.EditorAssetLibrary
+    # The package stores all geometry and reference points in shared coordinates.
+    # The five marker mesh bounds give the already converted Unreal coordinates.
+    unreal.log(f"Ventrosa [1/4]: importando {path.name} como recursos.")
+    imported = interchange.import_asset(ASSET_FOLDER, data, params) or []
+    meshes = {}
+    for item in imported:
+        if isinstance(item, unreal.StaticMesh):
+            name = output_mesh_name(item.get_name())
+            if name in expected:
+                meshes[name] = item
+    missing = expected.difference(meshes)
+    if missing:
+        detail = ", ".join(sorted(missing)[:10])
+        raise RuntimeError(
+            f"Interchange sólo devolvió {len(meshes)} de {len(expected)} mallas. "
+            f"Faltan {detail}. En el pipeline glTF, activa Import Static Meshes "
+            f"y desactiva Combine Static Meshes. Revisa los avisos anteriores en Output Log."
+        )
+    for name in expected:
+        if not library.save_loaded_asset(meshes[name], False):
+            raise RuntimeError(f"No se pudo guardar la malla {name}.")
+    return meshes
+
+
+def available_level():
+    library = unreal.EditorAssetLibrary
+    if not library.does_asset_exist(MAP):
+        return MAP
+    repaired = MAP + "_Reparado"
+    if not library.does_asset_exist(repaired):
+        return repaired
+    index = 2
+    while library.does_asset_exist(f"{repaired}_{index}"):
+        index += 1
+    return f"{repaired}_{index}"
+
+
 def build():
+    source = ROOT / "Modelos" / "CasaLaCal.glb"
+    if not source.is_file():
+        raise FileNotFoundError(
+            f"Falta {source}. Extrae el ZIP completo y ejecuta el Python desde la carpeta "
+            f"que contiene Modelos."
+        )
+    expected = names_for_model(source)
     levels = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
     actors = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
     editor = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem)
     game_mode = find_blueprint("BP_ThirdPersonGameMode") or find_blueprint("ThirdPersonGameMode")
     if not game_mode:
         raise RuntimeError("Crea un proyecto de juegos Third Person, Blueprint, variante None y vuelve a ejecutar el script.")
-    if unreal.EditorAssetLibrary.does_asset_exist(MAP):
-        raise RuntimeError(f"El nivel {MAP} ya existe. Ábrelo en el panel Content Browser.")
+    meshes = import_geometry(source, expected)
     unreal.EditorAssetLibrary.make_directory(CONTENT)
-    if not levels.new_level(MAP, False):
-        raise RuntimeError(f"No se pudo crear {MAP}")
+    map_path = available_level()
+    unreal.log(f"Ventrosa [2/4]: colocando las mallas en {map_path}.")
+    if not levels.new_level(map_path, False):
+        raise RuntimeError(f"No se pudo crear {map_path}")
     editor.get_editor_world().get_world_settings().set_editor_property("default_game_mode", game_mode)
 
-    interchange = unreal.InterchangeManager.get_interchange_manager_scripted()
-    data = interchange.create_source_data(str(ROOT / "Modelos" / "CasaLaCal.glb"))
-    params = unreal.ImportAssetParameters(is_automated=True, replace_existing=True)
-    if not interchange.import_scene(CONTENT + "/Escenario", data, params):
-        raise RuntimeError("Interchange no pudo importar CasaLaCal.glb. Consulta el Output Log.")
-
-    marks, meshes = {}, set()
-    for actor in actors.get_all_level_actors():
-        for component in actor.get_components_by_class(unreal.StaticMeshComponent):
-            mesh = component.static_mesh
-            if not mesh:
-                continue
-            names = (actor.get_actor_label().upper(), component.get_name().upper(), mesh.get_name().upper())
-            key = next((name for name in MARKERS
-                        if any(re.search(rf"(?<![A-Z]){name}(?![A-Z])", value)
-                               for value in names)), None)
-            if key:
-                marks[key] = component.get_world_location()
-                component.set_visibility(False)
-                component.set_hidden_in_game(True)
-                component.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
-                continue
-            if any("VT_DECOR" in value for value in names):
-                component.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
-                continue
-            if mesh not in meshes:
+    marks = {}
+    for name, mesh in sorted(meshes.items()):
+        solid = name.startswith("VT_SOLID_")
+        if solid:
+            try:
                 body = mesh.get_editor_property("body_setup")
                 if body:
                     body.set_editor_property("collision_trace_flag", unreal.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE)
-                meshes.add(mesh)
+                    unreal.EditorAssetLibrary.save_loaded_asset(mesh, False)
+            except Exception as error:
+                unreal.log_warning(f"Colisión de {name}: {error}")
+        actor = spawn(actors, unreal.StaticMeshActor, unreal.Vector(), name)
+        component = actor.get_component_by_class(unreal.StaticMeshComponent)
+        component.set_static_mesh(mesh)
+        if name in MARKERS:
+            centre, _ = actor.get_actor_bounds(False)
+            marks[name] = centre
+            component.set_visibility(False)
+            component.set_hidden_in_game(True)
+        if solid:
             component.set_collision_profile_name("BlockAll")
+        else:
+            component.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
 
-    if set(marks) != set(MARKERS):
-        raise RuntimeError(f"Interchange sólo devolvió estos puntos de referencia: {list(marks)}")
+    separation = marks["VT_MIRA_PLAZA"] - marks["VT_INICIO"]
+    if separation.x ** 2 + separation.y ** 2 < 100 ** 2:
+        raise RuntimeError(
+            "Las mallas llegaron al nivel, pero los marcadores quedaron en el origen. "
+            "Si usas el GLB del ZIP anterior, extrae el ZIP corregido completo y vuelve a ejecutar."
+        )
+    unreal.log("Ventrosa [3/4]: configurando el paseo y la iluminación.")
     start = marks["VT_INICIO"]
     direction = unreal.MathLibrary.find_look_at_rotation(start, marks["VT_MIRA_PLAZA"])
     direction.pitch = 0
@@ -122,22 +192,24 @@ def build():
     sky = spawn(actors, unreal.SkyLight, atmosphere.get_actor_location(), "Luz del cielo")
     sky_component = sky.get_component_by_class(unreal.SkyLightComponent)
     sky_component.set_mobility(unreal.ComponentMobility.MOVABLE)
-    sky_component.set_editor_property("real_time_capture", True)
-    fog = spawn(actors, unreal.ExponentialHeightFog, unreal.Vector(), "Niebla suave de valle")
-    fog.get_component_by_class(unreal.ExponentialHeightFogComponent).set_fog_density(0.006)
-    exposure = spawn(actors, unreal.PostProcessVolume, unreal.Vector(), "Exposición de la plaza")
-    exposure.set_editor_property("unbound", True)
-    look = exposure.get_editor_property("settings")
-    look.set_editor_property("override_auto_exposure_bias", True)
-    look.set_editor_property("auto_exposure_bias", 0.35)
-    look.set_editor_property("override_motion_blur_amount", True)
-    look.set_editor_property("motion_blur_amount", 0.0)
-    exposure.set_editor_property("settings", look)
+    sky_component.set_real_time_capture(True)
+    try:
+        fog = spawn(actors, unreal.ExponentialHeightFog, unreal.Vector(), "Niebla suave de valle")
+        fog.get_component_by_class(unreal.ExponentialHeightFogComponent).set_fog_density(0.006)
+        exposure = spawn(actors, unreal.PostProcessVolume, unreal.Vector(), "Exposición de la plaza")
+        exposure.set_editor_property("unbound", True)
+        look = exposure.get_editor_property("settings")
+        look.set_editor_property("override_auto_exposure_bias", True)
+        look.set_editor_property("auto_exposure_bias", 0.35)
+        look.set_editor_property("override_motion_blur_amount", True)
+        look.set_editor_property("motion_blur_amount", 0.0)
+        exposure.set_editor_property("settings", look)
+    except Exception as error:
+        unreal.log_warning(f"Acabado opcional de iluminación: {error}")
 
     # Save the walkable level before importing optional comparison characters.
     if not levels.save_current_level():
         raise RuntimeError("No se pudo guardar CasaLaCal.")
-    unreal.EditorAssetLibrary.save_directory(CONTENT + "/Escenario", True, False)
     editor.set_level_viewport_camera_info(marks["VT_VISTA_PLAZA"],
         unreal.MathLibrary.find_look_at_rotation(marks["VT_VISTA_PLAZA"], marks["VT_MIRA_PLAZA"]))
 
@@ -158,8 +230,9 @@ def build():
                     component.override_animation_data(idle)
         except Exception as error:
             unreal.log_warning(f"Modelo opcional {variant}: {error}")
-    levels.save_current_level()
-    unreal.log("Ventrosa: nivel /Game/Ventrosa/CasaLaCal creado. Pulsa Play para pasear.")
+    if not levels.save_current_level():
+        unreal.log_warning("El nivel base está guardado. Guarda los visitantes desde File → Save All.")
+    unreal.log(f"Ventrosa [4/4]: {map_path} creado con {len(meshes) - len(MARKERS)} mallas visibles. Pulsa Play para pasear.")
 
 
 try:

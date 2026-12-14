@@ -6,27 +6,41 @@ asfalto y empedrado. El paseo usa la plantilla Third Person.
 
 ## Abrir en Windows
 
-1. Instala **Unreal Engine 5.7** desde Unreal Engine → Biblioteca de Epic
+1. Usa **Unreal Engine 5.7** desde Unreal Engine → Biblioteca de Epic
    Games Launcher. Crea un proyecto **Games → Third Person → Blueprint**,
    variante **None**, destino **Desktop**.
 2. En **Edit → Plugins**, activa **Python Editor Script Plugin** y
-   **Editor Scripting Utilities**. Confirma que **Interchange** esté activo.
+   **Editor Scripting Utilities**. Confirma que **Interchange** e
+   **Interchange Import** estén activos.
    Reinicia el editor si lo solicita.
 3. En **Project Settings → Rendering**, confirma que iluminación global
    dinámica y reflejos usan **Lumen**, que **Generate Mesh Distance Fields**
    está activo y que el método de sombras usa **Virtual Shadow Maps**.
-4. Abre **File → Execute Python Script** y selecciona **Crear_CasaLaCal.py**
-   dentro de la carpeta descomprimida. Espera al mensaje «CasaLaCal creado»
-   en **Output Log**. Abre **Content → Ventrosa → CasaLaCal** y pulsa **Play**.
+4. Extrae el ZIP completo en una carpeta fuera del proyecto si lo prefieres.
+   Comprueba que `Crear_CasaLaCal.py` y la carpeta `Modelos` estén juntos. Guarda
+   los cambios que tengas abiertos en Unreal. Abre **File → Execute Python Script** y selecciona **Crear_CasaLaCal.py**
+   en la carpeta descomprimida. Espera a **Ventrosa [4/4]** en **Output Log**.
+   Ese mensaje indica el nombre del nivel abierto. Pulsa **Play**.
    WASD y ratón para pasear. Conviene esperar a que termine la compilación
    de shaders antes de juzgar la fluidez.
 
-El personaje controlable es el de Third Person. El script intenta importar
-dos visitantes de Ventrosa como muestras. Si una importación falla,
-el detalle queda en Output Log. Para reintentar un nivel incompleto,
-abre otro nivel y borra solo CasaLaCal en Content Browser antes de ejecutar
-el script de nuevo. El ZIP contiene el modelo y el importador. La escena no
-se ha probado en Unreal y el ZIP no contiene un ejecutable ni un mapa cocinado.
+## Si la versión anterior dejó un nivel vacío
+
+Ejecuta el script del ZIP corregido en el mismo proyecto. Si ya existe
+`CasaLaCal`, el importador crea `CasaLaCal_Reparado` y lo abre. Puedes
+conservar el nivel anterior. El script comprueba la geometría del GLB antes
+de crear el mapa y coloca las mallas como actores, con sus materiales y cotas.
+El mensaje final debe indicar 71 mallas visibles.
+
+Si se interrumpe, abre **Window → Output Log** y busca el primer error de
+`LogPython` después del último mensaje **Ventrosa [1/4]**, **[2/4]** o **[3/4]**.
+Si el mensaje indica que faltan mallas, comprueba los avisos de Interchange y
+los ajustes del pipeline de importación: **Import Static Meshes** activo y
+**Combine Static Meshes** desactivado.
+
+El personaje controlable es el de Third Person. Los visitantes son muestras
+opcionales y se importan después de guardar la plaza. Este paquete contiene el
+modelo y el importador. La ejecución en Unreal sigue pendiente de comprobar.
 
 ## Comparar el mismo encuadre
 
@@ -37,7 +51,7 @@ aleros y jambas, la luz indirecta en la plaza y el relieve del empedrado.
 Para valorar el salto desde el [juego actual](https://germago00.github.io/ventrosa/),
 visita también la plaza de día en esa versión.
 
-Para generar un ejecutable en el otro PC, fija **CasaLaCal** como **Game Default
+Para generar un ejecutable en el otro PC, fija el nivel que indica el script como **Game Default
 Map** en **Maps & Modes** y usa **Platforms → Windows → Package Project**.
 Consulta la [guía de Epic](https://dev.epicgames.com/documentation/unreal-engine/packaging-your-project).
 

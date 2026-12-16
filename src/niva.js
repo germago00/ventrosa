@@ -174,5 +174,5 @@ export function createNiva(scene,env,playerCollider,pickup){
  function hold(){Object.assign(target,{x:state.x,z:state.z,heading:state.heading});driver=null;}
  function finish(){stop();hold();}
  state.y=env.ground(state.x,state.z);render();setParked(true);
- return{id:spec.id,name:spec.name,near,mount,stop,exit,move,readRoom,update,hold,finish,inspect,audit,testLeg,driving:()=>driving,driver:()=>driver,state:()=>state};
+ return{hide(){root.visible=false;setParked(false);},id:spec.id,name:spec.name,near,mount,stop,exit,move,readRoom,update,hold,finish,inspect,audit,testLeg,driving:()=>driving,driver:()=>driver,state:()=>state};
 }

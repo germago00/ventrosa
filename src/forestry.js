@@ -3,7 +3,7 @@ import {foliageMaterial,leafCrownGeometry} from './visual-finish.js';
 import {WOOD_SITES,CUTTABLE_TREES} from './game-data.js';
 import {mergeParts,partBox as box,partCylinder as cyl,dynamicObject} from './geometry-kit.js';
 
-export function createForestry(scene,env){
+export function createForestry(scene,env,{isolated=false}={}){
  const mat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.97}),camp=[],sitesAndTrees=[...CUTTABLE_TREES,...env.huntTrees];
  const sites=WOOD_SITES.map(s=>({...s,kind:'stump',y:env.ground(s.x,s.z),hits:0,split:0}));
  for(const s of sites){camp.push(cyl([s.x,s.y+.34,s.z],[.43,.68,.43],0x6b5035),cyl([s.x,s.y+.685,s.z],[.42,.016,.42],0xc0a77a));for(let row=0;row<3;row++)for(let i=0;i<4-row;i++){const x=s.x-1.5+(i+row*.5)*.42,z=s.z+2.2,y=env.ground(x,z)+.22+row*.35;camp.push(cyl([x,y,z],[.19,1.7,.19],0x705338,[Math.PI/2,0,0]),cyl([x,y,z-.86],[.175,.025,.175],0xc7ad7f,[Math.PI/2,0,0]));}env.world.createCollider(env.RAPIER.ColliderDesc.cylinder(.34,.43).setTranslation(s.x,s.y+.34,s.z));}
@@ -18,7 +18,7 @@ export function createForestry(scene,env){
  const trunk=dynamicObject(new THREE.InstancedMesh(new THREE.CylinderGeometry(.61,1,1,8),new THREE.MeshStandardMaterial({color:0x76664e,roughness:.98}),env.huntTrees.length),'troncos del monte');
  trunk.castShadow=trunk.receiveShadow=true;trunk.frustumCulled=false;scene.add(trunk);
  const stumps=dynamicObject(new THREE.InstancedMesh(mergeParts([cyl([0,.13,0],[1,.26,1],0x69513a),cyl([0,.265,0],[.98,.015,.98],0xc7ad7d)]),mat,sitesAndTrees.length),'tree-stumps');stumps.castShadow=true;scene.add(stumps);
- let saved=[];try{saved=JSON.parse(localStorage.getItem('ventrosa.paseo.felled')||'[]');}catch{}
+ let saved=[];if(!isolated)try{saved=JSON.parse(localStorage.getItem('ventrosa.paseo.felled')||'[]');}catch{}
  const trees=sitesAndTrees.map((t,i)=>({...t,kind:'tree',index:i,y:env.ground(t.x,t.z),health:4,state:saved.includes(t.id)?'stump':'standing',fall:0,angle:0,axis:new THREE.Vector3(1,0,0),dir:new THREE.Vector3(0,0,1),collider:null}));
  function fallenCollider(t){
   const half=t.height*(t.forest?.34:.38),dir=new THREE.Vector3(0,1,0).applyAxisAngle(t.axis,t.angle);
@@ -33,7 +33,7 @@ export function createForestry(scene,env){
  const tmp=new THREE.Object3D(),up=new THREE.Vector3(0,1,0),pitch=new THREE.Quaternion(),offset=new THREE.Vector3();
  let treeVisualDirty=true;function chipsAt(x,y,z,n=12){for(let k=0;k<n;k++){const i=nextChip++%chipsN,phase=(serial++*2.399);chipLives[i]=.55+(i%4)*.06;chipOrigin[i].set(x,y,z);chipVelocity[i].set(Math.cos(phase)*(1.2+(i%3)*.3),1.1+(i%5)*.22,Math.sin(phase)*1.5);}}
  function pointFor(t){return t.kind==='stump'?{x:t.x,y:t.y+.90,z:t.z}:{x:t.x,y:t.y+.85,z:t.z};}
- function nearest(position){let best=null;for(const t of [...sites,...trees]){if(t.state==='stump')continue;const d=Math.hypot(position.x-t.x,position.z-t.z);if(Math.abs(position.y-t.y)<2.45&&d<3.4&&(!best||d<best.distance))best={target:t,distance:d};}return best;}
+ function nearest(position,allowed=()=>true){let best=null;for(const t of [...sites,...trees]){if(t.state==='stump'||!allowed(t))continue;const d=Math.hypot(position.x-t.x,position.z-t.z);if(Math.abs(position.y-t.y)<2.45&&d<3.4&&(!best||d<best.distance))best={target:t,distance:d};}return best;}
  function fall(t,player){
   let best=null;const away=Math.atan2(t.x-player.x,t.z-player.z);
   for(let k=0;k<10;k++){const a=away+(k%2?1:-1)*Math.ceil(k/2)*.42,dx=Math.sin(a),dz=Math.cos(a),endX=t.x+dx*t.height*.82,endZ=t.z+dz*t.height*.82;if(env.blocked(endX,endZ,1))continue;const diff=env.ground(endX,endZ)-t.y,score=Math.abs(diff)*2+Math.abs(k)*.15;if(!best||score<best.score)best={dx,dz,diff,score};}
@@ -42,7 +42,7 @@ export function createForestry(scene,env){
  function strike(t,player,power=1){
   if(t.kind==='stump'){t.hits+=power;chipsAt(t.x,t.y+.95,t.z,14);if(t.hits>=3){t.hits=0;t.split=.80;return{wood:1,kind:'log'};}return{wood:0,kind:'chop',remaining:3-t.hits};}
   if(t.state==='standing'){t.health=Math.max(0,t.health-power);chipsAt(t.x,t.y+.82,t.z,18);if(t.health===0){fall(t,player);return{wood:0,kind:'fall'};}return{wood:0,kind:'tree',remaining:t.health};}
-  if(t.state==='fallen'){t.state='stump';treeVisualDirty=true;if(t.collider){env.world.removeCollider(t.collider,true);t.collider=null;}try{localStorage.setItem('ventrosa.paseo.felled',JSON.stringify(trees.filter(v=>v.state==='stump').map(v=>v.id)));}catch{}return{wood:5,kind:'collect-tree'};}
+  if(t.state==='fallen'){t.state='stump';treeVisualDirty=true;if(t.collider){env.world.removeCollider(t.collider,true);t.collider=null;}if(!isolated)try{localStorage.setItem('ventrosa.paseo.felled',JSON.stringify(trees.filter(v=>v.state==='stump').map(v=>v.id)));}catch{}return{wood:5,kind:'collect-tree'};}
   return{wood:0,kind:'busy'};
  }
  function update(dt){

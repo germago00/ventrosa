@@ -34,7 +34,8 @@ export function createEnvironment(scene,renderer,world){
   hemi.color.setHex(s.day>.1?0xe1e9ed:0x8dabc7);hemi.groundColor.setHex(s.day>.1?0x8d957d:0x53616f);hemi.intensity=.31+s.day*(1.13-s.cloud*.16);moon.intensity=(1-s.day)*.49;moon.position.set(position.x-80,position.y+110,position.z-50);moon.target.position.copy(position);moon.target.updateMatrixWorld();
   renderer.toneMappingExposure=1.05+s.night*.10;rain.visible=s.rain>0;
   if(rain.visible){const count=drops;for(let i=0;i<count;i++){const a=i*6,x=camera.position.x+((i*7.173+windTime*s.wind[0])%38+38)%38-19,z=camera.position.z+((i*11.719+windTime*s.wind[1])%38+38)%38-19,fall=((i*.317-windTime*11)%19+19)%19,y=camera.position.y-3+fall,blocked=world.blocked(x,z,0)||y<world.ground(x,z);positions[a]=x;positions[a+1]=blocked?-1000:y;positions[a+2]=z;positions[a+3]=x-.12;positions[a+4]=blocked?-1000:y+.70;positions[a+5]=z-.04;}rainGeometry.attributes.position.needsUpdate=true;}
-  if(Math.abs(hour-previousClock)>.005){scene.userData.clockTower?.setHour(hour);previousClock=hour;}return s;
+  const clockHour=world.storyClockStopped?12.25:hour;
+  if(Math.abs(clockHour-previousClock)>.005){scene.userData.clockTower?.setHour(clockHour);previousClock=clockHour;}return s;
  }
  return{set,state,update,persist};
 }

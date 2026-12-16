@@ -9,7 +9,7 @@ import {createBuildingCatalog} from './building-catalog.js';
 import {createMultiplayer} from './multiplayer.js';
 import {createNiva} from './niva.js';
 import {createBaker} from './baker.js';
-import {createStory,STORY_START,SANTIAGO,STORY_BIKE,AXE_PICKUP} from './story.js';
+import {createStory,STORY_START,SANTIAGO,STORY_BIKE,AXE_PICKUP,RAQUEL} from './story.js';
 import {createStoryProgress,storyAlias,STORY_TREES} from './story-progress.mjs';
 import {CUTTABLE_TREES} from './game-data.js';
 import {createNivaCamera} from './niva-camera.js';
@@ -280,7 +280,7 @@ async function boot(){
   if(progress){sharedNiva.hide();const poiIndex=env.mapData.pois.findIndex(p=>p.id==='ref/niva');if(poiIndex>=0)env.mapData.pois.splice(poiIndex,1);}
   baker=createBaker(scene,env);
   nivaCamera=createNivaCamera(env,camera,collider);
-  villagers=createVillagers(scene,env,toast,{story:progress?SANTIAGO:null,onGuide:open=>{if(open){guideWasRunning=running;running=false;keys.clear();document.exitPointerLock?.();}else{running=guideWasRunning&&started;if(running)canvas.focus();}}});
+  villagers=createVillagers(scene,env,toast,{story:progress?SANTIAGO:null,raquel:RAQUEL,onGuide:open=>{if(open){guideWasRunning=running;running=false;keys.clear();document.exitPointerLock?.();}else{running=guideWasRunning&&started;if(running)canvas.focus();}}});
   supplies=createSupplies(scene,env,bike,{inventory:activities.inventory,context:supplyContext,recipe:activities.recipe,notify:toast,toggle:open=>{if(open){suppliesWasRunning=running;running=false;keys.clear();document.exitPointerLock?.();}else{running=suppliesWasRunning&&started;if(running)canvas.focus();}}});
   const photoShadow=scene.getObjectByName('player-contact-shadow');
   if(plazaPreview)plazaComparison=preparePlazaPreview();
@@ -318,8 +318,9 @@ async function boot(){
   defaultDestinations.splice(9,0,...VALLE_DESTINATIONS.map(({name,id})=>[name,id]));
   defaultDestinations.push(...STREET_DESTINATIONS.map(({name,id})=>[name,id]));
   if(progress){
-   for(const [id,name,point]of [['ref/santiago','Santiago · entrada',SANTIAGO],['ref/story-axe','Hacha · frontón',AXE_PICKUP],...CUTTABLE_TREES.filter(t=>STORY_TREES.includes(t.id)).map((t,i)=>['ref/story-'+t.id,'Árbol del encargo '+(i+1),t])])env.mapData.pois.push({id,name,x:point.x,z:point.z,y:env.ground(point.x,point.z)});
-   story=createStory(scene,env,progress,{notify:toast,equip:activities.equip,restoreForest:activities.restoreForest,toggle:open=>{running=!open&&started;keys.clear();mouseHeld=false;activities.cancel();if(open)document.exitPointerLock?.();else canvas.focus();}});
+   for(const [id,name,point]of [['ref/santiago','Santiago · entrada',SANTIAGO],['ref/story-axe','Hacha · frontón',AXE_PICKUP],['ref/story-raquel','Raquel · plaza de Casa la Cal',RAQUEL],...CUTTABLE_TREES.filter(t=>STORY_TREES.includes(t.id)).map((t,i)=>['ref/story-'+t.id,'Árbol del encargo '+(i+1),t])])env.mapData.pois.push({id,name,x:point.x,z:point.z,y:env.ground(point.x,point.z)});
+   env.storyClockStopped=['arrival','axe','trees','return','clock-offer','clock'].includes(progress.state().stage);
+   story=createStory(scene,env,progress,{notify:toast,equip:activities.equip,restoreForest:activities.restoreForest,sheep,clock:scene.userData.clockTower,repairClock:()=>{env.storyClockStopped=false;scene.userData.clockTower?.setHour(environment.state().hour);},toggle:open=>{running=!open&&started;keys.clear();mouseHeld=false;activities.cancel();if(open)document.exitPointerLock?.();else canvas.focus();}});
    roomButton.hidden=true;
   }
   makeDestinations();if(progress){restoreStory();$('resume').textContent='Continuar Historia';}else teleport('way/985862469');
@@ -456,7 +457,7 @@ function interact(fromTouch=false){
   if(car===sharedNiva&&multiplayer.active()){nivaRequested=multiplayer.take();if(!nivaRequested)toast('Esperando conexión con la sala.');}else enterNiva(car);
   return;
  }
- if(!bike.riding()&&barInterior?.interact())return;
+ if(!progress&&!bike.riding()&&barInterior?.interact())return;
  if(!bike.riding()&&!bike.near(feet)&&villagers?.interact())return;
  if(!bike.riding()&&activities.currentMode()==='walk'&&barDog?.greet(feet)){toast('El perro mueve la cola.');return;}
  if(bike.riding()){
@@ -724,7 +725,7 @@ function frame(time){
  bicycleTracks.update(dt,weather,active);
  winterVegetation.update(weather,point,dt);
  winterOutfit.update(dt,weather,active,indoors);
- barInterior.update(dt,avatar.position,active,bike.riding(),avatar.rotation.y);
+ barInterior.update(dt,avatar.position,active,bike.riding()||!!progress,avatar.rotation.y);
  snowFootprints.update(dt,weather,active);
  terraceVisitor.update(dt,avatar.position,{active,weather,indoors,onCup:at=>ambience.cup(at,avatar.position,yaw)});
  villagers.update(dt,avatar.position,{active,night:weather.night,bike:bike.riding()||niva.driving(),indoors});
@@ -800,7 +801,8 @@ canvas.addEventListener('wheel',e=>{if(running){e.preventDefault();distance=THRE
 document.addEventListener('pointerlockchange',()=>{if(started&&!document.pointerLockElement&&running&&$('map-panel').hidden&&$('credits').hidden&&!environmentUI?.isOpen())pause();});
 
 addEventListener('keydown',e=>{
- if(story?.isOpen()||e.target.matches?.('input,textarea,select'))return;
+ if(story?.isOpen()){if(e.code==='KeyE'&&!e.repeat){e.preventDefault();story.next();}return;}
+ if(e.target.matches?.('input,textarea,select'))return;
  if(buildingCatalog?.isOpen()||multiplayer?.isOpen()||cal5?.insideDialog())return;
  if(plazaComparison&&started&&e.code==='KeyK'&&!e.repeat&&!e.target.matches?.('input,select')){e.preventDefault();plazaComparison.toggle();return;}
  if(photoMode?.handleKey(e))return;
@@ -919,7 +921,7 @@ function drawMap(){
   q.fillStyle='#b5ad99';q.strokeStyle='#a39b89';q.lineWidth=.5;for(const h of env.structures){q.beginPath();h.ring.forEach(([x,z],i)=>{const v=point(x,z);i?q.lineTo(...v):q.moveTo(...v);});q.closePath();q.fill();q.stroke();}
 
   q.beginPath();CHURCH_GREEN.forEach(([x,z],i)=>{const v=point(x,z);i?q.lineTo(...v):q.moveTo(...v);});q.closePath();q.fillStyle='#a1b58a';q.fill();q.beginPath();CHURCH_PATH.forEach(([x,z],i)=>{const v=point(x,z);i?q.lineTo(...v):q.moveTo(...v);});q.strokeStyle='#8c7756';q.lineWidth=Math.max(2,2.1*scale);q.stroke();q.beginPath();CHURCH_WALL_PATH.forEach(([x,z],i)=>{const v=point(x,z);i?q.lineTo(...v):q.moveTo(...v);});q.stroke();
-  if(big&&progress){q.font='500 14px system-ui';const {stage,logs}=progress.state();for(const po of env.mapData.pois){const show=stage==='axe'?po.id==='ref/story-axe':stage==='trees'?po.id.startsWith('ref/story-monte')&&!logs.includes(po.id.replace('ref/story-','')):po.id==='ref/santiago';if(!show)continue;const v=point(po.x,po.z);q.fillStyle='#a46e35';q.beginPath();q.arc(v[0],v[1],5,0,7);q.fill();q.fillStyle='#274d42';q.fillText(po.name,v[0]+7,v[1]);}}
+  if(big&&progress){q.font='500 14px system-ui';const {stage,logs}=progress.state();for(const po of env.mapData.pois){const show=stage==='axe'?po.id==='ref/story-axe':stage==='trees'?po.id.startsWith('ref/story-monte')&&!logs.includes(po.id.replace('ref/story-','')):stage==='clock'?po.id==='way/447732010':stage==='sheep'?po.id==='ref/sheepfold':['raquel','sheep-return','complete'].includes(stage)?po.id==='ref/story-raquel':po.id==='ref/santiago';if(!show)continue;const v=point(po.x,po.z);q.fillStyle='#a46e35';q.beginPath();q.arc(v[0],v[1],5,0,7);q.fill();q.fillStyle='#274d42';q.fillText(po.name,v[0]+7,v[1]);}}
   if(big&&!progress){q.font='500 14px system-ui';for(const [name,id]of defaultDestinations){const po=env.mapData.pois.find(v=>v.id===id),v=point(po.x,po.z);q.fillStyle='#a46e35';q.beginPath();q.arc(v[0],v[1],4,0,7);q.fill();q.fillStyle='#274d42';q.fillText(name,v[0]+8,v[1]-7);}}
 
   const pos=point(p.x,p.z);q.save();q.translate(...pos);q.rotate(-yaw);q.fillStyle='#204d43';q.strokeStyle='#fffdf0';q.lineWidth=2;q.beginPath();q.moveTo(0,-11);q.lineTo(7,8);q.lineTo(0,4);q.lineTo(-7,8);q.closePath();q.fill();q.stroke();q.restore();

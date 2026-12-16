@@ -4,7 +4,7 @@ import {SHEEPFOLD_ID,sheepfoldFront} from './sheepfold.js';
 
 export function createSheep(scene,env){
  const house=env.structures.find(h=>h.id===SHEEPFOLD_ID);
- if(!house)return {update(){},state:()=>[]};
+ if(!house)return {update(){},state:()=>[],near:()=>null,setShorn(){}};
  const front=sheepfoldFront(house),count=6,animals=[];
  const world=(u,d)=>[front.a[0]+front.dx*u+front.nx*d,front.a[1]+front.dz*u+front.nz*d];
  for(let i=0;i<count;i++){
@@ -59,5 +59,28 @@ export function createSheep(scene,env){
    a.rig.pose(t,a.look>0?'alert':a.mode,speed,distance);
   }
  }
- return {update,state:()=>animals.map(a=>({x:a.rig.root.position.x,z:a.rig.root.position.z,mode:a.mode,animated:a.rig.modelReady}))};
+ function near(point,shorn){
+  let closest=null,distance=2.15;
+  for(let i=0;i<animals.length;i++){
+   const position=animals[i].rig.root.position,dx=position.x-point.x,dz=position.z-point.z,d=Math.hypot(dx,dz);
+   if(shorn.includes(i+1)||d>=distance||Math.abs(position.y-point.y)>1.15)continue;
+   closest=i+1;distance=d;
+  }
+  return closest;
+ }
+ function setShorn(ids){
+  for(const id of ids){
+   const animal=animals[id-1];
+   if(!animal||animal.shorn)continue;
+   animal.shorn=true;animal.wait=4;
+   const coat=animal.rig.root.children[0];
+   if(coat){coat.scale.x*=.90;coat.scale.y*=.96;}
+   animal.rig.root.traverse(object=>{
+    if(!object.isMesh)return;
+    const shorten=material=>{const copy=material.clone();copy.color?.multiplyScalar(.76);return copy;};
+    object.material=Array.isArray(object.material)?object.material.map(shorten):shorten(object.material);
+   });
+  }
+ }
+ return {update,near,setShorn,state:()=>animals.map((a,i)=>({id:i+1,x:a.rig.root.position.x,z:a.rig.root.position.z,mode:a.mode,shorn:!!a.shorn,animated:a.rig.modelReady}))};
 }

@@ -41,7 +41,7 @@ export function loadVisitorModels(look) {
  return Promise.all([look,...Object.keys(residentLooks)].map(loadVisitorModel));
 }
 
-export function attachVisitorModel(root,bones,fallback,outfitTint){
+export function attachVisitorModel(root,bones,fallback,outfitTint,skinTint){
  const q=new THREE.Quaternion(),offset=new THREE.Vector3(),rootRotation=new THREE.Quaternion(),inverseRoot=new THREE.Quaternion();
  const hipPoint=new THREE.Vector3(),ankle=new THREE.Vector3(),knee=new THREE.Vector3(),axis=new THREE.Vector3(),pole=new THREE.Vector3();
  const world=new THREE.Vector3(),sample=new THREE.Vector3(),soleRotation=new THREE.Quaternion();
@@ -83,8 +83,11 @@ export function attachVisitorModel(root,bones,fallback,outfitTint){
    object.receiveShadow=true;
    object.frustumCulled=false;
    object.material=object.material.clone();
-   if(outfitTint!==undefined&&object.material.name==='Outfit')object.material.color.multiply(new THREE.Color(outfitTint));
+   if(outfitTint!==undefined&&object.material.name==='Outfit'){
+    object.material.color.setHex(outfitTint);object.material.metalness=0;object.material.emissive.setHex(0);
+   }
    if(object.material.name==='Skin'){
+    if(skinTint!==undefined){object.material.color.setHex(skinTint);object.material.metalness=0;object.material.emissive.setHex(0);}
     object.material.roughness=.68;
     if(object.material.normalMap)object.material.normalScale.multiplyScalar(.75);
    }else if(object.material.name==='Hair'){

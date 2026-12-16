@@ -23,7 +23,7 @@ export function createAvatar(options={}){
  let look=options.look||'man',winter=false,geometry=humanGeometry(boneIds,look,winter);
  // Correct winding for the lofted surfaces without rendering double-sided skin.
  const mesh=new THREE.SkinnedMesh(geometry,material);mesh.name='human-body';mesh.castShadow=mesh.receiveShadow=true;root.add(mesh);root.updateMatrixWorld(true);const skeleton=new THREE.Skeleton(bones);mesh.bind(skeleton);mesh.frustumCulled=false;
- const visitor=options.realistic?attachVisitorModel(root,byName,mesh,options.outfitTint):null;
+ const visitor=options.realistic?attachVisitorModel(root,byName,mesh,options.outfitTint,options.skinTint):null;
  visitor?.appearance(look,winter);
  const variants=new Map([[look+':false',geometry]]);
  function setAppearance(nextLook=look,nextWinter=winter){

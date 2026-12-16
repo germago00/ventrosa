@@ -8,6 +8,10 @@ export function createVillagers(scene,env,notify,options={}){
  const heightCache=new Map(),cachedGround=(x,z)=>{const xx=Math.round(x*12),zz=Math.round(z*12),key=xx+','+zz;if(!heightCache.has(key)){if(heightCache.size>4096)heightCache.clear();heightCache.set(key,env.ground(xx/12,zz/12));}return heightCache.get(key);};
  const specs=[
   ...(options.story?[{name:'Santiago',look:'mayor',heading:2.1,route:[[options.story.x,options.story.z]],story:true}]:[{name:'Domingo',look:'mayor',guide:true,heading:.8,route:[[entrance.x,entrance.z]]}]),
+  ...(options.story?[
+   {name:'Álvaro',look:'man',heading:-1.6,route:[[-91.9,71.8]],tint:0x435f73,skin:0xc4916b,greeting:'La bici es mía. Si más adelante te interesa, hablamos de precio.'},
+   {name:'Raquel',look:'woman',heading:1.55,route:[[options.raquel.x,options.raquel.z]],tint:0x985665,skin:0xd9a082,story:true},
+  ]:[]),
   {name:'Vecino del banco',look:'mayor',sit:true,heading:Math.PI,route:[[-76,88]],tint:0xbd9078},
   {name:'Vecina de la terraza',look:'neighbour',heading:1.55,route:[[-61,91],[-64,94]]},
   {name:'Paseante',look:'man',heading:2.4,route:[[-74,101],[-76,95],[-74,90]],tint:0xb8c9de},
@@ -17,7 +21,8 @@ export function createVillagers(scene,env,notify,options={}){
   {name:'Vecino',look:'host',heading:3.2,route:[[-68,96],[-64,99],[-60,96]],tint:0x9ea88e},
  ];
  const actors=specs.map((s,i)=>{
-  const rig=createAvatar({ground:cachedGround,look:s.look,realistic:true,outfitTint:s.tint});
+  const skins=[0xc99675,0xa67355,0xd7aa85,0xb98263,0xe3b899,0x93654f];
+  const rig=createAvatar({ground:cachedGround,look:s.look,realistic:true,outfitTint:s.tint??0x586952,skinTint:s.skin??skins[i%skins.length]});
   const root=rig.root;
   root.name=s.name;
   const route=s.route.filter(([x,z])=>!env.blocked(x,z,.4));

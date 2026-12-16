@@ -34,6 +34,6 @@ export function villageEntryPoint(map,distance,shoulder=0){
  }
  return null;
 }
-export const VILLAGE_SIGN_DISTANCE=26;
+export const VILLAGE_SIGN_DISTANCE=20;
 export const inHuntingArea=(x,z)=>x>HUNT_BOUNDS.minX&&x<HUNT_BOUNDS.maxX&&z>HUNT_BOUNDS.minZ&&z<HUNT_BOUNDS.maxZ;
 export const CONTROLS={walk:'WASD / flechas',run:'Shift',look:'Ratón / arrastrar',interact:'E',tools:{Digit1:'Paseo',Digit2:'Hacha',Digit3:'Escopeta',Digit4:'Motosierra'},map:'M',help:'H',outfit:'U · automática / abrigo / ligera',bar:'E entrar/sentarse/levantarse/salir; C conversar desde taburete; WASD levantarse',fire:'Clic / E',chainsaw:'Mantener clic / E',scope:'3 Escopeta · botón derecho o Z para el visor',fuel:'B · 1 leña / 120 s',cook:'Q · asar carne',eat:'T · consumir ración',returnToVillage:'R',bicycle:'E montar/bajar; W pedalear; S frenar; A/D girar; Shift más ritmo'};

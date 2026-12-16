@@ -3,7 +3,7 @@ import {solidFence} from './fence-collision.js';
 import {CHURCH_GREEN,CHURCH_PATH,CHURCH_WALL_PATH,POOL_ENCLOSURE,projectSegment} from './street-surfaces.js';
 import {groundPatch} from './ground-patch.js';
 import * as THREE from 'three';
-import {POOL_BAR} from './game-data.js';
+import {POOL_BAR,POOL_ENTRANCE} from './game-data.js';
 export function createPlaces(h,ground,structures){
  const{box,plane,quad,tri,beam,meshInto,materials,makeMat,counts,world,RAPIER}=h;
  const sign=document.createElement('canvas');sign.width=512;sign.height=128;const ctx=sign.getContext('2d');ctx.fillStyle='#eee6d0';ctx.fillRect(0,0,512,128);ctx.strokeStyle='#486451';ctx.lineWidth=10;ctx.strokeRect(8,8,496,112);ctx.fillStyle='#355546';ctx.font='600 48px Georgia';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('BAR · PISCINA',256,67);const texture=new THREE.CanvasTexture(sign);texture.colorSpace=THREE.SRGBColorSpace;materials.poolSign=makeMat({map:texture});
@@ -22,6 +22,17 @@ export function createPlaces(h,ground,structures){
   counts.churchGreen=1;
  }
  function pool(){
+  const direction=document.createElement('canvas');direction.width=512;direction.height=224;
+  const ink=direction.getContext('2d');ink.fillStyle='#eee6d0';ink.fillRect(0,0,512,224);
+  ink.strokeStyle='#486451';ink.lineWidth=9;ink.strokeRect(7,7,498,210);
+  ink.textAlign='center';ink.fillStyle='#355546';ink.font='bold 59px Georgia';ink.fillText('←  BAR',256,100);
+  ink.font='31px Georgia';ink.fillText('Sigue la terraza',256,163);
+  const directionMap=new THREE.CanvasTexture(direction);directionMap.colorSpace=THREE.SRGBColorSpace;
+  materials.poolDirection=makeMat({map:directionMap,roughness:.84});
+  const sx=POOL_ENTRANCE.x-2,sz=POOL_ENTRANCE.z+1.6,sy=ground(sx,sz);
+  box('plain',sx,sy+.83,sz,.085,1.66,.085,0x645141);
+  box('plain',sx,sy+1.54,sz,1.39,.62,.065,0x645141);
+  plane('poolDirection',sx,sy+1.54,sz+.038,1.33,.58,0);
   // The aerial view shows the pool on the west side and open lawn to the east.
   const net=document.createElement('canvas');net.width=net.height=128;const nq=net.getContext('2d');nq.strokeStyle='#6c766a';nq.lineWidth=1.5;for(let i=-128;i<256;i+=20){nq.beginPath();nq.moveTo(i,0);nq.lineTo(i+128,128);nq.moveTo(i+128,0);nq.lineTo(i,128);nq.stroke();}const nt=new THREE.CanvasTexture(net);nt.colorSpace=THREE.SRGBColorSpace;nt.wrapS=nt.wrapT=THREE.RepeatWrapping;materials.poolMesh=makeMat({map:nt,alphaTest:.45});
   for(const t of groundPatch([[160.7,-9.5],[163.7,-10.25],[171,14.4],[167.9,15.2]],ground,.065))tri('stone',...t,0xd5c5b2,t.map(p=>[p[0]/2,p[2]/2]));

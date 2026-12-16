@@ -1,20 +1,20 @@
 import {createAvatar} from './avatar.js';
 import {dynamicObject} from './geometry-kit.js';
-import {POOL_ORDERS} from './story-progress.mjs';
 
 const approach={x:158.5,z:-6.8};
 const counter={x:160.5,z:-5.55};
-const looks=['woman','man','neighbour','host','woman'];
+const looks={Elena:'woman',Javier:'man',Nuria:'neighbour',Pablo:'host',Clara:'woman'};
 
 export function createPoolCustomers(scene,env){
  let rig,current=null,walk=1;
- function show(index){
-  if(index===null){if(rig)rig.root.visible=false;current=null;return;}
+ function show(customer){
+  if(!customer){if(rig)rig.root.visible=false;current=null;return;}
+  const look=looks[customer]??'man';
   if(!rig){
-   rig=createAvatar({ground:env.ground,look:looks[index],realistic:true,skinTint:0xc4916b,outfitTint:0x53756b});
+   rig=createAvatar({ground:env.ground,look,realistic:true,skinTint:0xc4916b,outfitTint:0x53756b});
    scene.add(dynamicObject(rig.root,'Clientes del bar de la piscina'));
-  }else rig.setAppearance(looks[index],false);
-  current=index;walk=0;rig.root.name=POOL_ORDERS[index].customer;rig.root.visible=true;update(0);
+  }else rig.setAppearance(look,false);
+  current=customer;walk=0;rig.root.name=customer;rig.root.visible=true;update(0);
  }
  function update(dt){
   if(current===null)return;

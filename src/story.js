@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import {dynamicObject,mergeParts,partBox} from './geometry-kit.js';
-import {CUTTABLE_TREES} from './game-data.js';
-import {HOUSE_PRICE,POOL_ORDERS,STORY_TREES} from './story-progress.mjs';
+import {CUTTABLE_TREES,POOL_ENTRANCE} from './game-data.js';
+import {HOUSE_PRICE,STORY_TREES} from './story-progress.mjs';
+import {POOL_ORDERS} from './pool-menu.mjs';
 
 export const STORY_START={x:-116,z:55.5,heading:.92};
 export const SANTIAGO={x:-95,z:72.4};
@@ -32,6 +33,9 @@ export function createStory(scene,env,progress,{toggle,notify,equip,restoreFores
  hud.id='story-hud';hud.hidden=true;
  const status=document.createElement('strong'),objective=document.createElement('span'),action=document.createElement('button');
  action.type='button';action.hidden=true;action.title='También puedes pulsar E';hud.append(status,objective,action);document.body.append(panel,hud);
+ const poolHint=document.createElement('span');
+ poolHint.className='story-pool-hint';poolHint.hidden=true;poolHint.textContent='Bar de la piscina · Sigue la terraza hacia la izquierda hasta el mostrador.';
+ hud.append(poolHint);
  const axe=dynamicObject(new THREE.Mesh(mergeParts([
   partBox([0,0,0],[.045,.67,.042],0x835533,[0,0,.32]),
   partBox([-.105,.25,0],[.24,.14,.065],0x848786,[0,0,.32]),
@@ -234,6 +238,7 @@ export function createStory(scene,env,progress,{toggle,notify,equip,restoreFores
   hud.hidden=!active;render();
   const {stage,shorn,poolAccepted}=progress.state();
   const near=point=>point&&Math.hypot(feet.x-point.x,feet.z-point.z)<2.5&&Math.abs(feet.y-(point.y??env.ground(point.x,point.z)))<1.75;
+  poolHint.hidden=!(active&&!inside&&poolAccepted&&Math.hypot(feet.x-POOL_ENTRANCE.x,feet.z-POOL_ENTRANCE.z)<10);
   nearby=null;
   if(active&&!inside){
    if(stage==='axe'&&near(AXE_PICKUP))nearby='axe';

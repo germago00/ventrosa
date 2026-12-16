@@ -326,6 +326,12 @@ body:has(#story-finale[data-mode=pool]:not([hidden])) :is(.hud,.location,.compas
 .finale-ingredients button:disabled,.finale-drink-actions button:disabled { opacity:.5; cursor:default; }
 .finale-order { margin:.4rem 0 .55rem; padding:.55rem .65rem; border-radius:.6rem; background:#fffaf0; animation:ventrosa-order-in .24s ease-out both; }
 .finale-count { font-size:.8rem; font-weight:600; margin:.25rem 0; }
+.story-pool-hint { color:#375b4c; border-top:1px solid #879884; padding-top:.35rem; }
+.finale-ticket { font-size:.78rem; margin:.35rem 0 .55rem; }
+.finale-drink-tools { display:flex; flex-wrap:wrap; gap:.3rem; align-items:center; margin-bottom:.55rem; font-size:.82rem; }
+.finale-drink-tools :is(button,select) { background:#fffaf0; border:1px solid #879884; border-radius:.35rem; color:#244f40; font:inherit; padding:.38rem .45rem; }
+.finale-drink-tools button[aria-pressed=true] { background:#244f40; color:#fff9e8; }
+.finale-drink-tools button:disabled { opacity:.5; }
 .finale-tray { margin:.6rem 0 .3rem; font-size:.85rem; min-height:1.2em; }
 .finale-drink-actions { display:flex; gap:.45rem; }
 #story-finale .finale-drink-actions .primary { flex:1; margin:0; padding:.55rem .75rem; }

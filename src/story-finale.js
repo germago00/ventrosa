@@ -1,5 +1,5 @@
-import {HOUSE_PRICE,POOL_ORDERS,POOL_REWARD,matchesPoolOrder} from './story-progress.mjs';
-import {POOL_INGREDIENTS} from './pool-bar-stage.js';
+import {HOUSE_PRICE,POOL_REWARD} from './story-progress.mjs';
+import {POOL_ORDERS,POOL_EXTRA_ORDERS,POOL_INGREDIENTS,POOL_METHODS,POOL_GLASSES,poolOrderError} from './pool-menu.mjs';
 
 const roles=[
  'Dirección', 'Producción', 'Guion y diálogos', 'Diseño de juego', 'Diseño de misiones',
@@ -16,7 +16,7 @@ export function createStoryFinale(progress,toggle,stage){
  document.body.append(panel);
  const title=panel.querySelector('h2'),content=panel.querySelector('.finale-content'),close=panel.querySelector('.primary');
  const selected=new Set();
- let mode=null,replay=false,nextOrderTimer;
+ let mode=null,replay=false,nextOrderTimer,extraStart=0;
  function show(next,heading,button){
   mode=next;title.textContent=heading;close.textContent=button;content.replaceChildren();
   panel.dataset.mode=next;panel.hidden=false;toggle(true);close.focus();
@@ -49,46 +49,66 @@ export function createStoryFinale(progress,toggle,stage){
  }
  function renderOrder(served){
   content.replaceChildren();selected.clear();
-  const order=POOL_ORDERS[served],count=document.createElement('p');
-  stage.startOrder(order?served:null);
+  const order=served<POOL_ORDERS.length?(replay?POOL_EXTRA_ORDERS[(extraStart+served)%POOL_EXTRA_ORDERS.length]:POOL_ORDERS[served]):null,count=document.createElement('p');
+  stage.startOrder(order?.customer??null);
   count.className='finale-count';count.textContent=served+' de '+POOL_ORDERS.length+' bebidas servidas';
   content.append(count);
   if(!order){
    const message=document.createElement('p');
    message.textContent=progress.state().ownsHouse?'Turno completado. Puedes seguir atendiendo la barra.':'Turno completado. Santiago te ofrece Casa la Cal 5 por '+money(HOUSE_PRICE)+'. Acércate a la puerta de la casa para comprarla.';
    const again=document.createElement('button');again.type='button';again.className='primary';again.textContent='Atender otro turno';
-   again.onclick=()=>{replay=true;renderOrder(0);content.querySelector('button')?.focus();};
+   again.onclick=()=>{if(replay)extraStart=(extraStart+POOL_ORDERS.length)%POOL_EXTRA_ORDERS.length;replay=true;renderOrder(0);content.querySelector('button')?.focus();};
    content.append(message,again);return;
   }
   const request=document.createElement('p'),controls=document.createElement('div'),feedback=document.createElement('p'),serve=document.createElement('button'),reset=document.createElement('button'),added=document.createElement('p');
+  const ticket=document.createElement('p'),tools=document.createElement('div'),glassLabel=document.createElement('label'),glassSelect=document.createElement('select'),methodButtons={};
   request.className='finale-order';request.textContent=order.customer+' · «¿Me pones '+order.drink.toLowerCase()+', por favor?»';
+  ticket.className='finale-ticket';ticket.textContent=order.ingredients.join(' · ')+' · '+POOL_GLASSES[order.glass]+' · '+POOL_METHODS[order.method];
+  tools.className='finale-drink-tools';glassLabel.textContent='Vaso ';
+  let method='direct',glass='tall';
+  for(const [id,label] of Object.entries(POOL_GLASSES))glassSelect.add(new Option(label,id));
+  glassSelect.onchange=()=>{glass=glassSelect.value;stage.setGlass(glass);feedback.textContent='';};
+  glassLabel.append(glassSelect);tools.append(glassLabel);
+  function setMethod(next,animate=false){
+   method=next;
+   for(const [id,button] of Object.entries(methodButtons))button.setAttribute('aria-pressed',String(id===method));
+   if(animate){stage.mix(next);feedback.textContent=next==='shake'?'Mezcla agitada.':'Mezcla removida.';}
+  }
+  for(const id of ['shake','stir']){
+   const button=document.createElement('button');button.type='button';button.textContent=POOL_METHODS[id];button.disabled=true;
+   button.onclick=()=>setMethod(id,true);methodButtons[id]=button;tools.append(button);
+  }
+  setMethod('direct');
   controls.className='finale-ingredients';feedback.setAttribute('role','status');added.className='finale-tray';added.textContent='Vaso vacío';
-  for(const [ingredient,{color,label}] of Object.entries(POOL_INGREDIENTS)){
-   const button=document.createElement('button');button.type='button';button.textContent=label;
+  for(const [ingredient,{color}] of Object.entries(POOL_INGREDIENTS)){
+   const button=document.createElement('button');button.type='button';button.textContent=ingredient;
    button.style.setProperty('--drink-tone','#'+color.toString(16).padStart(6,'0'));
    button.onclick=()=>{
-    selected.add(ingredient);stage.pour(ingredient);button.disabled=true;
+    selected.add(ingredient);stage.pour(ingredient);button.disabled=true;setMethod('direct');
     added.textContent='En el vaso · '+[...selected].join(', ');
     serve.disabled=false;reset.disabled=false;feedback.textContent='';
+    for(const control of Object.values(methodButtons))control.disabled=false;
     if([...controls.children].every(item=>item.disabled))serve.focus();
    };
    controls.append(button);
   }
   reset.type='button';reset.textContent='Vaciar vaso';reset.disabled=true;
   reset.onclick=()=>{
-   selected.clear();stage.clear();added.textContent='Vaso vacío';feedback.textContent='';
+   selected.clear();stage.clear();setMethod('direct');added.textContent='Vaso vacío';feedback.textContent='';
    for(const button of controls.children)button.disabled=false;
+   for(const button of Object.values(methodButtons))button.disabled=true;
    serve.disabled=reset.disabled=true;controls.firstElementChild.focus();
   };
   serve.type='button';serve.className='primary';serve.textContent='Servir';serve.disabled=true;
   serve.onclick=()=>{
-   let result;
-   if(replay){
-    if(matchesPoolOrder(order,selected))result={served:served+1,reward:0};
-   }else result=progress.servePool(selected);
-   if(!result){feedback.textContent='El pedido no coincide. Puedes vaciar el vaso y volver a prepararlo.';return;}
-   serve.disabled=reset.disabled=true;
+   const error=poolOrderError(order,selected,method,glass);
+   if(error){feedback.textContent=error;return;}
+   if(!stage.ready()){feedback.textContent='Espera a que termine la preparación.';return;}
+   const result=replay?{served:served+1,reward:0}:progress.servePool(selected,method,glass);
+   if(!result)return;
+   serve.disabled=reset.disabled=glassSelect.disabled=true;
    for(const button of controls.children)button.disabled=true;
+   for(const button of Object.values(methodButtons))button.disabled=true;
    feedback.textContent='Pedido servido.';stage.serve();
    nextOrderTimer=setTimeout(()=>{
     renderOrder(result.served);
@@ -99,7 +119,7 @@ export function createStoryFinale(progress,toggle,stage){
    },650);
   };
   const actions=document.createElement('div');actions.className='finale-drink-actions';actions.append(reset,serve);
-  content.append(request,controls,added,actions,feedback);
+  content.append(request,ticket,tools,controls,added,actions,feedback);
  }
  function buy(enter,notify){
   show('house','Casa la Cal 5','Volver a la plaza');

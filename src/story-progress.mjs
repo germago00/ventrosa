@@ -1,19 +1,9 @@
 import {loadProvisions} from './provisions.js';
+import {POOL_ORDERS,poolOrderError} from './pool-menu.mjs';
 
 export const STORY_TREES=['monte-1','monte-2','monte-3'];
 export const POOL_REWARD=8000;
 export const HOUSE_PRICE=8000;
-export const POOL_ORDERS=[
- {customer:'Elena',drink:'Agua con hielo',ingredients:['Agua','Hielo']},
- {customer:'Javier',drink:'Mosto frío',ingredients:['Mosto','Hielo']},
- {customer:'Nuria',drink:'Limonada',ingredients:['Agua','Limón','Hielo']},
- {customer:'Pablo',drink:'Café con leche',ingredients:['Café','Leche']},
- {customer:'Clara',drink:'Café con hielo',ingredients:['Café','Hielo']},
-];
-export function matchesPoolOrder(order,ingredients){
- const selection=new Set(ingredients);
- return selection.size===order.ingredients.length&&order.ingredients.every(item=>selection.has(item));
-}
 const sales={raw:{size:1,price:50},cooked:{size:1,price:100},wood:{size:5,price:100}};
 export function storyAlias(value){
  return String(value??'').normalize('NFC').trim().replace(/\s+/g,' ').slice(0,32);
@@ -81,9 +71,9 @@ export function createStoryProgress(alias,storage){
   if(!hasNiva()||poolAccepted)return false;
   poolAccepted=true;save();return true;
  }
- function servePool(ingredients){
+ function servePool(ingredients,method,glass){
   if(!poolAccepted||served>=POOL_ORDERS.length)return null;
-  if(!matchesPoolOrder(POOL_ORDERS[served],ingredients))return null;
+  if(poolOrderError(POOL_ORDERS[served],ingredients,method,glass))return null;
   served++;
   const reward=served===POOL_ORDERS.length?POOL_REWARD:0;
   earnings+=reward;save();return {served,reward};

@@ -25,8 +25,8 @@ export function createMusTable(toggle,network,stage){
  const options=()=>({format:format.value,difficulty:difficulty.value,rules:get('#mus-rules').value,
   mus:get('#mus-vote').value,target:Number(get('#mus-target').value),gamesToWin:Number(get('#mus-games').value)});
  const selected=new Set();
- let game=null,remote=null,waiting=false,timer=null,dealUntil=0,dealKey='',online=false,lastRemoteGame=null;
- const localOccupants=()=>game.state.seats.map(s=>({seat:s,name:MUS_NAMES[s],peerId:s===0?'local':null}));
+ let game=null,remote=null,waiting=false,timer=null,dealUntil=0,dealKey='',online=false,lastRemoteGame=null,challenge=null,resultReported=false;
+ const localOccupants=()=>game.state.seats.map(s=>({seat:s,name:s===2&&challenge?challenge.name:MUS_NAMES[s],peerId:s===0?'local':null,look:s===2&&challenge?'neighbour':undefined}));
  const current=()=>online?remote:game&&{rules:game.state.rules,id:'local',seat:0,host:true,state:game.state,format:game.state.format,difficulty:game.state.difficulty,occupants:localOccupants(),cards:game.cards(),actions:game.actions()};
  function stopTimer(){clearTimeout(timer);timer=null;}
  function screen(playing){
@@ -41,10 +41,20 @@ export function createMusTable(toggle,network,stage){
   get('.mus-side-choice').hidden=!network.active();
   get('.mus-room-status').textContent=network.active()?'Conectado a una sala. Los amigos se unen desde esta mesa.':'Para invitar a amigos, entra primero en la misma sala de Multijugador.';
  }
+ function startChallenge(contract){
+  if(!panel.hidden)return false;
+  challenge=contract;resultReported=false;dealKey='';selected.clear();
+  game=createMus({format:'duel',target:40,gamesToWin:1,names:{2:contract.name}});
+  get('#mus-title').textContent='El Lada en juego';
+  panel.hidden=false;document.body.classList.add('mus-open');toggle(true);screen(true);
+  get('[data-mus-action="close"]').focus();
+  return true;
+ }
  function close(){
   if(panel.hidden)return;
   stopTimer();
   if(online||waiting)network.send('leave');
+  if(challenge){challenge=null;game=null;get('#mus-title').textContent='Mesa de mus';}
   waiting=online=false;remote=null;selected.clear();dealKey='';panel.hidden=true;document.body.classList.remove('mus-open');stage.reset();toggle(false);
  }
  function error(message){
@@ -99,7 +109,12 @@ export function createMusTable(toggle,network,stage){
   }else if(dealing){status='Repartiendo · '+names[s.dealer];}
   else if(['summary','game-end','end'].includes(s.phase)){
    status=s.phase==='end'?'Partida para '+scores[s.winner]:s.phase==='game-end'?'Chico para '+scores[s.gameWinner]:'Tanteo de la mano';
-   if(s.phase!=='end')buttons=['next'];else if(!online)buttons=['new'];else if(view.host)buttons=['deal-online'];
+   if(s.phase!=='end')buttons=['next'];
+   else if(challenge){
+    if(!resultReported){resultReported=true;challenge.onResult(s.winner===0);}
+    status=s.winner===0?'Has ganado. El Lada te espera fuera.':'Mateo gana. Puedes volver a retarlo desde la mesa.';
+    buttons=['close'];
+   }else if(!online)buttons=['new'];else if(view.host)buttons=['deal-online'];
   }else{
    const lance=s.phase==='vote'?'¿Mus?':s.phase==='discard'?'Descarte':LANCES[s.lance];
    status=lance+' · '+(playerTurn?'Te toca':names[s.turn]);
@@ -130,6 +145,7 @@ export function createMusTable(toggle,network,stage){
   const actionName=a=>{
    if(a==='next')return s.phase==='game-end'?'Siguiente chico':'Siguiente mano';
    if(a==='new')return 'Nueva partida';
+   if(a==='close')return 'Dejar la mesa';
    if(a==='deal-online')return 'Repartir';
    if(a==='have'||a==='none')return (a==='have'?'Sí, tengo ':'No tengo ')+LANCES[s.lance].toLowerCase();
    if(s?.phase==='respond'&&/^bet[25]$/.test(a))return 'Subo '+a.at(-1);
@@ -196,5 +212,5 @@ export function createMusTable(toggle,network,stage){
    else get('.mus-status').textContent='Comprueba el descarte, el envite o lo que llevas antes de declarar.';
   }
  });
- return {open,close,receive,error,disconnect,isOpen:()=>!panel.hidden};
+ return {open,startChallenge,close,receive,error,disconnect,isOpen:()=>!panel.hidden};
 }

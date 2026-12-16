@@ -5,11 +5,16 @@ import {STORY_TREES} from './story-progress.mjs';
 
 export const STORY_START={x:-116,z:55.5,heading:.92};
 export const SANTIAGO={x:-95,z:72.4};
-export const STORY_BIKE={x:-94.5,z:71.1,heading:.92};
+export const ALVARO={x:-50.5,z:124,heading:1.75};
+export const STORY_BIKE={x:-51.8,z:124.4,heading:1.18};
 export const RAQUEL={x:-10.9,z:137.4};
 export const AXE_PICKUP={x:-20.75,z:-8.85};
+export const RIFLE_PICKUP={x:-31.15,z:144.15,heading:-.42};
+export const STORY_NIVA={x:-69,z:96,heading:2.55};
+export const WAITRESS='Lucía';
+export const MUS_RIVAL='Mateo';
 
-export function createStory(scene,env,progress,{toggle,notify,equip,restoreForest,sheep,clock,repairClock}){
+export function createStory(scene,env,progress,{toggle,notify,equip,restoreForest,sheep,clock,repairClock,rifle,waitress,onWin,barInterior,bike}){
  const clockPoint=clock?{x:clock.root[0]-.06,y:clock.root[1]+.22,z:clock.root[2]+clock.width/2+2.1}:null;
  const bar=env.mapData.pois.find(p=>p.id==='ref/bar-door');
  const panel=document.createElement('section');
@@ -38,7 +43,7 @@ export function createStory(scene,env,progress,{toggle,notify,equip,restoreFores
  sheep.setShorn(progress.state().shorn);
  let nearby=null,previous='',lastFeet=null;
  function render(){
-  const {alias,mission,stage,percent,euros,logs,shorn}=progress.state();
+  const {alias,mission,stage,percent,euros,logs,shorn,pieces}=progress.state();
   const text={
    arrival:'Sigue la carretera y habla con Santiago en la entrada.',
    axe:'Recoge el hacha en la entrada del frontón, por la calle Ando.',
@@ -49,10 +54,19 @@ export function createStory(scene,env,progress,{toggle,notify,equip,restoreFores
    raquel:'Busca a Raquel en la plaza de Casa la Cal, junto a la fuente.',
    sheep:'Sube al redil por encima de la iglesia y esquila las ovejas ('+shorn.length+'/6).',
    'sheep-return':'Vuelve a la plaza de Casa la Cal y habla con Raquel.',
-   complete:'Has completado las tres misiones disponibles.',
+   bike:'Habla con Álvaro junto a la pickup blanca y cómprale la bici por 50 €.',
+   'bar-offer':'Habla con Lucía, la camarera, en la puerta del bar.',
+   rifle:'Recoge el rifle junto a la pared del lavadero de Casa la Cal.',
+   hunt:'Sal al monte por Casa la Cal. Caza y recoge dos piezas distintas ('+pieces.length+'/2).',
+   'bar-return':'Lleva las dos piezas a Lucía en la puerta del bar.',
+   mus:'Busca a Mateo en la mesa del fondo. Gánale al mus a 40 tantos para llevarte el Lada.',
+   complete:'Has completado los encargos disponibles y ganado el Lada.',
   }[stage];
-  if(text!==previous){status.textContent=alias+' · Misión '+mission+' · Historia '+percent+' % · '+euros+' €';objective.textContent=text;previous=text;
+  const heading=alias+' · Misión '+mission+' · Historia '+percent+' % · '+euros+' €';
+  if(heading!==status.textContent)status.textContent=heading;
+  if(text!==previous){objective.textContent=text;previous=text;
    axe.visible=stage==='axe';
+   rifle.visible=stage==='rifle';
    for(const {id,marker} of markers)marker.visible=stage==='trees'&&!logs.includes(id);
   }
  }
@@ -68,7 +82,7 @@ export function createStory(scene,env,progress,{toggle,notify,equip,restoreFores
   showLine();
   next.onclick=()=>{
    if(++index<dialogue.length){showLine();return;}
-   panel.hidden=true;finish?.();render();toggle(false);
+   panel.hidden=true;toggle(false);finish?.();render();
   };
   panel.hidden=false;toggle(true);next.focus();
  }
@@ -83,70 +97,116 @@ export function createStory(scene,env,progress,{toggle,notify,equip,restoreFores
    }
   }else if(nearby==='clock'){
    advance('repair');repairClock();
-   talk('El reloj vuelve a andar',[[alias,'Estaba atascado. A ver… ahí va el minutero.'],['Santiago · mensaje','Ya se mueve el minutero. Si te quedan piernas, Raquel anda por la plaza de Casa la Cal y necesita una mano.']], 'Buscar a Raquel');
+   talk('El reloj vuelve a andar',[
+    [alias,'Santiago, ya se mueve el minutero. Voy a dejarlo en hora.'],
+    ['Santiago · mensaje','Gracias. Por cierto, Álvaro vende su bici por cincuenta euros. Suele estar junto a la pickup blanca. Si te interesa, ya puedes hablar con él.'],
+    ['Santiago · mensaje','Raquel me dijo que necesitaba ayuda. La encontrarás en la plaza de Casa la Cal, cerca de la fuente.'],
+   ], 'Continuar');
+  }else if(nearby==='alvaro'){
+   if(progress.hasBike())talk('Álvaro',[['Álvaro','¿Qué tal te va con la bici? Si la dejas en una cuesta, apóyala bien.']], 'Hasta luego');
+   else if(!progress.clockFixed())talk('Álvaro',[['Álvaro','Estoy pensando vender la bici. De momento la necesito para moverme por el pueblo.']], 'Hasta luego');
+   else talk('La bici de Álvaro',[
+    [alias,'Santiago me ha dicho que vendes la bici. ¿Sigue en venta?'],
+    ['Álvaro','Sí. La uso poco desde que tengo la pickup. Por cincuenta euros te la llevas. El sillín lo puedes bajar si te queda alto.'],
+    [alias,'Me viene bien para moverme por el pueblo. Trato hecho.'],
+   ],'Pagar 50 €',()=>{advance('buy-bike');notify('Bici comprada · Acércate y pulsa E o Acción para montar.');});
+  }else if(nearby==='rifle'){
+   advance('pickup-rifle');equip('hunt');notify('Rifle recogido. Sal al monte por Casa la Cal.');render();
+  }else if(nearby==='waitress'){
+   if(stage==='bar-offer')talk('Un encargo para el bar',[
+    [WAITRESS,'Tú eres quien ha estado echando una mano a Santiago, ¿verdad? Me ha dicho que eres cazador.'],
+    [alias,'¿Necesitas algo del monte?'],
+    [WAITRESS,'Carne para el guiso de mañana. Tráeme dos piezas de caza. Con dos me da para todos los que han reservado.'],
+    [alias,'Ahora mismo no llevo rifle.'],
+    [WAITRESS,'El que usamos está junto al lavadero de Casa la Cal, cerca de la fuente. Cuando vuelvas con la carne, abro el bar.'],
+   ],'Aceptar el encargo',()=>advance('accept-hunt'));
+   else if(stage==='bar-return')talk('El bar abre',[
+    [alias,'Te traigo las dos piezas. ¿Dónde te las dejo?'],
+    [WAITRESS,'Dámelas aquí, que las meto en la nevera. Gracias por el viaje.'],
+    [WAITRESS,'Puedes pasar. Mateo está al fondo, en la mesa del mus. Si buscas coche, pregúntale por el Lada.'],
+   ],'Entregar la carne',()=>{advance('deliver-game');equip('walk');notify('Bar de la Revilla abierto.');});
+   else talk(WAITRESS,[[WAITRESS,stage==='rifle'?'El rifle está junto al lavadero de Casa la Cal.':'Te espero aquí. Con dos piezas tengo bastante.']], 'Seguir');
   }else if(nearby==='bar'){
    notify('El bar está cerrado en Historia.');
   }else if(nearby==='raquel'){
    if(stage==='raquel')talk('Seis ovejas y dos manos',[
-    ['Raquel','¿Tú eres quien ha arreglado el reloj? Bien. Necesito a alguien que sepa terminar lo que empieza.'],
-    [alias,'Depende. ¿Qué hay que terminar?'],
-    ['Raquel','De esquilar, en principio yo. Pero tengo seis ovejas en el redil, encima de la iglesia, y hoy me faltan manos. Te dejo las tijeras.'],
+    ['Raquel','Santiago me ha dicho que quizá podías echarme una mano. Tengo seis ovejas en el redil, encima de la iglesia, y hoy me he quedado sola para esquilarlas.'],
+    [alias,'Puedo subir ahora. ¿Me dejas las tijeras?'],
+    ['Raquel','Claro. Llévatelas y cuando acabes me buscas aquí.'],
     [alias,'¿Y si se mueven?'],
     ['Raquel','Se van a mover. Acércate con calma y ve una por una. Cuando acabes, nos vemos aquí.'],
    ],'Aceptar las tijeras',()=>advance('accept'));
    else if(stage==='sheep-return')talk('La lana, en el saco',[
-    ['Raquel','¿Las seis? La pequeña suele dar más trabajo que las otras cinco juntas.'],
-    [alias,'Al final me he dejado engañar por la cara de buena.'],
-    ['Raquel','Eso nos pasa a todos. Gracias por subir. Si al final compras casa, ya sabes dónde pedir una manta.'],
+    ['Raquel','¿Has podido con las seis? La pequeña no se está quieta un segundo.'],
+    [alias,'Con ella he tardado más que con las demás. Te devuelvo las tijeras.'],
+    ['Raquel',progress.hasBike()?'Gracias, me has ahorrado toda la tarde. Lucía te buscaba. Está en la puerta del bar.':'Gracias, me has ahorrado toda la tarde. Si sigues buscando bici, Álvaro suele estar junto a la pickup blanca.'],
    ],'Terminar el encargo',()=>advance('report'));
-   else talk('Raquel',[['Raquel',stage==='complete'?'Cuando vuelvas a subir a la iglesia, pásate a verlas.':'El redil está justo encima de la iglesia. Las tijeras ya las tienes.']], 'Seguir');
+   else talk('Raquel',[['Raquel',stage==='sheep'?'El redil está justo encima de la iglesia. Las tijeras ya las tienes.':'Cuando vuelvas a subir a la iglesia, pásate a verlas.']], 'Seguir');
   }else if(nearby==='axe'){
    if(progress.advance('pickup')){progress.saveAt(lastFeet);equip('wood');notify('Hacha recogida. Sigue Casa la Cal hasta el monte.');render();}
   }else if(stage==='arrival'){
    talk('Una casa en Ventrosa',[
     [alias,'Conocí Ventrosa preparando un proyecto para un concurso de la universidad. Empecé mirando un mapa y acabé preguntándome cómo sería vivir aquí. Me gustaría ahorrar y, algún día, comprar una casa en el pueblo.'],
-    ['Santiago','Pues encantado. Bienvenido a Ventrosa. Aquí nos alegra que llegue gente con ganas de quedarse, pero esto te lo vas a tener que trabajar. Ventrosa no es para cualquiera. Aquí todo el mundo arrima el hombro.'],
-    ['Santiago','Vamos a empezar por algo sencillo. He dejado un hacha junto al frontón. Recógela, sal al monte por Casa la Cal y corta los tres árboles marcados. Cuando caigan, recoge los troncos y tráeme la madera.'],
+   ['Santiago','Encantado. Bienvenido a Ventrosa. Aquí nos alegra que venga gente con ganas de quedarse. También hace falta arrimar el hombro. Los trabajos del pueblo los sacamos entre todos.'],
+   [alias,'Pues puedo empezar por ahí. ¿En qué te puedo ayudar?'],
+   ['Santiago','Hay tres árboles marcados que tenemos que retirar. He dejado un hacha junto al frontón. Recógela, sube al monte por Casa la Cal y tráeme los troncos.'],
     [alias,'De acuerdo. Primero el frontón y luego el monte. Nos vemos aquí a la vuelta.'],
    ],'Aceptar el encargo',()=>{if(progress.advance('meet'))progress.saveAt(lastFeet);});
   }else if(stage==='return'){
    talk('El primer jornal',[
-    ['Santiago','Tres troncos. Y no has dejado ninguno tirado en el monte. Así da gusto.'],
+    ['Santiago','Gracias por traer la madera. La vamos a dejar aquí para que se seque.'],
     [alias,'He tardado más de lo que pensaba, pero ya empiezo a conocer el camino.'],
-    ['Santiago','Quédate con el hacha. Y toma, cincuenta euros por el trabajo. Una casa lleva tiempo, pero ya tienes para empezar a pensar en esa bicicleta.'],
+    ['Santiago','Quédate con el hacha. Y toma, cincuenta euros por el trabajo.'],
    ],'Entregar la madera y cobrar 50 €',()=>{if(progress.advance('deliver'))progress.saveAt(lastFeet);notify('Misión completada · +50 € · Conservas el hacha.');});
   }else if(stage==='clock-offer'){
    talk('Un pueblo fuera de hora',[
-    ['Santiago','Oye, antes de que te gastes el jornal. ¿Has mirado el reloj de la peña?'],
-    [alias,'Creía que aquí comíais a las doce y cuarto todos los días.'],
-    ['Santiago','Eso nos ahorraría mucha discusión. Lleva parado desde ayer. Sube por el camino del arco y mira el mecanismo junto a la puerta.'],
-    [alias,'Si vuelve a andar, se acabó la excusa para llegar tarde.'],
-    ['Santiago','Ya te buscarás otra.'],
+    ['Santiago','¿Tienes un rato? El reloj de la peña se paró ayer. ¿Puedes subir a echarle un vistazo?'],
+    [alias,'Sí. ¿Por dónde se sube?'],
+    ['Santiago','Por las escaleras junto al arco de la calle Río. Al llegar arriba, mira el mecanismo junto a la puerta. Avísame cuando vuelva a andar.'],
    ],'Subir al reloj',()=>advance('offer'));
   }else{
-   const hint=stage==='axe'?'Te he dejado el hacha junto al frontón.':stage==='trees'?'Corta los tres árboles del monte y recoge los troncos.':'Para lo de la bicicleta, vuelve más adelante.';
+   const hint=stage==='axe'?'Te he dejado el hacha junto al frontón.':stage==='trees'?'Corta los tres árboles del monte y recoge los troncos.':stage==='clock'?'El camino al reloj empieza junto al arco de la calle Río.':progress.hasBike()?'Me alegro de que te hayas entendido con Álvaro.':'Si quieres la bici, habla con Álvaro junto a la pickup blanca.';
    talk('Santiago',[['Santiago',hint]],'Seguir');
   }
   return true;
  }
  action.onclick=interact;
- function update(feet,active){
-  if(active)lastFeet={x:feet.x,y:feet.y,z:feet.z};
+ function challenge(){
+  if(progress.stage()!=='mus'||!panel.hidden)return false;
+  const {alias}=progress.state();
+  talk('La apuesta de Mateo',[
+   [MUS_RIVAL,'Lucía me ha dicho que buscas coche. Tengo un Lada que apenas saco ya. ¿Juegas al mus?'],
+   [alias,'Sí. ¿Qué tiene que ver el mus con tu coche?'],
+   [MUS_RIVAL,'Una partida, tú y yo, a cuarenta tantos. Si me ganas, es tuyo. Si pierdes, siempre puedes pedir la revancha.'],
+   [alias,'Vale. Reparte.'],
+  ],'Jugar a 40 tantos',()=>barInterior.startChallenge({
+   name:MUS_RIVAL,
+   onResult:won=>{
+    if(won&&progress.advance('win-mus')){onWin();notify('Has ganado el Lada. Te espera en la plaza del bar.');}
+   },
+  }));
+  return true;
+ }
+ function update(feet,active,inside=false){
+  if(active&&!inside)lastFeet={x:feet.x,y:feet.y,z:feet.z};
   hud.hidden=!active;render();
   const {stage,shorn}=progress.state();
   const near=point=>point&&Math.hypot(feet.x-point.x,feet.z-point.z)<2.5&&Math.abs(feet.y-(point.y??env.ground(point.x,point.z)))<1.75;
   nearby=null;
-  if(active){
+  if(active&&!inside){
    if(stage==='axe'&&near(AXE_PICKUP))nearby='axe';
    else if(stage==='clock'&&near(clockPoint))nearby='clock';
-   else if(['raquel','sheep','sheep-return','complete'].includes(stage)&&near(RAQUEL))nearby='raquel';
+   else if(progress.clockFixed()&&near(RAQUEL))nearby='raquel';
    else if(stage==='sheep')nearby=sheep.near(feet,shorn);
+   if(nearby===null&&stage==='rifle'&&near(RIFLE_PICKUP))nearby='rifle';
+   if(nearby===null&&near(ALVARO)&&!(progress.hasBike()&&bike.near(feet)))nearby='alvaro';
    if(nearby===null&&near(SANTIAGO))nearby='santiago';
-   if(nearby===null&&near(bar))nearby='bar';
+   if(nearby===null&&near(waitress)&&['bar-offer','rifle','hunt','bar-return'].includes(stage))nearby='waitress';
+   if(nearby===null&&!progress.barOpen()&&near(bar))nearby='bar';
   }
   action.hidden=!nearby;
-  const label=typeof nearby==='number'?'Esquilar oveja '+nearby:({axe:'Recoger el hacha',clock:'Arreglar el reloj',raquel:'Hablar con Raquel',bar:'Bar cerrado',santiago:stage==='return'?'Entregar la madera':'Hablar con Santiago'})[nearby]??'';
+  const label=typeof nearby==='number'?'Esquilar oveja '+nearby:({axe:'Recoger el hacha',clock:'Arreglar el reloj',raquel:'Hablar con Raquel',alvaro:'Hablar con Álvaro',rifle:'Recoger el rifle',waitress:stage==='bar-return'?'Entregar la carne':'Hablar con Lucía',bar:'Bar cerrado',santiago:stage==='return'?'Entregar la madera':'Hablar con Santiago'})[nearby]??'';
   if(action.textContent!==label)action.textContent=label;
  }
- return {update,interact,next:()=>next.click(),isOpen:()=>!panel.hidden};
+ return {update,interact,challenge,next:()=>next.click(),isOpen:()=>!panel.hidden};
 }

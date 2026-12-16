@@ -9,7 +9,7 @@ export function createVillagers(scene,env,notify,options={}){
  const specs=[
   ...(options.story?[{name:'Santiago',look:'mayor',heading:2.1,route:[[options.story.x,options.story.z]],story:true}]:[{name:'Domingo',look:'mayor',guide:true,heading:.8,route:[[entrance.x,entrance.z]]}]),
   ...(options.story?[
-   {name:'Álvaro',look:'man',heading:-1.6,route:[[-91.9,71.8]],tint:0x435f73,skin:0xc4916b,greeting:'La bici es mía. Si más adelante te interesa, hablamos de precio.'},
+   {name:'Álvaro',look:'man',heading:options.alvaro.heading,route:[[options.alvaro.x,options.alvaro.z]],tint:0x435f73,skin:0xc4916b,story:true},
    {name:'Raquel',look:'woman',heading:1.55,route:[[options.raquel.x,options.raquel.z]],tint:0x985665,skin:0xd9a082,story:true},
   ]:[]),
   {name:'Vecino del banco',look:'mayor',sit:true,heading:Math.PI,route:[[-76,88]],tint:0xbd9078},

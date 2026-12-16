@@ -25,7 +25,7 @@ export function createActivities(scene,rig,env,camera,playerCollider,notify,opti
  const save=()=>{if(options.story)return;try{localStorage.setItem('ventrosa.paseo.inventory',JSON.stringify(inventory));}catch{}};
  function initAudio(){if(!sound)return;try{if(!audio){audio=new(window.AudioContext||window.webkitAudioContext)();const oscillator=audio.createOscillator(),filter=audio.createBiquadFilter();sawGain=audio.createGain();oscillator.type='sawtooth';oscillator.frequency.value=76;filter.type='lowpass';filter.frequency.value=450;sawGain.gain.value=0;oscillator.connect(filter).connect(sawGain).connect(audio.destination);oscillator.start();}audio.resume().catch(()=>{});}catch{}}
  function fx(kind){initAudio();if(!audio||!sound)return;const duration=kind==='shot'?.15:.10,buffer=audio.createBuffer(1,audio.sampleRate*duration,audio.sampleRate),d=buffer.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.exp(-i/d.length*7);const n=audio.createBufferSource(),filter=audio.createBiquadFilter(),gain=audio.createGain();n.buffer=buffer;filter.type='lowpass';filter.frequency.value=kind==='shot'?1900:700;gain.gain.value=kind==='shot'?.16:.10;n.connect(filter).connect(gain).connect(audio.destination);n.start();}
- function equip(next){if(!['walk','wood','hunt','saw'].includes(next)||options.story&&next!=='walk'&&(next!=='wood'||!options.story.hasAxe()))return;mode=next;scoped=false;work=pending=null;options.onMode?.(mode);tools.update(mode,time,null,false,fireT,aimPitch);refresh();}
+ function equip(next){if(!['walk','wood','hunt','saw'].includes(next)||options.story&&next!=='walk'&&!(next==='wood'&&options.story.hasAxe()||next==='hunt'&&options.story.hasRifle()))return;mode=next;scoped=false;work=pending=null;options.onMode?.(mode);tools.update(mode,time,null,false,fireT,aimPitch);refresh();}
  function addWood(result,target){if(options.story?.canCut(target)&&options.story.record(target.id,result,forest.snapshot())){if(result.kind==='collect-tree')notify('Tronco recogido · '+options.story.state().logs.length+'/3');else if(result.kind==='fall')notify('Espera a que caiga y recoge el tronco con E.');return;}if(result.wood){inventory.wood+=result.wood;save();notify('Leña recogida · '+inventory.wood);}if(result.kind==='fall')notify('El árbol cae. Espera y acércate al tronco para recogerlo.');}
  function beginWork(t){pending=null;work={target:t,type:mode==='saw'?'saw':'axe',time:0,duration:mode==='saw'?2.8:1.03,impact:false,pulse:0};}
  function prepare(t){
@@ -34,7 +34,12 @@ export function createActivities(scene,rig,env,camera,playerCollider,notify,opti
  }
  function action({allowPrimary=true}={}){
   if(!active||cooldown>0||pending||work)return{ok:false,reason:'busy-or-paused'};initAudio();const piece=wildlife.nearestPiece(position);
-  if(piece){wildlife.collect(piece);inventory.game++;inventory.raw+=piece.meat;save();notify(piece.name+' recogido · +'+piece.meat+' carne');cooldown=.3;return{ok:true,kind:'collect'};}
+  if(piece){
+   wildlife.collect(piece);
+   if(options.story?.collectGame(piece.id))notify('Pieza para Lucía · '+options.story.state().pieces.length+'/2');
+   else{inventory.game++;inventory.raw+=piece.meat;save();notify(piece.name+' recogido · +'+piece.meat+' carne');}
+   cooldown=.3;return{ok:true,kind:'collect'};
+  }
   if(fire.near(position)){if(!fire.state().on&&fire.state().fuelSeconds===0)return recipe('fuel');const lit=fire.toggle();notify(lit?'Asador encendido. Q cocina · B añade leña.':'Asador apagado.');cooldown=.4;return{ok:true,kind:'fire',on:lit};}
   const near=forest.nearest(position,options.story?.canCut);if(near&&mode!=='hunt'){prepare(near.target);return{ok:true,kind:near.target.kind};}
   if(mode==='hunt'&&allowPrimary)return shoot(position,scoped);
@@ -66,7 +71,7 @@ export function createActivities(scene,rig,env,camera,playerCollider,notify,opti
  function refresh(){
   const zone=inHuntingArea(position.x,position.z),piece=wildlife.nearestPiece(position),near=forest.nearest(position,options.story?.canCut);let message='';
   if(pending)message='Acercándote para cortar · WASD cancela';else if(work)message=work.type==='saw'?'Mantén E o clic · Cortando con motosierra':'Golpe de hacha';else if(piece)message='E · Recoger pieza';else if(fire.near(position))message=fire.state().on?'E apaga · B +leña · Q asa carne · Fuego '+fire.state().fuelSeconds+' s':'E enciende · cuesta 1 leña · Q asa carne · B +leña';else if(near&&mode!=='hunt'){const t=near.target;message=t.state==='falling'?'Árbol cayendo':t.state==='fallen'?'E · Recoger tronco · +5 leña':mode==='saw'?'Mantén E o clic · Cortar con motosierra':t.kind==='stump'?'E · Cortar leña · '+t.hits+'/3':'E · Talar árbol · '+(4-t.health)+'/4 · 4 motosierra';}else if(mode==='hunt')message=zone?(scoped?'E o clic · Disparar · Z o botón derecho · Visor':(target?target.animal.name+' · ':'')+'Z o botón derecho · Visor · E dispara'):'M \u2192 Salida al monte \u00b7 Z activa el visor';else if(mode==='wood'||mode==='saw')message=options.story?'M · Ver los árboles del encargo':'M → Leña de la fuente / Leña del camino al bar';
-  hud.update({active,mode,story:!!options.story,axe:options.story?.hasAxe(),scoped,inventory,target,nearFire:fire.near(position),lit:fire.state().on,vigor:Math.ceil(vigor),prompt:message,progress:work?work.time/work.duration:null});
+  hud.update({active,mode,story:!!options.story,axe:options.story?.hasAxe(),rifle:options.story?.hasRifle(),scoped,inventory,target,nearFire:fire.near(position),lit:fire.state().on,vigor:Math.ceil(vigor),prompt:message,progress:work?work.time/work.duration:null});
  }
  function update(dt,p,on,movingSpeed=0){
   position=p;active=on;dt=active?dt:0;time+=dt;vigor=Math.max(0,vigor-dt);cooldown=Math.max(0,cooldown-dt);fireT+=dt;dustT=Math.max(0,dustT-dt);dust.visible=dustT>0;

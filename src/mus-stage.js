@@ -46,7 +46,7 @@ export function createMusStage(root,table,appearance){
   for(const [i,chair] of chairs.entries()){
    const occupant=occupants.find(p=>p.seat===i);
    if(!occupant){if(rigs[i])rigs[i].root.visible=false;continue;}
-   const style=i===seat?appearance():occupant.peerId?{look:occupant.look||'man',winter:occupant.winter}:{look:['host','neighbour','host','woman'][i],winter:i===2};
+   const style=i===seat?appearance():occupant.peerId?{look:occupant.look||'man',winter:occupant.winter}:{look:occupant.look||['host','neighbour','host','woman'][i],winter:i===2&&!occupant.look};
    let rig=rigs[i];
    if(!rig){
     rig=createAvatar({look:style.look,realistic:true,outfitTint:tints[i]});

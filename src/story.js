@@ -61,7 +61,7 @@ export function createStory(scene,env,progress,{toggle,notify,equip,restoreFores
    return:'Lleva la madera a Santiago en la entrada del pueblo.',
    'clock-offer':'Habla con Santiago para el siguiente encargo.',
    clock:'Sube al reloj y pulsa E o Acción junto a la puerta para arreglarlo.',
-   raquel:'Busca a Raquel en la plaza de Casa la Cal, junto a la fuente.',
+   raquel:progress.hasBike()?'Habla con Raquel en la plaza de Casa la Cal, junto a la fuente.':'Si quieres, compra primero la bici a Álvaro por 50 €. Después, habla con Raquel en la plaza de Casa la Cal.',
    sheep:'Sube al redil por encima de la iglesia y esquila las ovejas ('+shorn.length+'/6).',
    'sheep-return':'Vuelve a la plaza de Casa la Cal y habla con Raquel.',
    bike:'Habla con Álvaro junto a la pickup blanca y cómprale la bici por 50 €.',
@@ -141,7 +141,7 @@ export function createStory(scene,env,progress,{toggle,notify,equip,restoreFores
    talk('El reloj vuelve a andar',[
     [alias,'Santiago, ya se mueve el minutero. Voy a dejarlo en hora.'],
     ['Santiago · mensaje','Gracias. Por cierto, Álvaro vende su bici por cincuenta euros. Suele estar junto a la pickup blanca. Si te interesa, ya puedes hablar con él.'],
-    ['Santiago · mensaje','Raquel me dijo que necesitaba ayuda. La encontrarás en la plaza de Casa la Cal, cerca de la fuente. Yo me voy andando al Ayuntamiento.'],
+    ['Santiago · mensaje','Antes de ir con Raquel, si te viene bien, puedes comprarle la bici a Álvaro por los cincuenta euros que ganaste. Está junto a la pickup blanca. Luego busca a Raquel en la plaza de Casa la Cal. Yo me voy andando al Ayuntamiento.'],
    ], 'Continuar');
   }else if(nearby==='alvaro'){
    if(progress.hasBike())talk('Álvaro',[['Álvaro','¿Qué tal te va con la bici? Si la dejas en una cuesta, apóyala bien.']], 'Hasta luego');

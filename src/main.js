@@ -14,7 +14,7 @@ import {createStoryProgress,storyAlias,STORY_TREES} from './story-progress.mjs';
 import {CUTTABLE_TREES} from './game-data.js';
 import {createNivaCamera} from './niva-camera.js';
 import {createStoryFinale} from './story-finale.js';
-import {POOL_ENTRANCE} from './game-data.js';
+import {POOL_ENTRANCE,STORY_ENTRANCE_LENGTH,VILLAGE_SIGN_DISTANCE,villageEntryPoint} from './game-data.js';
 import {createPoolBarStage} from './pool-bar-stage.js';
 import {createCal5Interior} from './cal5-interior.js';
 import {preloadVillageMaterials} from './village-materials.js';
@@ -413,9 +413,11 @@ function teleport(id){
 }
 
 function restoreStory(){
- const stored=progress.state().position,p=validPosition(stored)&&!env.blocked(stored.x,stored.z,.35)?stored:STORY_START;
+ const {position:stored,stage}=progress.state();
+ const start=stage==='arrival'?villageEntryPoint(env.mapData,VILLAGE_SIGN_DISTANCE+STORY_ENTRANCE_LENGTH,1.25)??STORY_START:STORY_START;
+ const p=validPosition(stored)&&!env.blocked(stored.x,stored.z,.35)?stored:start;
  movePlayer({x:p.x,z:p.z,y:env.ground(p.x,p.z)});
- avatar.rotation.y=STORY_START.heading;yaw=avatar.rotation.y-Math.PI;pitch=.23;distance=5.8;updateCamera(1,true);
+ avatar.rotation.y=p===start?start.heading:STORY_START.heading;yaw=avatar.rotation.y-Math.PI;pitch=.23;distance=5.8;updateCamera(1,true);
 }
 function bikeSavePoint(p){
  const heading=bike.heading();

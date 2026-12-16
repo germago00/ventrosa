@@ -19,5 +19,21 @@ export const BOAR_HOMES=[[-26,246],[2,268],[-35,282],[12,297],[-23,306],[-52,259
 export const DEER_HOMES=[[-58,285],[24,276],[-8,310],[18,240]];
 export const POOL_BAR={id:'ref/poolbar',name:'Bar de la piscina',buildingIds:[923447,922957],x:158.0,z:-8.5,spawn:{x:163,z:1}};
 export const POOL_ENTRANCE={x:168.4,z:7.3};
+export const VILLAGE_ENTRY_ROAD='way/375507090';
+export const STORY_ENTRANCE_LENGTH=50;
+export function villageEntryPoint(map,distance,shoulder=0){
+ const road=map.roads.find(road=>road.id===VILLAGE_ENTRY_ROAD);
+ if(!road?.points?.length)return null;
+ for(let i=1;i<road.points.length;i++){
+  const [ax,,az]=road.points[i-1],[bx,,bz]=road.points[i];
+  const length=Math.hypot(ax-bx,az-bz);
+  if(!length)continue;
+  if(distance>length){distance-=length;continue;}
+  const dx=(ax-bx)/length,dz=(az-bz)/length;
+  return {x:ax-dx*distance+dz*shoulder,z:az-dz*distance-dx*shoulder,heading:Math.atan2(dx,dz)};
+ }
+ return null;
+}
+export const VILLAGE_SIGN_DISTANCE=26;
 export const inHuntingArea=(x,z)=>x>HUNT_BOUNDS.minX&&x<HUNT_BOUNDS.maxX&&z>HUNT_BOUNDS.minZ&&z<HUNT_BOUNDS.maxZ;
 export const CONTROLS={walk:'WASD / flechas',run:'Shift',look:'Ratón / arrastrar',interact:'E',tools:{Digit1:'Paseo',Digit2:'Hacha',Digit3:'Escopeta',Digit4:'Motosierra'},map:'M',help:'H',outfit:'U · automática / abrigo / ligera',bar:'E entrar/sentarse/levantarse/salir; C conversar desde taburete; WASD levantarse',fire:'Clic / E',chainsaw:'Mantener clic / E',scope:'3 Escopeta · botón derecho o Z para el visor',fuel:'B · 1 leña / 120 s',cook:'Q · asar carne',eat:'T · consumir ración',returnToVillage:'R',bicycle:'E montar/bajar; W pedalear; S frenar; A/D girar; Shift más ritmo'};

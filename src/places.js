@@ -3,8 +3,8 @@ import {solidFence} from './fence-collision.js';
 import {CHURCH_GREEN,CHURCH_PATH,CHURCH_WALL_PATH,POOL_ENCLOSURE,projectSegment} from './street-surfaces.js';
 import {groundPatch} from './ground-patch.js';
 import * as THREE from 'three';
-import {POOL_BAR,POOL_ENTRANCE} from './game-data.js';
-export function createPlaces(h,ground,structures){
+import {POOL_BAR,POOL_ENTRANCE,VILLAGE_SIGN_DISTANCE,villageEntryPoint} from './game-data.js';
+export function createPlaces(h,ground,structures,mapData){
  const{box,plane,quad,tri,beam,meshInto,materials,makeMat,counts,world,RAPIER}=h;
  const sign=document.createElement('canvas');sign.width=512;sign.height=128;const ctx=sign.getContext('2d');ctx.fillStyle='#eee6d0';ctx.fillRect(0,0,512,128);ctx.strokeStyle='#486451';ctx.lineWidth=10;ctx.strokeRect(8,8,496,112);ctx.fillStyle='#355546';ctx.font='600 48px Georgia';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('BAR · PISCINA',256,67);const texture=new THREE.CanvasTexture(sign);texture.colorSpace=THREE.SRGBColorSpace;materials.poolSign=makeMat({map:texture});
  function facade(house,roofY,eave){
@@ -55,5 +55,25 @@ export function createPlaces(h,ground,structures){
   counts.poolFence=1;
   counts.poolTerrace=1;
  }
- return{facade,build:()=>{greenChurch();pool();}};
+ function villageSign(){
+  const p=villageEntryPoint(mapData,VILLAGE_SIGN_DISTANCE,3.55);
+  if(!p)return;
+  const face=document.createElement('canvas');face.width=512;face.height=176;
+  const ink=face.getContext('2d');
+  ink.fillStyle='#252622';ink.fillRect(0,0,512,176);
+  ink.fillStyle='#fbfaf3';ink.fillRect(4,4,504,168);
+  ink.strokeStyle='#bd2527';ink.lineWidth=13;ink.strokeRect(17,17,478,142);
+  ink.fillStyle='#222522';ink.textAlign='center';ink.textBaseline='middle';ink.font='bold 82px Arial';ink.fillText('Ventrosa',256,91,431);
+  const map=new THREE.CanvasTexture(face);map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=4;
+  materials.villageEntrySign=makeMat({map,roughness:.7,emissive:0x5d5044,emissiveIntensity:.09});
+  const height=ground(p.x,p.z)+1.55,angle=p.heading+Math.PI;
+  const rx=Math.cos(angle),rz=-Math.sin(angle),nx=Math.sin(angle),nz=Math.cos(angle);
+  for(const offset of [-.67,.67]){
+   const x=p.x+rx*offset,z=p.z+rz*offset,y=ground(x,z);
+   box('plain',x,(y+height)/2,z,.05,height-y,.06,0x89938d,angle);
+  }
+  box('plain',p.x,height,p.z,1.98,.68,.048,0xa0aaa4,angle);
+  plane('villageEntrySign',p.x+nx*.026,height,p.z+nz*.026,1.96,.67,angle);
+ }
+ return{facade,build:()=>{greenChurch();pool();villageSign();}};
 }

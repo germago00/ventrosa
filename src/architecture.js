@@ -362,7 +362,7 @@ export function createArchitecture(scene,world,RAPIER,ground,structures,mapData,
 
  const sheepfold=createSheepfold({box,plane,beam,quad,tri,counts,world,RAPIER,registerEntry,doorLevel:entrances.doorLevel},ground);
  const ruralDetails=createRuralDetails({box,quad,tri,beam,materials,makeMat,world,RAPIER,counts,plazaPreview:andoState.plazaPreview},ground,structures,mapData,andoState.rural);
- const places=createPlaces({box,plane,quad,tri,beam,meshInto,materials,makeMat,counts,world,RAPIER},ground,structures);
+ const places=createPlaces({box,plane,quad,tri,beam,meshInto,materials,makeMat,counts,world,RAPIER},ground,structures,mapData);
  const valleFacades=createValleFacades({box,plane,beam,quad,tri,meshInto,nearOnly,registerEntry,counts,world,RAPIER,doorLevel:entrances.doorLevel,windowLevel:entrances.windowLevel,lightAt},ground);
  return {facade,clock,church,fronton,flush,churchGateAnchor:churchBuilder.gateAnchor,churchGardenGateAnchor:churchBuilder.gardenGateAnchor,finishEntries:()=>entrances.build()};
 

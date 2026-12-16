@@ -1,4 +1,20 @@
+import {loadProvisions} from './provisions.js';
+
 export const STORY_TREES=['monte-1','monte-2','monte-3'];
+export const POOL_REWARD=8000;
+export const HOUSE_PRICE=8000;
+export const POOL_ORDERS=[
+ {customer:'Elena',drink:'Agua con hielo',ingredients:['Agua','Hielo']},
+ {customer:'Javier',drink:'Mosto frío',ingredients:['Mosto','Hielo']},
+ {customer:'Nuria',drink:'Limonada',ingredients:['Agua','Limón','Hielo']},
+ {customer:'Pablo',drink:'Café con leche',ingredients:['Café','Leche']},
+ {customer:'Clara',drink:'Café con hielo',ingredients:['Café','Hielo']},
+];
+export function matchesPoolOrder(order,ingredients){
+ const selection=new Set(ingredients);
+ return selection.size===order.ingredients.length&&order.ingredients.every(item=>selection.has(item));
+}
+const sales={raw:{size:1,price:50},cooked:{size:1,price:100},wood:{size:5,price:100}};
 export function storyAlias(value){
  return String(value??'').normalize('NFC').trim().replace(/\s+/g,' ').slice(0,32);
 }
@@ -15,13 +31,18 @@ export function createStoryProgress(alias,storage){
  const logs=new Set(STORY_TREES.filter(id=>Array.isArray(saved?.logs)&&saved.logs.includes(id)));
  const pieces=new Set(Array.isArray(saved?.pieces)?saved.pieces.filter(id=>Number.isInteger(id)&&id>=0).slice(0,2):[]);
  let boughtBike=!!saved?.boughtBike;
+ const supplies=loadProvisions(saved?.supplies);
+ let earnings=Number.isSafeInteger(saved?.earnings)&&saved.earnings>=0?saved.earnings:0;
+ let poolAccepted=!!saved?.poolAccepted,served=Math.max(0,Math.min(5,Math.trunc(saved?.served)||0));
+ let ownsHouse=!!saved?.ownsHouse,creditsSeen=!!saved?.creditsSeen;
  let forest=saved?.forest,position=saved?.position,bicycle=saved?.bicycle,niva=saved?.niva;
  const phase=()=>stages.indexOf(stage);
  const clockFixed=()=>phase()>=6,barOpen=()=>phase()>=14,hasRifle=()=>phase()>=12,hasNiva=()=>stage==='complete';
  function state(){
   const index=phase(),mission=index<4?1:index<6?2:index<10?3:index<14?4:5;
   const percent=({arrival:0,axe:4,trees:8+logs.size*3,return:18,'clock-offer':20,clock:30,raquel:40,sheep:44+shorn.size*2,'sheep-return':58,bike:60,'bar-offer':63,rifle:68,hunt:72+pieces.size*6,'bar-return':86,mus:90,complete:100})[stage];
-  return {alias,mission,stage,percent,euros:index>=4&&!boughtBike?50:0,boughtBike,logs:[...logs],shorn:[...shorn],pieces:[...pieces],forest,position,bicycle,niva};
+  const euros=(index>=4&&!boughtBike?50:0)+earnings;
+  return {alias,mission,stage,percent,euros,earnings,boughtBike,logs:[...logs],shorn:[...shorn],pieces:[...pieces],forest,position,bicycle,niva,supplies,poolAccepted,served,ownsHouse,creditsSeen};
  }
  function save(){try{storage.setItem(key,JSON.stringify(state()));return true;}catch{return false;}}
  function advance(event){
@@ -50,7 +71,29 @@ export function createStoryProgress(alias,storage){
   if(stage!=='hunt'||!Number.isInteger(id)||id<0||pieces.has(id))return false;
   pieces.add(id);if(pieces.size===2)stage='bar-return';save();return true;
  }
+ function sell(kind){
+  if(!hasNiva()||!Object.hasOwn(sales,kind))return 0;
+  const {size,price}=sales[kind],quantity=Math.floor(supplies[kind]/size);
+  if(!quantity)return 0;
+  const paid=quantity*price;supplies[kind]-=quantity*size;earnings+=paid;save();return paid;
+ }
+ function acceptPool(){
+  if(!hasNiva()||poolAccepted)return false;
+  poolAccepted=true;save();return true;
+ }
+ function servePool(ingredients){
+  if(!poolAccepted||served>=POOL_ORDERS.length)return null;
+  if(!matchesPoolOrder(POOL_ORDERS[served],ingredients))return null;
+  served++;
+  const reward=served===POOL_ORDERS.length?POOL_REWARD:0;
+  earnings+=reward;save();return {served,reward};
+ }
+ function buyHouse(){
+  if(ownsHouse||served<POOL_ORDERS.length||earnings<HOUSE_PRICE)return false;
+  earnings-=HOUSE_PRICE;ownsHouse=true;save();return true;
+ }
  return {state,stage:()=>stage,advance,record,shear,collectGame,clockFixed,barOpen,hasRifle,hasNiva,hasBike:()=>boughtBike,
+  supplies,save,sell,acceptPool,servePool,buyHouse,markCreditsSeen(){creditsSeen=true;save();},
   saveAt(point,bike=bicycle,car=niva){position=point;bicycle=bike;niva=car;return save();},hasAxe:()=>phase()>=2,
   canCut:target=>phase()>=4||stage==='trees'&&STORY_TREES.includes(target.id)};
 }

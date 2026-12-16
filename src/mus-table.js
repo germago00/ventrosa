@@ -44,7 +44,7 @@ export function createMusTable(toggle,network,stage){
  function startChallenge(contract){
   if(!panel.hidden)return false;
   challenge=contract;resultReported=false;dealKey='';selected.clear();
-  game=createMus({format:'duel',target:40,gamesToWin:1,names:{2:contract.name}});
+  game=createMus({format:'duel',rules:'mundial',target:25,gamesToWin:1,names:{2:contract.name}});
   get('#mus-title').textContent='El Lada en juego';
   panel.hidden=false;document.body.classList.add('mus-open');toggle(true);screen(true);
   get('[data-mus-action="close"]').focus();
@@ -54,8 +54,10 @@ export function createMusTable(toggle,network,stage){
   if(panel.hidden)return;
   stopTimer();
   if(online||waiting)network.send('leave');
+  const onClose=challenge?.onClose;
   if(challenge){challenge=null;game=null;get('#mus-title').textContent='Mesa de mus';}
   waiting=online=false;remote=null;selected.clear();dealKey='';panel.hidden=true;document.body.classList.remove('mus-open');stage.reset();toggle(false);
+  onClose?.();
  }
  function error(message){
   if(panel.hidden||!waiting&&!online)return;
@@ -113,7 +115,7 @@ export function createMusTable(toggle,network,stage){
    else if(challenge){
     if(!resultReported){resultReported=true;challenge.onResult(s.winner===0);}
     status=s.winner===0?'Has ganado. El Lada te espera fuera.':'Mateo gana. Puedes volver a retarlo desde la mesa.';
-    buttons=['close'];
+    buttons=[s.winner===0?'credits':'close'];
    }else if(!online)buttons=['new'];else if(view.host)buttons=['deal-online'];
   }else{
    const lance=s.phase==='vote'?'¿Mus?':s.phase==='discard'?'Descarte':LANCES[s.lance];
@@ -146,6 +148,7 @@ export function createMusTable(toggle,network,stage){
    if(a==='next')return s.phase==='game-end'?'Siguiente chico':'Siguiente mano';
    if(a==='new')return 'Nueva partida';
    if(a==='close')return 'Dejar la mesa';
+   if(a==='credits')return 'Ver créditos';
    if(a==='deal-online')return 'Repartir';
    if(a==='have'||a==='none')return (a==='have'?'Sí, tengo ':'No tengo ')+LANCES[s.lance].toLowerCase();
    if(s?.phase==='respond'&&/^bet[25]$/.test(a))return 'Subo '+a.at(-1);
@@ -192,7 +195,7 @@ export function createMusTable(toggle,network,stage){
    const custom=get('.mus-custom'),input=custom.querySelector('input'),stake=current()?.state?.stake?.amount??0;
    custom.hidden=!custom.hidden;input.max=999-stake;if(!custom.hidden)input.focus();return;
   }
-  if(action==='close'){close();return;}
+  if(action==='close'||action==='credits'){close();return;}
   if(action==='new'){stopTimer();dealKey='';screen(false);difficulty.focus();return;}
   if(action==='online'){
    if(!network.active()){get('.mus-room-status').textContent='Conecta primero con tus amigos en Multijugador.';return;}

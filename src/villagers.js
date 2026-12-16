@@ -2,12 +2,13 @@ import {createMayorTour} from './mayor-tour.js';
 import {mayorLabel,createMayorDialog,GUIDE_TOPICS} from './mayor-guide.js';
 import * as THREE from 'three';
 import {createAvatar} from './avatar.js';
+import {createVillageNavigation} from './village-navigation.js';
 // Non-blocking ambient residents; Domingo and his role are supplied by the user.
 export function createVillagers(scene,env,notify,options={}){
  const tour=createMayorTour(env,notify,GUIDE_TOPICS),guide=createMayorDialog(options.onGuide,tour),entrance=env.safePoint(env.mapData.pois.find(p=>p.id==='ref/puente-entrada'));
  const heightCache=new Map(),cachedGround=(x,z)=>{const xx=Math.round(x*12),zz=Math.round(z*12),key=xx+','+zz;if(!heightCache.has(key)){if(heightCache.size>4096)heightCache.clear();heightCache.set(key,env.ground(xx/12,zz/12));}return heightCache.get(key);};
  const specs=[
-  ...(options.story?[{name:'Santiago',look:'mayor',heading:2.1,route:[[options.story.x,options.story.z]],story:true}]:[{name:'Domingo',look:'mayor',guide:true,heading:.8,route:[[entrance.x,entrance.z]]}]),
+  ...(options.story?[{name:'Santiago',look:'mayor',heading:2.1,route:[[options.story.start.x,options.story.start.z]],story:true}]:[{name:'Domingo',look:'mayor',guide:true,heading:.8,route:[[entrance.x,entrance.z]]}]),
   ...(options.story?[
    {name:'Álvaro',look:'man',heading:options.alvaro.heading,route:[[options.alvaro.x,options.alvaro.z]],tint:0x435f73,skin:0xc4916b,story:true},
    {name:'Raquel',look:'woman',heading:1.55,route:[[options.raquel.x,options.raquel.z]],tint:0x985665,skin:0xd9a082,story:true},
@@ -39,11 +40,37 @@ export function createVillagers(scene,env,notify,options={}){
   return {...s,rig,route,index:route.length>1?1:0,wait:2+i,greet:0,poseTime:0,speed:0,headYaw:0};
  });
  const benchPose={blend:1,hip:.94,footHeight:.10,footForward:.43,lean:.06};
+ const santiago=options.story?actors[0]:null;
+ let relocation=[],relocated=false;
+ function relocateSantiago(animate){
+  if(!santiago||relocated)return;
+  relocated=true;
+  const root=santiago.rig.root,dest=options.story.destination;
+  if(animate){
+   const [start,...rest]=options.story.approach;
+   const route=createVillageNavigation(env).path(root.position,start);
+   if(route.length)relocation=[...route,...rest];
+  }
+  if(!relocation.length)root.position.set(dest.x,env.ground(dest.x,dest.z),dest.z);
+ }
+ function walkToTownHall(dt){
+  const root=santiago.rig.root,point=relocation[0],dx=point.x-root.position.x,dz=point.z-root.position.z,distance=Math.hypot(dx,dz);
+  const step=Math.min(distance,dt*1.55);
+  if(distance>.001){
+   const x=root.position.x+dx/distance*step,z=root.position.z+dz/distance*step;
+   root.position.set(x,env.ground(x,z),z);
+   const desired=Math.atan2(dx,dz),turn=desired-santiago.heading;
+   santiago.heading+=Math.atan2(Math.sin(turn),Math.cos(turn))*Math.min(1,dt*6);
+  }
+  if(distance-step<.015)relocation.shift();
+  return 1.55;
+ }
+ if(options.story?.livesAtTownHall)relocateSantiago(false);
  if(!options.story)tour.attach(actors[0],env.mapData.pois.find(p=>p.id==='ref/santiago'));
  const button=document.createElement('button');button.id='villager-hint';button.hidden=true;button.style.cssText='position:fixed;left:18px;bottom:250px;z-index:8;padding:9px 14px;border:1px solid #7d927a;border-radius:7px;background:#f6f1df;color:#2d4c3b';document.body.append(button);let closest=null;button.onclick=()=>{if(closest)greet(closest);};
  function greet(a){if(a.guide){a.greet=2;guide.open();return;}a.greet=3.2;a.wait=4;notify(a.name+': '+(a.greeting||['¡Buenas! Disfruta del paseo.','Qué tranquilo está hoy el pueblo.','Por la fuente puedes seguir hacia el monte.','Si subes al reloj, merece la pena pararse a mirar.'][Math.max(0,actors.indexOf(a)-1)%4]));}
  function update(dt,p,{active=true,night=0,bike=false,indoors=false}={}){
-  closest=null;for(const a of actors){a.speed=0;if(a.guide)tour.tick(active?dt:0,p,indoors);const root=a.rig.root,d=Math.hypot(root.position.x-p.x,root.position.z-p.z);root.visible=!indoors&&d<70&&(a.guide||a.story||night<.8);if(!root.visible)continue;const tick=active?dt:0;a.greet=Math.max(0,a.greet-tick);a.wait-=tick;
+  closest=null;for(const a of actors){a.speed=a===santiago&&active&&relocation.length?walkToTownHall(dt):0;if(a.guide)tour.tick(active?dt:0,p,indoors);const root=a.rig.root,d=Math.hypot(root.position.x-p.x,root.position.z-p.z);root.visible=!indoors&&d<70&&(a.guide||a.story||night<.8);if(!root.visible)continue;const tick=active?dt:0;a.greet=Math.max(0,a.greet-tick);a.wait-=tick;
    if(!a.guide&&!a.sit&&a.route.length>1&&a.wait<=0&&a.greet===0){const target=a.route[a.index],dx=target[0]-root.position.x,dz=target[1]-root.position.z,L=Math.hypot(dx,dz);if(L<.18){a.index=(a.index+1)%a.route.length;a.wait=3+actors.indexOf(a);}else{const step=Math.min(L,tick*.65),nx=root.position.x+dx/L*step,nz=root.position.z+dz/L*step;if(!env.blocked(nx,nz,.35)){root.position.set(nx,env.ground(nx,nz),nz);const desired=Math.atan2(dx,dz),turn=THREE.MathUtils.euclideanModulo(desired-a.heading+Math.PI,Math.PI*2)-Math.PI;a.heading+=turn*Math.min(1,tick*5);a.speed=.65;}else{a.index=(a.index+1)%a.route.length;a.wait=3;}}}
    const toward=Math.atan2(p.x-root.position.x,p.z-root.position.z),turn=Math.atan2(Math.sin(toward-a.heading),Math.cos(toward-a.heading));
    if(a.greet&&!a.sit)a.heading+=turn*Math.min(1,tick*4);
@@ -58,5 +85,5 @@ export function createVillagers(scene,env,notify,options={}){
    if(!a.story&&d<2.4&&active&&!bike&&(!closest||d<Math.hypot(closest.rig.root.position.x-p.x,closest.rig.root.position.z-p.z)))closest=a;
   }button.hidden=!closest;button.textContent=closest?(closest.guide?'E · Hablar con Domingo':'E · Saludar a '+closest.name):'';
  }
- return{tour,approachPoint(){const a=actors[0],p=a.rig.root.position;for(const offset of [Math.PI/2,-Math.PI/2,Math.PI]){const x=p.x+Math.sin(a.heading+offset)*1.4,z=p.z+Math.cos(a.heading+offset)*1.4,y=env.ground(x,z);if(!env.blocked(x,z,.4)&&Math.abs(y-p.y)<.5)return{x,y,z};}return null;},isGuideOpen:guide.isOpen,closeGuide:guide.close,update,interact:()=>{if(!closest)return false;greet(closest);return true;},state:()=>actors.map(a=>({name:a.name,x:a.rig.root.position.x,z:a.rig.root.position.z,sitting:!!a.sit,realistic:a.rig.state().realistic}))};
+ return{tour,relocateSantiago,santiagoPosition:()=>santiago?.rig.root.position,approachPoint(){const a=actors[0],p=a.rig.root.position;for(const offset of [Math.PI/2,-Math.PI/2,Math.PI]){const x=p.x+Math.sin(a.heading+offset)*1.4,z=p.z+Math.cos(a.heading+offset)*1.4,y=env.ground(x,z);if(!env.blocked(x,z,.4)&&Math.abs(y-p.y)<.5)return{x,y,z};}return null;},isGuideOpen:guide.isOpen,closeGuide:guide.close,update,interact:()=>{if(!closest)return false;greet(closest);return true;},state:()=>actors.map(a=>({name:a.name,x:a.rig.root.position.x,z:a.rig.root.position.z,sitting:!!a.sit,realistic:a.rig.state().realistic}))};
 }

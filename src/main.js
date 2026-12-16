@@ -9,10 +9,12 @@ import {createBuildingCatalog} from './building-catalog.js';
 import {createMultiplayer} from './multiplayer.js';
 import {createNiva} from './niva.js';
 import {createBaker} from './baker.js';
-import {createStory,STORY_START,SANTIAGO,STORY_BIKE,AXE_PICKUP,RAQUEL,ALVARO,RIFLE_PICKUP,STORY_NIVA,WAITRESS,MUS_RIVAL} from './story.js';
+import {createStory,STORY_START,SANTIAGO,STORY_BIKE,AXE_PICKUP,RAQUEL,ALVARO,RIFLE_PICKUP,STORY_NIVA,WAITRESS,MUS_RIVAL,TOWN_HALL,TOWN_HALL_APPROACH,POOL_COUNTER} from './story.js';
 import {createStoryProgress,storyAlias,STORY_TREES} from './story-progress.mjs';
 import {CUTTABLE_TREES} from './game-data.js';
 import {createNivaCamera} from './niva-camera.js';
+import {createStoryFinale} from './story-finale.js';
+import {createPoolCustomers} from './pool-customers.js';
 import {createCal5Interior} from './cal5-interior.js';
 import {preloadVillageMaterials} from './village-materials.js';
 import {createBicycleTracks} from './bicycle-tracks.js';
@@ -49,7 +51,7 @@ import { loadVisitorModels } from './avatar-realistic.js';
 
 const $=id=>document.getElementById(id),canvas=$('view');
 const plazaPreview=document.body.hasAttribute('data-plaza-demo');
-let improvedPlaza=true,plazaComparison,story;
+let improvedPlaza=true,plazaComparison,story,finale,poolCustomers;
 const storyURL=new URL(location.href),storyId=storyAlias(storyURL.searchParams.get('historia'));
 const progress=!plazaPreview&&storyId?createStoryProgress(storyId,{getItem:key=>localStorage.getItem(key),setItem:(key,value)=>localStorage.setItem(key,value)}):null;
 const storyForm=$('story-start'),aliasInput=$('story-alias');
@@ -61,7 +63,7 @@ function modeURL(alias){
 if(storyForm){
  storyForm.hidden=plazaPreview||!!new URLSearchParams(location.search).get('review');
  aliasInput.value=storyId;
- if(progress){$('welcome').querySelector('h2').textContent='Llegar a Ventrosa';$('welcome').querySelector('.welcome-card > p').textContent='Tu primer día en el pueblo. Sigue la carretera hasta Santiago.';$('welcome').querySelector('.welcome-card > .small-note').hidden=true;}
+ if(progress){$('welcome').querySelector('h2').textContent='Llegar a Ventrosa';$('welcome').querySelector('.welcome-card > p').textContent=progress.stage()==='arrival'?'Tu primer día en el pueblo. Sigue la carretera hasta Santiago.':'Continúa la historia de '+storyId+'.';$('welcome').querySelector('.welcome-card > .small-note').hidden=true;}
  function showProfile(){
   const alias=storyAlias(aliasInput.value);
   storyForm.querySelector('button').textContent=progress&&alias===storyId?'Entrar en Historia':'Jugar Historia';
@@ -242,7 +244,7 @@ async function boot(){
   status('Construyendo las calles y los edificios…');await new Promise(r=>setTimeout(r,30));env=await makeWorld(scene,data.terrain,data.buildings,data.osm,ortho,true);
   await animalModels;
 
-  barInterior=createBarInterior(scene,env,{story:progress,onChallenge:()=>story.challenge(),waitressName:WAITRESS,rivalName:MUS_RIVAL,notify:toast,musNetwork:{active:()=>!!multiplayer?.active(),send:(type,data)=>multiplayer?.mus(type,data)},appearance:()=>({look:visitorLook,winter:winterOutfit?.wearingWinter()}),toggle:open=>{if(open){barWasRunning=running;running=false;keys.clear();document.exitPointerLock?.();}else{running=barWasRunning&&started;if(running)canvas.focus();}},move:q=>{activities?.cancel();activities?.equip('walk');keys.clear();velocityY=0;body.setTranslation({x:q.x,y:q.y+playerCenter+.09,z:q.z},true);body.setNextKinematicTranslation({x:q.x,y:q.y+playerCenter+.09,z:q.z});yaw=q.heading-Math.PI;avatar.rotation.y=q.heading;pitch=.16;distance=q.distance||2.55;env.world.step();syncAvatar();avatarRig.resetTransition();avatarRig.update(0,0,0,barInterior.pose()||{mode:'walk',grounded:true});updateCamera(1,true);}});
+  barInterior=createBarInterior(scene,env,{story:progress,onChallenge:()=>story.challenge(),onTrade:()=>story.trade(),waitressName:WAITRESS,rivalName:MUS_RIVAL,notify:toast,musNetwork:{active:()=>!!multiplayer?.active(),send:(type,data)=>multiplayer?.mus(type,data)},appearance:()=>({look:visitorLook,winter:winterOutfit?.wearingWinter()}),toggle:open=>{if(open){barWasRunning=running;running=false;keys.clear();document.exitPointerLock?.();}else{running=barWasRunning&&started;if(running)canvas.focus();}},move:q=>{activities?.cancel();activities?.equip('walk');keys.clear();velocityY=0;body.setTranslation({x:q.x,y:q.y+playerCenter+.09,z:q.z},true);body.setNextKinematicTranslation({x:q.x,y:q.y+playerCenter+.09,z:q.z});yaw=q.heading-Math.PI;avatar.rotation.y=q.heading;pitch=.16;distance=q.distance||2.55;env.world.step();syncAvatar();avatarRig.resetTransition();avatarRig.update(0,0,0,barInterior.pose()||{mode:'walk',grounded:true});updateCamera(1,true);}});
   winterVegetation=createWinterVegetation(scene);distanceDetails=createDistanceDetails(scene);
   sheep=createSheep(scene,env);barDog=createBarDog(scene,env);scene.traverse(o=>{if(o.userData.detailVegetation)detailPlants.push(o);});
   avatar=makeAvatar();scene.add(avatar);contactShade=createContactShade(scene);
@@ -259,7 +261,7 @@ async function boot(){
   ambience=createAmbience(env,window.VENTROSA_DATA?.sheepBleat,collider);
   environment=createEnvironment(scene,renderer,env);seasonDetails=createSeasonDetails(scene,env);snowFootprints=createSnowFootprints(scene,env);weatherFinish=createWeatherFinish(scene,env);landmarkLight=createLandmarkLight(scene,env);barInterior.patchGlow();bicycleTracks=createBicycleTracks(scene,env);
   let calWasRunning=false;
-  cal5=createCal5Interior(scene,env,{notify:toast,toggle:open=>{
+  cal5=createCal5Interior(scene,env,{story:progress,buyHouse:enter=>finale.buy(enter,toast),notify:toast,toggle:open=>{
    if(open){calWasRunning=running;running=false;keys.clear();dragging=mouseHeld=false;document.exitPointerLock?.();}
    else{running=calWasRunning&&started;keys.clear();if(running)canvas.focus();}
   },move:point=>{
@@ -280,8 +282,8 @@ async function boot(){
   if(progress){sharedNiva.hide();const poiIndex=env.mapData.pois.findIndex(p=>p.id==='ref/niva');if(poiIndex>=0)env.mapData.pois.splice(poiIndex,1);}
   baker=createBaker(scene,env);
   nivaCamera=createNivaCamera(env,camera,collider);
-  villagers=createVillagers(scene,env,toast,{story:progress?SANTIAGO:null,raquel:RAQUEL,alvaro:ALVARO,onGuide:open=>{if(open){guideWasRunning=running;running=false;keys.clear();document.exitPointerLock?.();}else{running=guideWasRunning&&started;if(running)canvas.focus();}}});
-  supplies=createSupplies(scene,env,bike,{inventory:activities.inventory,context:supplyContext,recipe:activities.recipe,notify:toast,toggle:open=>{if(open){suppliesWasRunning=running;running=false;keys.clear();document.exitPointerLock?.();}else{running=suppliesWasRunning&&started;if(running)canvas.focus();}}});
+  villagers=createVillagers(scene,env,toast,{story:progress?{start:SANTIAGO,destination:TOWN_HALL,approach:TOWN_HALL_APPROACH,livesAtTownHall:progress.clockFixed()}:null,raquel:RAQUEL,alvaro:ALVARO,onGuide:open=>{if(open){guideWasRunning=running;running=false;keys.clear();document.exitPointerLock?.();}else{running=guideWasRunning&&started;if(running)canvas.focus();}}});
+  supplies=createSupplies(scene,env,bike,{story:!!progress,inventory:activities.inventory,context:supplyContext,recipe:activities.recipe,notify:toast,toggle:open=>{if(open){suppliesWasRunning=running;running=false;keys.clear();document.exitPointerLock?.();}else{running=suppliesWasRunning&&started;if(running)canvas.focus();}}});
   const photoShadow=scene.getObjectByName('player-contact-shadow');
   if(plazaPreview)plazaComparison=preparePlazaPreview();
   photoMode=createPhotoMode({camera,renderer,scene,env,archiveImages:data.archiveImages,photos:data.referencePhotos25,bundled:!document.body.hasAttribute('data-public-build'),comparison:plazaComparison,
@@ -318,12 +320,19 @@ async function boot(){
   defaultDestinations.splice(9,0,...VALLE_DESTINATIONS.map(({name,id})=>[name,id]));
   defaultDestinations.push(...STREET_DESTINATIONS.map(({name,id})=>[name,id]));
   if(progress){
-   for(const [id,name,point]of [['ref/santiago','Santiago · entrada',SANTIAGO],['ref/story-axe','Hacha · frontón',AXE_PICKUP],['ref/story-raquel','Raquel · plaza de Casa la Cal',RAQUEL],['ref/story-alvaro','Álvaro · pickup blanca',ALVARO],['ref/story-rifle','Rifle · lavadero',RIFLE_PICKUP],['ref/story-waitress','Lucía · puerta del bar',barInterior.waitressPoint],...CUTTABLE_TREES.filter(t=>STORY_TREES.includes(t.id)).map((t,i)=>['ref/story-'+t.id,'Árbol del encargo '+(i+1),t])])env.mapData.pois.push({id,name,x:point.x,z:point.z,y:env.ground(point.x,point.z)});
+   for(const [id,name,point]of [['ref/santiago','Santiago · entrada',SANTIAGO],['ref/story-axe','Hacha · frontón',AXE_PICKUP],['ref/story-raquel','Raquel · plaza de Casa la Cal',RAQUEL],['ref/story-alvaro','Álvaro · pickup blanca',ALVARO],['ref/story-rifle','Rifle · lavadero',RIFLE_PICKUP],['ref/story-waitress','Lucía · puerta del bar',barInterior.waitressPoint],['ref/story-pool','Bar de la piscina · turno',POOL_COUNTER],...CUTTABLE_TREES.filter(t=>STORY_TREES.includes(t.id)).map((t,i)=>['ref/story-'+t.id,'Árbol del encargo '+(i+1),t])])env.mapData.pois.push({id,name,x:point.x,z:point.z,y:env.ground(point.x,point.z)});
    env.storyClockStopped=!progress.clockFixed();
    const rifle=activities.models.gun.clone();rifle.name='Rifle del lavadero';rifle.userData.gameplayDynamic=true;rifle.rotation.set(0,RIFLE_PICKUP.heading,.12);
    rifle.position.set(RIFLE_PICKUP.x,env.ground(RIFLE_PICKUP.x,RIFLE_PICKUP.z)+.28,RIFLE_PICKUP.z);rifle.visible=false;scene.add(rifle);
    if(progress.hasNiva())unlockStoryNiva(progress.state().niva);
-   story=createStory(scene,env,progress,{notify:toast,equip:activities.equip,restoreForest:activities.restoreForest,sheep,rifle,bike,waitress:barInterior.waitressPoint,barInterior,onWin:()=>unlockStoryNiva(),clock:scene.userData.clockTower,repairClock:()=>{env.storyClockStopped=false;scene.userData.clockTower?.setHour(environment.state().hour);},toggle:open=>{running=!open&&started;keys.clear();mouseHeld=false;activities.cancel();if(open)document.exitPointerLock?.();else canvas.focus();}});
+   const toggleStory=open=>{
+    document.body.classList.toggle('story-overlay',open);
+    running=!open&&started;keys.clear();dragging=mouseHeld=false;clearScope();activities.cancel();
+    if(open)document.exitPointerLock?.();else canvas.focus();
+   };
+   poolCustomers=createPoolCustomers(scene,env);
+   finale=createStoryFinale(progress,toggleStory,poolCustomers.show);
+   story=createStory(scene,env,progress,{notify:toast,equip:activities.equip,restoreForest:activities.restoreForest,sheep,rifle,bike,finale,santiagoPosition:villagers.santiagoPosition,waitress:barInterior.waitressPoint,barInterior,onWin:()=>unlockStoryNiva(),clock:scene.userData.clockTower,repairClock:()=>{env.storyClockStopped=false;scene.userData.clockTower?.setHour(environment.state().hour);villagers.relocateSantiago(true);},toggle:toggleStory});
    roomButton.hidden=true;
   }
   makeDestinations();if(progress){restoreStory();$('resume').textContent='Continuar Historia';}else teleport('way/985862469');
@@ -736,6 +745,7 @@ function frame(time){
  contactShade.update(avatar.position,playerGround,bike.riding());
  weatherFinish.update(dt,weather,point,active);
  sheep.update(dt,active,point,at=>ambience.bleat(at,point,yaw));
+ poolCustomers?.update(dt);
  barDog.update(dt,active&&!barInterior.inside(),avatar.position);
  $('dog-hint').hidden=!active||indoors||bike.riding()||niva.driving()||activities.currentMode()!=='walk'||!barDog.near(avatar.position);
  bicycleTracks.update(dt,weather,active);
@@ -745,7 +755,7 @@ function frame(time){
  snowFootprints.update(dt,weather,active);
  terraceVisitor.update(dt,avatar.position,{active,weather,indoors,onCup:at=>ambience.cup(at,avatar.position,yaw)});
  villagers.update(dt,avatar.position,{active,night:weather.night,bike:bike.riding()||niva.driving(),indoors});
- supplies.update(active);
+ supplies.update(active&&!story?.isOpen()&&!finale?.isOpen());
  updateShadows(time,false);
  if(!photoMode.render()){
   const visible=avatar.visible;
@@ -769,11 +779,11 @@ document.addEventListener('visibilitychange',()=>{
  if(document.hidden){touch?.reset();if(avatar)ambience?.update(0,avatar.position,{active:false});}
 });
 
-function start(){if(!ready)return;ambience?.unlock();started=true;running=true;$('welcome').hidden=true;$('pause').hidden=true;keys.clear();plazaComparison?.show();canvas.focus();if(!plazaPreview)lockMouse();}
+function start(){if(!ready)return;ambience?.unlock();started=true;running=true;$('welcome').hidden=true;$('pause').hidden=true;keys.clear();plazaComparison?.show();canvas.focus();if(!finale?.credits()&&!plazaPreview)lockMouse();}
 
 function lockMouse(){if(touch)return;try{const request=canvas.requestPointerLock?.();if(request?.catch)request.catch(()=>{toast('Mantén pulsado el botón del ratón para mirar.');});}catch{toast('Mantén pulsado el botón del ratón para mirar.');}}
 
-function pause(){if(!started||story?.isOpen())return;touch?.reset();saveSession();running=false;mouseHeld=false;clearScope();activities?.cancel();keys.clear();$('pause').hidden=false;document.exitPointerLock?.();}
+function pause(){if(!started||story?.isOpen()||finale?.isOpen())return;touch?.reset();saveSession();running=false;mouseHeld=false;clearScope();activities?.cancel();keys.clear();$('pause').hidden=false;document.exitPointerLock?.();}
 
 $('enter').addEventListener('click',()=>progress?location.assign(modeURL('')):start());$('resume').addEventListener('click',start);$('reset').addEventListener('click',()=>{if(progress)restoreStory();else teleport('way/985862469');start();});
 
@@ -817,6 +827,7 @@ canvas.addEventListener('wheel',e=>{if(running){e.preventDefault();distance=THRE
 document.addEventListener('pointerlockchange',()=>{if(started&&!document.pointerLockElement&&running&&$('map-panel').hidden&&$('credits').hidden&&!environmentUI?.isOpen())pause();});
 
 addEventListener('keydown',e=>{
+ if(finale?.isOpen()){if(e.code==='Escape'){e.preventDefault();finale.hide();}return;}
  if(story?.isOpen()){if(e.code==='KeyE'&&!e.repeat){e.preventDefault();story.next();}return;}
  if(e.target.matches?.('input,textarea,select'))return;
  if(buildingCatalog?.isOpen()||multiplayer?.isOpen()||cal5?.insideDialog())return;
@@ -937,7 +948,7 @@ function drawMap(){
   q.fillStyle='#b5ad99';q.strokeStyle='#a39b89';q.lineWidth=.5;for(const h of env.structures){q.beginPath();h.ring.forEach(([x,z],i)=>{const v=point(x,z);i?q.lineTo(...v):q.moveTo(...v);});q.closePath();q.fill();q.stroke();}
 
   q.beginPath();CHURCH_GREEN.forEach(([x,z],i)=>{const v=point(x,z);i?q.lineTo(...v):q.moveTo(...v);});q.closePath();q.fillStyle='#a1b58a';q.fill();q.beginPath();CHURCH_PATH.forEach(([x,z],i)=>{const v=point(x,z);i?q.lineTo(...v):q.moveTo(...v);});q.strokeStyle='#8c7756';q.lineWidth=Math.max(2,2.1*scale);q.stroke();q.beginPath();CHURCH_WALL_PATH.forEach(([x,z],i)=>{const v=point(x,z);i?q.lineTo(...v):q.moveTo(...v);});q.stroke();
-  if(big&&progress){q.font='500 14px system-ui';const {stage,logs}=progress.state();for(const po of env.mapData.pois){const show=stage==='axe'?po.id==='ref/story-axe':stage==='trees'?po.id.startsWith('ref/story-monte')&&!logs.includes(po.id.replace('ref/story-','')):stage==='clock'?po.id==='way/447732010':stage==='sheep'?po.id==='ref/sheepfold':['raquel','sheep-return'].includes(stage)?po.id==='ref/story-raquel':stage==='bike'?po.id==='ref/story-alvaro':stage==='rifle'?po.id==='ref/story-rifle':stage==='hunt'?po.id==='ref/hunting':['bar-offer','bar-return'].includes(stage)?po.id==='ref/story-waitress':stage==='mus'?po.id==='ref/bar-door':stage==='complete'?po.id==='ref/niva':po.id==='ref/santiago';if(!show)continue;const v=point(po.x,po.z);q.fillStyle='#a46e35';q.beginPath();q.arc(v[0],v[1],5,0,7);q.fill();q.fillStyle='#274d42';q.fillText(po.name,v[0]+7,v[1]);}}
+  if(big&&progress){q.font='500 14px system-ui';const {stage,logs,poolAccepted,served,ownsHouse}=progress.state();for(const po of env.mapData.pois){const show=stage==='axe'?po.id==='ref/story-axe':stage==='trees'?po.id.startsWith('ref/story-monte')&&!logs.includes(po.id.replace('ref/story-','')):stage==='clock'?po.id==='way/447732010':stage==='sheep'?po.id==='ref/sheepfold':['raquel','sheep-return'].includes(stage)?po.id==='ref/story-raquel':stage==='bike'?po.id==='ref/story-alvaro':stage==='rifle'?po.id==='ref/story-rifle':stage==='hunt'?po.id==='ref/hunting':['bar-offer','bar-return'].includes(stage)?po.id==='ref/story-waitress':stage==='mus'?po.id==='ref/bar-door':stage==='complete'?po.id==='ref/niva'||po.id==='ref/santiago'||(poolAccepted&&served<5&&po.id==='ref/story-pool')||(served===5&&!ownsHouse&&po.id==='ref/cal5-interior'):po.id==='ref/santiago';if(!show)continue;const anchor=po.id==='ref/santiago'?villagers.santiagoPosition()??po:po;const v=point(anchor.x,anchor.z);q.fillStyle='#a46e35';q.beginPath();q.arc(v[0],v[1],5,0,7);q.fill();q.fillStyle='#274d42';q.fillText(po.name,v[0]+7,v[1]);}}
   if(big&&!progress){q.font='500 14px system-ui';for(const [name,id]of defaultDestinations){const po=env.mapData.pois.find(v=>v.id===id),v=point(po.x,po.z);q.fillStyle='#a46e35';q.beginPath();q.arc(v[0],v[1],4,0,7);q.fill();q.fillStyle='#274d42';q.fillText(name,v[0]+8,v[1]-7);}}
 
   const pos=point(p.x,p.z);q.save();q.translate(...pos);q.rotate(-yaw);q.fillStyle='#204d43';q.strokeStyle='#fffdf0';q.lineWidth=2;q.beginPath();q.moveTo(0,-11);q.lineTo(7,8);q.lineTo(0,4);q.lineTo(-7,8);q.closePath();q.fill();q.stroke();q.restore();

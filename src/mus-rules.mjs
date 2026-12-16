@@ -16,7 +16,7 @@ export function musOptions(config={}){
  const format=Object.hasOwn(MUS_FORMATS,config.format)?config.format:'teams';
  const difficulty=['easy','normal','hard'].includes(config.difficulty)?config.difficulty:'normal';
  return {rules,format,difficulty,mus:config.mus==='none'?'none':'vote',
-  target:config.target===30?30:40,gamesToWin:[1,2,3,4].includes(config.gamesToWin)?config.gamesToWin:1};
+  target:[25,30,40].includes(config.target)?config.target:40,gamesToWin:[1,2,3,4].includes(config.gamesToWin)?config.gamesToWin:1};
 }
 export function rankOf(card,rules){
  if(!rules.eight)return card.rank;

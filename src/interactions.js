@@ -18,11 +18,11 @@ export function createActivities(scene,rig,env,camera,playerCollider,notify,opti
  const dust=dynamicObject(new THREE.Points(dustGeometry,new THREE.PointsMaterial({color:0xc9baa2,size:.055,transparent:true,depthWrite:false})),'impact-dust');
  dust.visible=false;dust.frustumCulled=false;scene.add(dust);
  const impact=new THREE.Vector3(),scatter=Array.from({length:8},(_,i)=>new THREE.Vector3(Math.cos(i*2.39)*(.35+i*.09),.2+(i%3)*.24,Math.sin(i*2.39)*(.35+i*.09)));
- let inventory=loadProvisions();if(!options.story)try{inventory=loadProvisions(JSON.parse(localStorage.getItem('ventrosa.paseo.inventory')||'{}')||{});}catch{}
+ let inventory=options.story?.supplies??loadProvisions();if(!options.story)try{inventory=loadProvisions(JSON.parse(localStorage.getItem('ventrosa.paseo.inventory')||'{}')||{});}catch{}
  let cooking=0,vigor=0;
  let mode='walk',cooldown=0,time=0,work=null,pending=null,held=false,fireT=10,dustT=0,scoped=false,position={x:0,y:0,z:0},active=false,target=null,aimPitch=0,audio=null,sound=true,sawGain=null;
  const hud=createActivityHUD({equip,recipe,sound:()=>{sound=!sound;if(!sound&&sawGain)sawGain.gain.value=0;initAudio();return sound;},hunt:()=>{options.onGoto?.('ref/hunting');equip('hunt');}});
- const save=()=>{if(options.story)return;try{localStorage.setItem('ventrosa.paseo.inventory',JSON.stringify(inventory));}catch{}};
+ const save=()=>{if(options.story){options.story.save();return;}try{localStorage.setItem('ventrosa.paseo.inventory',JSON.stringify(inventory));}catch{}};
  function initAudio(){if(!sound)return;try{if(!audio){audio=new(window.AudioContext||window.webkitAudioContext)();const oscillator=audio.createOscillator(),filter=audio.createBiquadFilter();sawGain=audio.createGain();oscillator.type='sawtooth';oscillator.frequency.value=76;filter.type='lowpass';filter.frequency.value=450;sawGain.gain.value=0;oscillator.connect(filter).connect(sawGain).connect(audio.destination);oscillator.start();}audio.resume().catch(()=>{});}catch{}}
  function fx(kind){initAudio();if(!audio||!sound)return;const duration=kind==='shot'?.15:.10,buffer=audio.createBuffer(1,audio.sampleRate*duration,audio.sampleRate),d=buffer.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.exp(-i/d.length*7);const n=audio.createBufferSource(),filter=audio.createBiquadFilter(),gain=audio.createGain();n.buffer=buffer;filter.type='lowpass';filter.frequency.value=kind==='shot'?1900:700;gain.gain.value=kind==='shot'?.16:.10;n.connect(filter).connect(gain).connect(audio.destination);n.start();}
  function equip(next){if(!['walk','wood','hunt','saw'].includes(next)||options.story&&next!=='walk'&&!(next==='wood'&&options.story.hasAxe()||next==='hunt'&&options.story.hasRifle()))return;mode=next;scoped=false;work=pending=null;options.onMode?.(mode);tools.update(mode,time,null,false,fireT,aimPitch);refresh();}
@@ -37,7 +37,7 @@ export function createActivities(scene,rig,env,camera,playerCollider,notify,opti
   if(piece){
    wildlife.collect(piece);
    if(options.story?.collectGame(piece.id))notify('Pieza para Lucía · '+options.story.state().pieces.length+'/2');
-   else{inventory.game++;inventory.raw+=piece.meat;save();notify(piece.name+' recogido · +'+piece.meat+' carne');}
+   else{const portions=options.story?1:piece.meat;inventory.game++;inventory.raw+=portions;save();notify(piece.name+' recogido · +'+portions+' carne');}
    cooldown=.3;return{ok:true,kind:'collect'};
   }
   if(fire.near(position)){if(!fire.state().on&&fire.state().fuelSeconds===0)return recipe('fuel');const lit=fire.toggle();notify(lit?'Asador encendido. Q cocina · B añade leña.':'Asador apagado.');cooldown=.4;return{ok:true,kind:'fire',on:lit};}

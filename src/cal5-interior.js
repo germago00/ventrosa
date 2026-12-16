@@ -5,7 +5,7 @@ const accessDigest='55d909165e0d90fb99380888566279e78a8a1c0bba276bce0739b4299aa7
 const levels=[0,2.52,5.04], ceiling=7.06;
 const half=3.78,frontWall=-.13,rearWall=-6.66;
 
-export function createCal5Interior(scene,env,{move,toggle,notify}){
+export function createCal5Interior(scene,env,{move,toggle,notify,story,buyHouse}){
  const house=env.structures.find(building=>building.id===922955);
  let edge;
  for(let index=0;index<house.ring.length;index++){
@@ -145,6 +145,13 @@ export function createCal5Interior(scene,env,{move,toggle,notify}){
  function interact(){
   if(inside&&exitNear){leave();return true;}
   if(inside||!near||dialog.open)return false;
+  if(story){
+   const {ownsHouse,served}=story.state();
+   if(ownsHouse)enter();
+   else if(served===5)buyHouse(enter);
+   else notify('La casa se podrá comprar después del encargo del bar de la piscina.');
+   return true;
+  }
   toggle(true);dialog.showModal();input.focus();return true;
  }
  hint.onclick=interact;
@@ -153,7 +160,8 @@ export function createCal5Interior(scene,env,{move,toggle,notify}){
   near=!inside&&!vehicle&&Math.hypot(player.x-outside.x,player.z-outside.z)<1.50&&Math.abs(player.y-outside.y)<1.4;
   exitNear=inside&&Math.hypot(x-doorX,z-frontWall)<1.6&&Math.abs(player.y-origin.y)<.8;
   hint.hidden=!active||!(near||exitNear);
-  hint.textContent=inside?'E · Salir a la plaza':'E · Entrar en Casa la Cal 5';
+  const profile=story&&near?story.state():null;
+  hint.textContent=inside?'E · Salir a la plaza':profile&&!profile.ownsHouse?(profile.served===5?'E · Comprar Casa la Cal 5':'E · Casa la Cal 5'):'E · Entrar en Casa la Cal 5';
  }
  function ground(x,z,y){
   if(!inside)return null;

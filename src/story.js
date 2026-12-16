@@ -1,10 +1,16 @@
 import * as THREE from 'three';
 import {dynamicObject,mergeParts,partBox} from './geometry-kit.js';
 import {CUTTABLE_TREES} from './game-data.js';
-import {STORY_TREES} from './story-progress.mjs';
+import {HOUSE_PRICE,POOL_ORDERS,STORY_TREES} from './story-progress.mjs';
 
 export const STORY_START={x:-116,z:55.5,heading:.92};
 export const SANTIAGO={x:-95,z:72.4};
+export const TOWN_HALL={x:34,z:-86};
+export const TOWN_HALL_APPROACH=[
+ {x:52.603,z:-57.542},{x:48,z:-58.5},{x:47,z:-59.5},{x:48,z:-61},
+ {x:47,z:-65},{x:44,z:-70},{x:43,z:-75},{x:40,z:-79},TOWN_HALL,
+];
+export const POOL_COUNTER={x:160,z:-5};
 export const ALVARO={x:-50.5,z:124,heading:1.75};
 export const STORY_BIKE={x:-51.8,z:124.4,heading:1.18};
 export const RAQUEL={x:-10.9,z:137.4};
@@ -14,13 +20,13 @@ export const STORY_NIVA={x:-69,z:96,heading:2.55};
 export const WAITRESS='Lucía';
 export const MUS_RIVAL='Mateo';
 
-export function createStory(scene,env,progress,{toggle,notify,equip,restoreForest,sheep,clock,repairClock,rifle,waitress,onWin,barInterior,bike}){
+export function createStory(scene,env,progress,{toggle,notify,equip,restoreForest,sheep,clock,repairClock,rifle,waitress,onWin,barInterior,bike,santiagoPosition,finale}){
  const clockPoint=clock?{x:clock.root[0]-.06,y:clock.root[1]+.22,z:clock.root[2]+clock.width/2+2.1}:null;
  const bar=env.mapData.pois.find(p=>p.id==='ref/bar-door');
  const panel=document.createElement('section');
  panel.className='panel-scrim';panel.id='story-dialog';panel.hidden=true;
- panel.innerHTML='<div class="environment-card" role="dialog" aria-modal="true" aria-labelledby="story-title"><h2 id="story-title"></h2><div id="story-lines"></div><button class="primary" type="button"></button></div>';
- const title=panel.querySelector('h2'),lines=panel.querySelector('#story-lines'),next=panel.querySelector('button');
+ panel.innerHTML='<div class="environment-card" role="dialog" aria-modal="true" aria-labelledby="story-title"><h2 id="story-title"></h2><div id="story-lines"></div><div class="story-choices"></div><button class="primary" type="button"></button></div>';
+ const title=panel.querySelector('h2'),lines=panel.querySelector('#story-lines'),choices=panel.querySelector('.story-choices'),next=panel.querySelector('.primary');
  lines.setAttribute('aria-live','polite');
  const hud=document.createElement('aside');
  hud.id='story-hud';hud.hidden=true;
@@ -43,7 +49,7 @@ export function createStory(scene,env,progress,{toggle,notify,equip,restoreFores
  sheep.setShorn(progress.state().shorn);
  let nearby=null,previous='',lastFeet=null;
  function render(){
-  const {alias,mission,stage,percent,euros,logs,shorn,pieces}=progress.state();
+  const {alias,mission,stage,percent,euros,logs,shorn,pieces,poolAccepted,served,ownsHouse}=progress.state();
   const text={
    arrival:'Sigue la carretera y habla con Santiago en la entrada.',
    axe:'Recoge el hacha en la entrada del frontón, por la calle Ando.',
@@ -59,8 +65,8 @@ export function createStory(scene,env,progress,{toggle,notify,equip,restoreFores
    rifle:'Recoge el rifle junto a la pared del lavadero de Casa la Cal.',
    hunt:'Sal al monte por Casa la Cal. Caza y recoge dos piezas distintas ('+pieces.length+'/2).',
    'bar-return':'Lleva las dos piezas a Lucía en la puerta del bar.',
-   mus:'Busca a Mateo en la mesa del fondo. Gánale al mus a 40 tantos para llevarte el Lada.',
-   complete:'Has completado los encargos disponibles y ganado el Lada.',
+   mus:'Busca a Mateo en la mesa del fondo. Gánale al mus a 25 piedras para llevarte el Lada.',
+   complete:ownsHouse?'Pasea, vende caza a Lucía o lleva leña a Santiago.':served===POOL_ORDERS.length?'Compra Casa la Cal 5 en la puerta.':poolAccepted?'Sirve cinco bebidas en el bar de la piscina ('+served+'/5).':'Habla con Santiago en la plaza del Ayuntamiento.',
   }[stage];
   const heading=alias+' · Misión '+mission+' · Historia '+percent+' % · '+euros+' €';
   if(heading!==status.textContent)status.textContent=heading;
@@ -72,6 +78,7 @@ export function createStory(scene,env,progress,{toggle,notify,equip,restoreFores
  }
  function talk(heading,dialogue,label,finish){
   let index=0;
+  choices.replaceChildren();
   title.textContent=heading;
   function showLine(){
    const [speaker,message]=dialogue[index],name=document.createElement('strong'),bubble=document.createElement('p');
@@ -85,6 +92,36 @@ export function createStory(scene,env,progress,{toggle,notify,equip,restoreFores
    panel.hidden=true;toggle(false);finish?.();render();
   };
   panel.hidden=false;toggle(true);next.focus();
+ }
+ function sell(kind){
+  const paid=progress.sell(kind);
+  if(paid)notify('Venta realizada · +'+paid+' €');
+  render();
+ }
+ function trade(){
+  if(!progress.hasNiva()||!panel.hidden)return false;
+  const {raw,cooked}=progress.supplies;
+  talk(WAITRESS,[[WAITRESS,'Si traes caza del monte, te pago 50 € por pieza. Si ya viene asada, te doy 100 €.']], 'Hasta luego');
+  for(const [kind,count,label,price] of [['raw',raw,'cruda',50],['cooked',cooked,'asada',100]]){
+   if(!count)continue;
+   const button=document.createElement('button');button.type='button';button.textContent='Vender '+count+' de carne '+label+' · '+count*price+' €';
+   button.onclick=()=>{sell(kind);button.remove();if(!choices.children.length)next.focus();};choices.append(button);
+  }
+  return true;
+ }
+ function talkToSantiago(alias){
+  const {poolAccepted,served,ownsHouse}=progress.state();
+  if(!poolAccepted)talk('El bar de la piscina',[
+   ['Santiago','Ahora que has terminado los encargos, quería proponerte una cosa. En el bar de la piscina hace falta alguien que atienda la barra.'],
+   [alias,'¿Qué tendría que hacer?'],
+   ['Santiago','Preparar las bebidas que te pidan. Haz el primer turno de cinco pedidos y te llevas ocho mil euros. Sé que sigues buscando casa. Cuando termines, hablamos de la de Casa la Cal 5.'],
+  ],'Aceptar el turno',()=>progress.acceptPool());
+  else talk('Santiago',[['Santiago',ownsHouse?'Ya tienes casa. Si te sobra leña, aquí siempre nos hace falta.':served===POOL_ORDERS.length?'Puedes comprar Casa la Cal 5 por '+HOUSE_PRICE.toLocaleString('es-ES',{useGrouping:'always'})+' €. Ve a la puerta cuando quieras.':'En la barra de la piscina verás lo que pide cada cliente. Con cinco pedidos terminas el turno.']], 'Hasta luego');
+  const lots=Math.floor(progress.supplies.wood/5);
+  if(lots){
+   const button=document.createElement('button');button.type='button';button.textContent='Entregar '+lots*5+' de leña · '+lots*100+' €';
+   button.onclick=()=>{sell('wood');button.remove();next.focus();};choices.append(button);
+  }
  }
  function interact(){
   if(!nearby||!panel.hidden)return false;
@@ -100,7 +137,7 @@ export function createStory(scene,env,progress,{toggle,notify,equip,restoreFores
    talk('El reloj vuelve a andar',[
     [alias,'Santiago, ya se mueve el minutero. Voy a dejarlo en hora.'],
     ['Santiago · mensaje','Gracias. Por cierto, Álvaro vende su bici por cincuenta euros. Suele estar junto a la pickup blanca. Si te interesa, ya puedes hablar con él.'],
-    ['Santiago · mensaje','Raquel me dijo que necesitaba ayuda. La encontrarás en la plaza de Casa la Cal, cerca de la fuente.'],
+    ['Santiago · mensaje','Raquel me dijo que necesitaba ayuda. La encontrarás en la plaza de Casa la Cal, cerca de la fuente. Yo me voy andando al Ayuntamiento.'],
    ], 'Continuar');
   }else if(nearby==='alvaro'){
    if(progress.hasBike())talk('Álvaro',[['Álvaro','¿Qué tal te va con la bici? Si la dejas en una cuesta, apóyala bien.']], 'Hasta luego');
@@ -128,6 +165,8 @@ export function createStory(scene,env,progress,{toggle,notify,equip,restoreFores
    else talk(WAITRESS,[[WAITRESS,stage==='rifle'?'El rifle está junto al lavadero de Casa la Cal.':'Te espero aquí. Con dos piezas tengo bastante.']], 'Seguir');
   }else if(nearby==='bar'){
    notify('El bar está cerrado en Historia.');
+  }else if(nearby==='pool'){
+   finale.pool();
   }else if(nearby==='raquel'){
    if(stage==='raquel')talk('Seis ovejas y dos manos',[
     ['Raquel','Santiago me ha dicho que quizá podías echarme una mano. Tengo seis ovejas en el redil, encima de la iglesia, y hoy me he quedado sola para esquilarlas.'],
@@ -158,6 +197,8 @@ export function createStory(scene,env,progress,{toggle,notify,equip,restoreFores
     [alias,'He tardado más de lo que pensaba, pero ya empiezo a conocer el camino.'],
     ['Santiago','Quédate con el hacha. Y toma, cincuenta euros por el trabajo.'],
    ],'Entregar la madera y cobrar 50 €',()=>{if(progress.advance('deliver'))progress.saveAt(lastFeet);notify('Misión completada · +50 € · Conservas el hacha.');});
+  }else if(stage==='complete'){
+   talkToSantiago(alias);
   }else if(stage==='clock-offer'){
    talk('Un pueblo fuera de hora',[
     ['Santiago','¿Tienes un rato? El reloj de la peña se paró ayer. ¿Puedes subir a echarle un vistazo?'],
@@ -177,20 +218,21 @@ export function createStory(scene,env,progress,{toggle,notify,equip,restoreFores
   talk('La apuesta de Mateo',[
    [MUS_RIVAL,'Lucía me ha dicho que buscas coche. Tengo un Lada que apenas saco ya. ¿Juegas al mus?'],
    [alias,'Sí. ¿Qué tiene que ver el mus con tu coche?'],
-   [MUS_RIVAL,'Una partida, tú y yo, a cuarenta tantos. Si me ganas, es tuyo. Si pierdes, siempre puedes pedir la revancha.'],
+   [MUS_RIVAL,'Una partida, tú y yo. Cuatro reyes, cuatro ases y a veinticinco piedras. Si me ganas, es tuyo. Si pierdes, siempre puedes pedir la revancha.'],
    [alias,'Vale. Reparte.'],
-  ],'Jugar a 40 tantos',()=>barInterior.startChallenge({
+  ],'Jugar a 25 piedras',()=>barInterior.startChallenge({
    name:MUS_RIVAL,
    onResult:won=>{
     if(won&&progress.advance('win-mus')){onWin();notify('Has ganado el Lada. Te espera en la plaza del bar.');}
    },
+   onClose:()=>finale.credits(),
   }));
   return true;
  }
  function update(feet,active,inside=false){
   if(active&&!inside)lastFeet={x:feet.x,y:feet.y,z:feet.z};
   hud.hidden=!active;render();
-  const {stage,shorn}=progress.state();
+  const {stage,shorn,poolAccepted}=progress.state();
   const near=point=>point&&Math.hypot(feet.x-point.x,feet.z-point.z)<2.5&&Math.abs(feet.y-(point.y??env.ground(point.x,point.z)))<1.75;
   nearby=null;
   if(active&&!inside){
@@ -200,13 +242,14 @@ export function createStory(scene,env,progress,{toggle,notify,equip,restoreFores
    else if(stage==='sheep')nearby=sheep.near(feet,shorn);
    if(nearby===null&&stage==='rifle'&&near(RIFLE_PICKUP))nearby='rifle';
    if(nearby===null&&near(ALVARO)&&!(progress.hasBike()&&bike.near(feet)))nearby='alvaro';
-   if(nearby===null&&near(SANTIAGO))nearby='santiago';
+   if(nearby===null&&near(santiagoPosition()))nearby='santiago';
    if(nearby===null&&near(waitress)&&['bar-offer','rifle','hunt','bar-return'].includes(stage))nearby='waitress';
+   if(nearby===null&&poolAccepted&&near(POOL_COUNTER))nearby='pool';
    if(nearby===null&&!progress.barOpen()&&near(bar))nearby='bar';
   }
   action.hidden=!nearby;
-  const label=typeof nearby==='number'?'Esquilar oveja '+nearby:({axe:'Recoger el hacha',clock:'Arreglar el reloj',raquel:'Hablar con Raquel',alvaro:'Hablar con Álvaro',rifle:'Recoger el rifle',waitress:stage==='bar-return'?'Entregar la carne':'Hablar con Lucía',bar:'Bar cerrado',santiago:stage==='return'?'Entregar la madera':'Hablar con Santiago'})[nearby]??'';
+  const label=typeof nearby==='number'?'Esquilar oveja '+nearby:({axe:'Recoger el hacha',clock:'Arreglar el reloj',raquel:'Hablar con Raquel',alvaro:'Hablar con Álvaro',rifle:'Recoger el rifle',waitress:stage==='bar-return'?'Entregar la carne':'Hablar con Lucía',bar:'Bar cerrado',pool:'Atender la barra',santiago:stage==='return'?'Entregar la madera':'Hablar con Santiago'})[nearby]??'';
   if(action.textContent!==label)action.textContent=label;
  }
- return {update,interact,challenge,next:()=>next.click(),isOpen:()=>!panel.hidden};
+ return {update,interact,challenge,trade,next:()=>next.click(),isOpen:()=>!panel.hidden};
 }

@@ -16,11 +16,16 @@ function buildModel(){
  return{root,wheels};
 }
 
-export function createNiva(scene,env,playerCollider){
- const {root,wheels}=buildModel();root.name='Lada Niva rojo · R & G';scene.add(root);
- const state={...NIVA_HOME,y:0,speed:0},target={...NIVA_HOME};
+export function createNiva(scene,env,playerCollider,pickup){
+ const spec=pickup||{...NIVA_HOME,id:'ref/niva',name:'Lada Niva · Casa la Cal 5'};
+ const {root,wheels}=pickup?buildVehicle({pickup:true,color:pickup.color}):buildModel();
+ if(pickup)dynamicObject(root,spec.id);
+ root.name=spec.name;scene.add(root);
+ const state={x:spec.x,z:spec.z,heading:spec.heading,y:0,speed:0},target={...state};
+ const radius=wheels[0].radius,track=2*Math.abs(wheels[0].steering.position.x),wheelbase=wheels[1].steering.position.z-wheels[0].steering.position.z;
+ const halfLength=pickup?2.23:1.72,halfWidth=pickup?.91:.81;
  let parked,driving=false,driver=null,rotation=0,steerVisual=0;
- const shape=new env.RAPIER.Cuboid(.77,.44,1.62);
+ const shape=new env.RAPIER.Cuboid(halfWidth-.04,.44,halfLength-.10);
  const down={x:0,y:-1,z:0};
  const drivingSurface=(x,z,reference)=>{
   const ground=env.ground(x,z);
@@ -52,9 +57,9 @@ export function createNiva(scene,env,playerCollider){
   const samples=wheels.map(({steering})=>height(steering.position.x,steering.position.z));
   const [lr,lf,rr,rf]=samples,front=(lf+rf)/2,back=(lr+rr)/2,left=(lf+lr)/2,right=(rf+rr)/2;
   const y=(front+back)/2;
-  return{y,pitch:-Math.atan2(front-back,2.26),roll:Math.atan2(right-left,1.544),samples};
+  return{y,pitch:-Math.atan2(front-back,wheelbase),roll:Math.atan2(right-left,track),samples};
  }
- const poi={id:'ref/niva',name:'Lada Niva · Casa la Cal 5',x:state.x,z:state.z,y:0};env.mapData.pois.push(poi);
+ const poi={id:spec.id,name:spec.name,x:state.x,z:state.z,y:0};env.mapData.pois.push(poi);
  const ride={y:0,pitch:0,roll:0};
  function render(support=supporter(state.x,state.z,state.heading,state.y,true),dt=0,acceleration=0){
   state.y=support.y;
@@ -74,7 +79,7 @@ export function createNiva(scene,env,playerCollider){
  }
  function setParked(enabled){
   if(!enabled&&parked){env.world.removeCollider(parked,true);parked=null;}
-  if(enabled&&!parked)parked=env.world.createCollider(env.RAPIER.ColliderDesc.cuboid(.81,.50,1.72).setTranslation(state.x,state.y+.94,state.z).setRotation(quat(state.heading)));
+  if(enabled&&!parked)parked=env.world.createCollider(env.RAPIER.ColliderDesc.cuboid(halfWidth,.50,halfLength).setTranslation(state.x,state.y+.94,state.z).setRotation(quat(state.heading)));
  }
  function near(point){return Math.hypot(point.x-state.x,point.z-state.z)<3.05&&Math.abs(point.y-state.y)<1.65;}
  function mount(){
@@ -120,9 +125,9 @@ export function createNiva(scene,env,playerCollider){
   return result;
  }
  function exit(){
-  for(const [side,forward] of [[-1,0],[1,0],[-1,-1.18],[1,-1.18],[0,-2.14]]){
+  for(const [side,forward] of [[-1,0],[1,0],[-1,-1.18],[1,-1.18],[0,-halfLength-.42],[0,halfLength+.42]]){
    const sx=Math.sin(state.heading),cz=Math.cos(state.heading);
-   const x=state.x+side*1.35*cz+forward*sx,z=state.z-side*1.35*sx+forward*cz,y=env.ground(x,z);
+   const x=state.x+side*(halfWidth+.54)*cz+forward*sx,z=state.z-side*(halfWidth+.54)*sx+forward*cz,y=env.ground(x,z);
    if(Math.abs(y-state.y)>.75||env.blocked(x,z,.35))continue;
    const hit=env.world.intersectionWithShape({x,y:y+.89,z},quat(0),new env.RAPIER.Capsule(.49,.29),undefined,undefined,parked??undefined,undefined,collider=>collider.handle!==playerCollider.handle&&!collider.isSensor());
    if(!hit)return{x,y,z,heading:state.heading};
@@ -143,7 +148,7 @@ export function createNiva(scene,env,playerCollider){
    const support=supporter(x,z,angle,state.y,true);
    if(obstruction(x,z,angle,support))continue;
    const forward=(x-state.x)*Math.sin(angle)+(z-state.z)*Math.cos(angle);
-   rotation=yawAngle(rotation+forward/.345);
+   rotation=yawAngle(rotation+forward/radius);
    if(travel<1)state.speed*=.65;
    Object.assign(state,{x,z,heading:angle});render(support,dt,(state.speed-previousSpeed)/dt);
    return turn*steering;
@@ -162,12 +167,12 @@ export function createNiva(scene,env,playerCollider){
   const weight=distance>8?1:1-Math.exp(-dt*13);
   const heading=yawAngle(state.heading+angle*weight);
   const forward=(target.x-state.x)*Math.sin(heading)+(target.z-state.z)*Math.cos(heading);
-  if(distance<=8)rotation=yawAngle(rotation+forward*weight/.345);
+  if(distance<=8)rotation=yawAngle(rotation+forward*weight/radius);
   steerVisual=THREE.MathUtils.lerp(steerVisual,distance>.012?-Math.sign(forward)*THREE.MathUtils.clamp(angle*4,-1,1):0,1-Math.exp(-dt*9));
   state.x+=(target.x-state.x)*weight;state.z+=(target.z-state.z)*weight;state.heading=heading;render(undefined,distance>8?0:dt);
  }
  function hold(){Object.assign(target,{x:state.x,z:state.z,heading:state.heading});driver=null;}
  function finish(){stop();hold();}
  state.y=env.ground(state.x,state.z);render();setParked(true);
- return{near,mount,stop,exit,move,readRoom,update,hold,finish,inspect,audit,testLeg,driving:()=>driving,driver:()=>driver,state:()=>state};
+ return{id:spec.id,name:spec.name,near,mount,stop,exit,move,readRoom,update,hold,finish,inspect,audit,testLeg,driving:()=>driving,driver:()=>driver,state:()=>state};
 }

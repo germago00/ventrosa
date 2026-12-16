@@ -11,6 +11,9 @@ export function createVillagers(scene,env,notify,options={}){
   {name:'Vecino del banco',look:'mayor',sit:true,heading:Math.PI,route:[[-76,88]],tint:0xbd9078},
   {name:'Vecina de la terraza',look:'neighbour',heading:1.55,route:[[-61,91],[-64,94]]},
   {name:'Paseante',look:'man',heading:2.4,route:[[-74,101],[-76,95],[-74,90]],tint:0xb8c9de},
+  {name:'Paseante de Ando',look:'woman',heading:2.6,route:[[-71.75,45.78],[-73.2,48.5]],tint:0xad7060,greeting:'Voy a dar una vuelta por Ando.'},
+  {name:'Vecino de Llano',look:'host',heading:.8,route:[[120.28,-103.47],[121.5,-101.8]],tint:0x928369,greeting:'¡Buenas! Hoy da gusto pasear.'},
+  {name:'Paseante de la piscina',look:'man',heading:1.55,route:[[161.3,19.9],[165,19.4]],tint:0x718496,greeting:'Voy hacia la piscina.'},
   {name:'Vecino',look:'host',heading:3.2,route:[[-68,96],[-64,99],[-60,96]],tint:0x9ea88e},
  ];
  const actors=specs.map((s,i)=>{
@@ -18,7 +21,7 @@ export function createVillagers(scene,env,notify,options={}){
   const root=rig.root;
   root.name=s.name;
   const route=s.route.filter(([x,z])=>!env.blocked(x,z,.4));
-  if(!route.length)route.push([-79-i,96]);
+  if(!route.length){const [x,z]=s.route[0],point=env.safePoint({x,z});route.push([point.x,point.z]);}
   const [x,z]=route[0];
   root.position.set(x,env.ground(x,z),z);
   root.rotation.y=s.heading;
@@ -33,7 +36,7 @@ export function createVillagers(scene,env,notify,options={}){
  const benchPose={blend:1,hip:.94,footHeight:.10,footForward:.43,lean:.06};
  tour.attach(actors[0],env.mapData.pois.find(p=>p.id==='ref/santiago'));
  const button=document.createElement('button');button.id='villager-hint';button.hidden=true;button.style.cssText='position:fixed;left:18px;bottom:250px;z-index:8;padding:9px 14px;border:1px solid #7d927a;border-radius:7px;background:#f6f1df;color:#2d4c3b';document.body.append(button);let closest=null;button.onclick=()=>{if(closest)greet(closest);};
- function greet(a){if(a.guide){a.greet=2;guide.open();return;}a.greet=3.2;a.wait=4;notify(a.name+': '+['¡Buenas! Disfruta del paseo.','Qué tranquilo está hoy el pueblo.','Por la fuente puedes seguir hacia el monte.','Si subes al reloj, merece la pena pararse a mirar.'][Math.max(0,actors.indexOf(a)-1)]);}
+ function greet(a){if(a.guide){a.greet=2;guide.open();return;}a.greet=3.2;a.wait=4;notify(a.name+': '+(a.greeting||['¡Buenas! Disfruta del paseo.','Qué tranquilo está hoy el pueblo.','Por la fuente puedes seguir hacia el monte.','Si subes al reloj, merece la pena pararse a mirar.'][Math.max(0,actors.indexOf(a)-1)%4]));}
  function update(dt,p,{active=true,night=0,bike=false,indoors=false}={}){
   closest=null;for(const a of actors){a.speed=0;if(a.guide)tour.tick(active?dt:0,p,indoors);const root=a.rig.root,d=Math.hypot(root.position.x-p.x,root.position.z-p.z);root.visible=!indoors&&d<70&&(a.guide||night<.8);if(!root.visible)continue;const tick=active?dt:0;a.greet=Math.max(0,a.greet-tick);a.wait-=tick;
    if(!a.guide&&!a.sit&&a.route.length>1&&a.wait<=0&&a.greet===0){const target=a.route[a.index],dx=target[0]-root.position.x,dz=target[1]-root.position.z,L=Math.hypot(dx,dz);if(L<.18){a.index=(a.index+1)%a.route.length;a.wait=3+actors.indexOf(a);}else{const step=Math.min(L,tick*.65),nx=root.position.x+dx/L*step,nz=root.position.z+dz/L*step;if(!env.blocked(nx,nz,.35)){root.position.set(nx,env.ground(nx,nz),nz);const desired=Math.atan2(dx,dz),turn=THREE.MathUtils.euclideanModulo(desired-a.heading+Math.PI,Math.PI*2)-Math.PI;a.heading+=turn*Math.min(1,tick*5);a.speed=.65;}else{a.index=(a.index+1)%a.route.length;a.wait=3;}}}

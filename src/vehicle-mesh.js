@@ -53,7 +53,7 @@ function wheelGeometry(radius){
  return mergeParts(parts);
 }
 
-export function buildVehicle({pickup=false,color=0xab2828}={}){
+export function buildVehicle({pickup=false,van=false,color=0xab2828}={}){
  const root=new THREE.Group(),paint=[],details=[],windows=[],lamps=[];
  const wheelX=pickup?.94:.772,front=pickup?1.43:1.13,rear=pickup?-1.49:-1.13,radius=pickup?.40:.345,w=pickup?.92:.83;
  const nose=pickup?2.23:1.77,tail=pickup?-2.25:-1.78;
@@ -106,6 +106,14 @@ export function buildVehicle({pickup=false,color=0xab2828}={}){
   paint.push(roundedPanel([0,1.19,tail+.065],[1.69,.36,.15],color,.039));
   b([0,1.015,-1.45],[1.63,.042,1.49],plastic);
   for(let i=-6;i<=6;i++)b([i*.115,1.04,-1.45],[.026,.018,1.46],0x424542);
+  if(van){
+   paint.push(roundedPanel([0,1.64,-1.37],[1.76,1.29,1.72],color,.105));
+   for(const side of [-1,1]){
+    details.push(roundedPanel([side*.89,1.69,-1.38],[.025,.32,1.35],0x703e27,.012));
+   }
+   b([0,1.64,-2.237],[.025,1.03,.024],0x63564a);
+   for(const side of [-1,1])b([side*.10,1.50,-2.25],[.10,.038,.035],plastic);
+  }
  }
  root.add(mesh(paint,paintMaterial),mesh(details,detailMaterial),mesh(windows,glassMaterial),mesh(lamps,lampMaterial));
  const wheelGeo=wheelGeometry(radius),wheels=[];

@@ -14,7 +14,7 @@ import {createStoryProgress,storyAlias,STORY_TREES} from './story-progress.mjs';
 import {CUTTABLE_TREES} from './game-data.js';
 import {createNivaCamera} from './niva-camera.js';
 import {createStoryFinale} from './story-finale.js';
-import {createPoolCustomers} from './pool-customers.js';
+import {createPoolBarStage} from './pool-bar-stage.js';
 import {createCal5Interior} from './cal5-interior.js';
 import {preloadVillageMaterials} from './village-materials.js';
 import {createBicycleTracks} from './bicycle-tracks.js';
@@ -51,7 +51,7 @@ import { loadVisitorModels } from './avatar-realistic.js';
 
 const $=id=>document.getElementById(id),canvas=$('view');
 const plazaPreview=document.body.hasAttribute('data-plaza-demo');
-let improvedPlaza=true,plazaComparison,story,finale,poolCustomers;
+let improvedPlaza=true,plazaComparison,story,finale,poolBar;
 const storyURL=new URL(location.href),storyId=storyAlias(storyURL.searchParams.get('historia'));
 const progress=!plazaPreview&&storyId?createStoryProgress(storyId,{getItem:key=>localStorage.getItem(key),setItem:(key,value)=>localStorage.setItem(key,value)}):null;
 const storyForm=$('story-start'),aliasInput=$('story-alias');
@@ -330,8 +330,8 @@ async function boot(){
     running=!open&&started;keys.clear();dragging=mouseHeld=false;clearScope();activities.cancel();
     if(open)document.exitPointerLock?.();else canvas.focus();
    };
-   poolCustomers=createPoolCustomers(scene,env);
-   finale=createStoryFinale(progress,toggleStory,poolCustomers.show);
+   poolBar=createPoolBarStage(scene,env);
+   finale=createStoryFinale(progress,toggleStory,poolBar);
    story=createStory(scene,env,progress,{notify:toast,equip:activities.equip,restoreForest:activities.restoreForest,sheep,rifle,bike,finale,santiagoPosition:villagers.santiagoPosition,waitress:barInterior.waitressPoint,barInterior,onWin:()=>unlockStoryNiva(),clock:scene.userData.clockTower,repairClock:()=>{env.storyClockStopped=false;scene.userData.clockTower?.setHour(environment.state().hour);villagers.relocateSantiago(true);},toggle:toggleStory});
    roomButton.hidden=true;
   }
@@ -705,7 +705,7 @@ function frame(time){
  const photoCamera=photoMode.view();
  const active=running&&started;
  const idle=!active&&!photoCamera;
- if(idle&&time-lastIdleFrame<95)return;
+ if(idle&&time-lastIdleFrame<(finale?.serving()?30:95))return;
  const dt=idle?Math.min(.12,(time-lastIdleFrame)/1000):Math.min(.09,Math.max(.001,rawDt));
  lastIdleFrame=time;
  if(!active){ambience.update(dt,avatar.position,{active:false});story?.update(avatar.position,false);}
@@ -729,7 +729,8 @@ function frame(time){
  if(photoMode.active())scopeOverlay.hidden=true;
  if(reviewView){camera.position.set(...reviewView.camera);camera.lookAt(...reviewView.target);}
 
- const renderCamera=photoCamera||camera,point=photoCamera?photoCamera.position:body.translation();
+ const poolView=poolBar?.update(dt,camera.aspect);
+ const renderCamera=poolView||photoCamera||camera,point=photoCamera?photoCamera.position:body.translation();
  const detailed=quality==='alta'||quality==='auto'&&graphicsLevel>.64;
  distanceDetails.update(dt,renderCamera.position,detailed);
  environment.update(dt,renderCamera,point,active);
@@ -745,7 +746,6 @@ function frame(time){
  contactShade.update(avatar.position,playerGround,bike.riding());
  weatherFinish.update(dt,weather,point,active);
  sheep.update(dt,active,point,at=>ambience.bleat(at,point,yaw));
- poolCustomers?.update(dt);
  barDog.update(dt,active&&!barInterior.inside(),avatar.position);
  $('dog-hint').hidden=!active||indoors||bike.riding()||niva.driving()||activities.currentMode()!=='walk'||!barDog.near(avatar.position);
  bicycleTracks.update(dt,weather,active);
@@ -759,9 +759,9 @@ function frame(time){
  updateShadows(time,false);
  if(!photoMode.render()){
   const visible=avatar.visible;
-  if(scopeActive)avatar.visible=false;
-  renderer.render(scene,camera);
-  if(scopeActive)avatar.visible=visible;
+  if(scopeActive||poolView)avatar.visible=false;
+  renderer.render(scene,poolView||camera);
+  if(scopeActive||poolView)avatar.visible=visible;
  }
 }
 

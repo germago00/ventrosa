@@ -93,7 +93,7 @@ export function createStoryProgress(alias,storage){
   earnings-=HOUSE_PRICE;ownsHouse=true;save();return true;
  }
  return {state,stage:()=>stage,advance,record,shear,collectGame,clockFixed,barOpen,hasRifle,hasNiva,hasBike:()=>boughtBike,
-  supplies,save,sell,acceptPool,servePool,buyHouse,markCreditsSeen(){creditsSeen=true;save();},
+  supplies,save,sell,acceptPool,servePool,buyHouse,hasSaw:hasNiva,markCreditsSeen(){creditsSeen=true;save();},
   saveAt(point,bike=bicycle,car=niva){position=point;bicycle=bike;niva=car;return save();},hasAxe:()=>phase()>=2,
   canCut:target=>phase()>=4||stage==='trees'&&STORY_TREES.includes(target.id)};
 }

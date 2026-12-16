@@ -14,7 +14,7 @@ export function createActivityHUD(callbacks){
   ui.hidden=!s.active;
   if(s.story){
    if(!storyLabels){ui.querySelector('[data-tool=hunt]').textContent=touch?'Rifle':'3 Rifle';storyLabels=true;}
-   for(const b of ui.querySelectorAll('[data-tool]'))b.hidden=b.dataset.tool!=='walk'&&!(b.dataset.tool==='wood'&&s.axe||b.dataset.tool==='hunt'&&s.rifle);
+   for(const b of ui.querySelectorAll('[data-tool]'))b.hidden=b.dataset.tool!=='walk'&&!(b.dataset.tool==='wood'&&s.axe||b.dataset.tool==='hunt'&&s.rifle||b.dataset.tool==='saw'&&s.saw);
   }
  reticle.hidden=!(s.active&&s.mode==='hunt'&&!s.scoped);reticle.classList.toggle('on-target',!!s.target);text(wc,'Leña '+s.inventory.wood);text(gc,'Carne '+s.inventory.raw+' · Raciones '+(s.inventory.cooked+(s.inventory.stew||0)+(s.inventory.cured||0))+(s.vigor?' · Vigor '+s.vigor+' s':''));text(prompt,touch&&s.mode==='hunt'?'':s.prompt);progress.hidden=s.progress===null;progress.firstElementChild.style.width=(s.progress||0)*100+'%';
   const actions=ui.querySelector('#provision-actions');actions.hidden=!s.nearFire&&s.inventory.cooked===0;for(const b of actions.querySelectorAll('[data-recipe]')){const k=b.dataset.recipe;b.hidden=k!=='eat'&&!s.nearFire;b.disabled=k==='fuel'?s.inventory.wood===0:k==='cook'?(!s.lit||s.inventory.raw===0):s.inventory.cooked===0;}

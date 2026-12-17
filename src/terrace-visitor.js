@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import {createAvatar} from './avatar.js';
+import {createTerraceTables} from './terrace-tables.js';
 
 export function createTerraceVisitor(scene,env){
+ const tables=createTerraceTables(scene,env);
  const plan=env.mapData.interactions.terraceVisit;
  const rig=createAvatar({ground:env.ground,look:'host',realistic:true,outfitTint:0xc2aa8d});
  const actor=rig.root;
@@ -22,6 +24,7 @@ export function createTerraceVisitor(scene,env){
   return look(direction);
  }
  function update(dt,player,{active,weather,indoors,onCup}){
+  tables.update(dt,player,{active,indoors});
   const visible=!indoors&&weather.night<.65&&weather.rain<.5&&weather.snowCover<.45&&Math.hypot(player.x-chair.x,player.z-chair.z)<33;
   if(!visible){actor.visible=false;return;}
   if(active)elapsed+=dt;

@@ -460,11 +460,20 @@ export function createRevilla(h,ground,structures,mapData){
 
   for(const [a,b]of [[point(u0,v1,.04),point(u1,v1,.04)],[point(u1,v0,.04),point(u1,v1,.04)]])beam(a,b,.14,.20,0xada58e);
 
-  const chair=(u,v,turn)=>{const a=point(u,v),ang=e.angle+turn;box('plain',a[0],a[1]+.45,a[2],.44,.06,.44,0x527564,ang,true);const dx=Math.sin(ang)*.20,dz=Math.cos(ang)*.20;box('plain',a[0]+dx,a[1]+.69,a[2]+dz,.44,.43,.045,0x527564,ang,true);for(const s of [-1,1]){const tx=Math.cos(ang)*s*.16,tz=-Math.sin(ang)*s*.16;beam([a[0]+tx,a[1]+.04,a[2]+tz],[a[0]+tx,a[1]+.44,a[2]+tz],.035,.035,0x425a4c);}};
+  const chair=(u,v,turn,occupied=false)=>{const a=point(u,v),ang=e.angle+turn,back=occupied?-.20:.20;box('plain',a[0],a[1]+.45,a[2],.44,.06,.44,0x527564,ang,true);const dx=Math.sin(ang)*back,dz=Math.cos(ang)*back;box('plain',a[0]+dx,a[1]+.69,a[2]+dz,.44,.43,.045,0x527564,ang,true);for(const s of [-1,1]){const tx=Math.cos(ang)*s*.16,tz=-Math.sin(ang)*s*.16;beam([a[0]+tx,a[1]+.04,a[2]+tz],[a[0]+tx,a[1]+.44,a[2]+tz],.035,.035,0x425a4c);}};
 
-  for(const [u,v]of [[-1.9,1.7],[.5,1.8],[3.5,2.0],[6.5,2.0],[1.0,4.1],[4.3,4.0]]){const a=point(u,v);box('plain',a[0],a[1]+.75,a[2],.88,.06,.82,0xb2b8a8,e.angle,true);box('plain',a[0],a[1]+.38,a[2],.07,.74,.07,0x536457);chair(u-.75,v,Math.PI/2);chair(u+.75,v,-Math.PI/2);}
+  for(const [u,v]of [[-1.9,1.7],[.5,1.8],[3.5,2.0],[6.5,2.0],[1.0,4.1],[4.3,4.0]]){const a=point(u,v);box('plain',a[0],a[1]+.75,a[2],.88,.06,.82,0xb2b8a8,e.angle,true);box('plain',a[0],a[1]+.38,a[2],.07,.74,.07,0x536457);chair(u-.75,v,Math.PI/2,u===6.5||u===3.5);chair(u+.75,v,-Math.PI/2,u===3.5);}
 
   mapData.interactions??={};
+  chair(3.5,1.27,0,true);
+  chair(3.5,2.73,Math.PI,true);
+  mapData.interactions.terraceTables={
+   beer:point(6.5,2.0,.78),
+   smoker:point(5.75,2.0),
+   cards:point(3.5,2.0,.78),
+   seats:[point(2.75,2.0),point(4.25,2.0),point(3.5,1.27),point(3.5,2.73)],
+   angle:e.angle,
+  };
   const portal=point(e.len*.28,0),outside=point(e.len*.28,1.45);
   const height=Math.max(outside[1]-.025,Math.min(outside[1]+.23,bar.base+.065));
   counts.barApproach=layApron(h,[portal[0],portal[2]],1.35,1.50,e.angle,height,ground);

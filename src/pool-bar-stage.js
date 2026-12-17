@@ -124,7 +124,8 @@ export function createPoolBarStage(scene,env){
  }
  function update(dt,aspect){
   if(!root.visible)return null;
-  customers.update(dt,absolute(0,1.79,-1.92));
+  camera.position.copy(absolute(0,1.79,-1.92));
+  customers.update(dt,camera.position);
   pouring=Math.max(0,pouring-dt);serving=Math.max(0,serving-dt);mixing=Math.max(0,mixing-dt);
   bottle.visible=stream.visible=pouring>0;
   if(pouring>0){
@@ -147,7 +148,6 @@ export function createPoolBarStage(scene,env){
    camera.fov=aspect<.85?67:54;
    camera.updateProjectionMatrix();
   }
-  camera.position.copy(absolute(0,1.79,-1.92));
   camera.lookAt(absolute(aspect>1.3?.32:0,aspect<.85?1.13:1.47,.58));
   return camera;
  }

@@ -19,6 +19,11 @@ export const BOAR_HOMES=[[-26,246],[2,268],[-35,282],[12,297],[-23,306],[-52,259
 export const DEER_HOMES=[[-58,285],[24,276],[-8,310],[18,240]];
 export const POOL_BAR={id:'ref/poolbar',name:'Bar de la piscina',buildingIds:[923447,922957],x:158.0,z:-8.5,spawn:{x:163,z:1}};
 export const POOL_ENTRANCE={x:168.4,z:7.3};
+export const POOL_SERVICE_COUNTER={x:161.55,z:-7.05,heading:.45};
+export const POOL_COUNTER={
+ x:POOL_SERVICE_COUNTER.x+Math.sin(POOL_SERVICE_COUNTER.heading)*1.25,
+ z:POOL_SERVICE_COUNTER.z+Math.cos(POOL_SERVICE_COUNTER.heading)*1.25,
+};
 export const VILLAGE_ENTRY_ROAD='way/375507090';
 export const STORY_ENTRANCE_LENGTH=50;
 export function villageEntryPoint(map,distance,shoulder=0){

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {dynamicObject,mergeParts,partBox} from './geometry-kit.js';
-import {CUTTABLE_TREES,POOL_ENTRANCE} from './game-data.js';
+import {CUTTABLE_TREES,POOL_COUNTER} from './game-data.js';
 import {HOUSE_PRICE,STORY_TREES} from './story-progress.mjs';
 import {POOL_ORDERS} from './pool-menu.mjs';
 
@@ -11,7 +11,6 @@ export const TOWN_HALL_APPROACH=[
  {x:52.603,z:-57.542},{x:48,z:-58.5},{x:47,z:-59.5},{x:48,z:-61},
  {x:47,z:-65},{x:44,z:-70},{x:43,z:-75},{x:40,z:-79},TOWN_HALL,
 ];
-export const POOL_COUNTER={x:160,z:-5};
 export const ALVARO={x:-50.5,z:124,heading:1.75};
 export const STORY_BIKE={x:-51.8,z:124.4,heading:1.18};
 export const RAQUEL={x:-10.9,z:137.4};
@@ -34,7 +33,7 @@ export function createStory(scene,env,progress,{toggle,notify,equip,restoreFores
  const status=document.createElement('strong'),objective=document.createElement('span'),action=document.createElement('button');
  action.type='button';action.hidden=true;action.title='También puedes pulsar E';hud.append(status,objective,action);document.body.append(panel,hud);
  const poolHint=document.createElement('span');
- poolHint.className='story-pool-hint';poolHint.hidden=true;poolHint.textContent='Bar de la piscina · Sigue la terraza hacia la izquierda hasta el mostrador.';
+ poolHint.className='story-pool-hint';poolHint.hidden=true;poolHint.textContent='Busca el mostrador de madera con el cartel «Atender barra».';
  hud.append(poolHint);
  const axe=dynamicObject(new THREE.Mesh(mergeParts([
   partBox([0,0,0],[.045,.67,.042],0x835533,[0,0,.32]),
@@ -238,7 +237,7 @@ export function createStory(scene,env,progress,{toggle,notify,equip,restoreFores
   hud.hidden=!active;render();
   const {stage,shorn,poolAccepted}=progress.state();
   const near=point=>point&&Math.hypot(feet.x-point.x,feet.z-point.z)<2.5&&Math.abs(feet.y-(point.y??env.ground(point.x,point.z)))<1.75;
-  poolHint.hidden=!(active&&!inside&&poolAccepted&&Math.hypot(feet.x-POOL_ENTRANCE.x,feet.z-POOL_ENTRANCE.z)<10);
+  poolHint.hidden=!(active&&!inside&&poolAccepted&&Math.hypot(feet.x-POOL_COUNTER.x,feet.z-POOL_COUNTER.z)<18);
   nearby=null;
   if(active&&!inside){
    if(stage==='axe'&&near(AXE_PICKUP))nearby='axe';

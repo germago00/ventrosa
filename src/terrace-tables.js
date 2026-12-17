@@ -40,9 +40,10 @@ export function createTerraceTables(scene,env){
    partBox([0,0,-.013],[.007,.007,.018],0xba884d),
    partBox([0,0,.056],[.007,.007,.006],0xb14a2c),
   ]);
-  cigarette.position.set(-.035,-.055,.128);
-  cigarette.rotation.y=-.34;
-  smoker.bones.head.add(cigarette);
+  const hand=smoker.bones.rightHand;
+  cigarette.position.set(.012,-.018,.055);
+  cigarette.rotation.set(0,.70,0);
+  hand.add(cigarette);
   const origin=new THREE.Vector3();
   const smokeGeometry=new THREE.SphereGeometry(1,6,4);
   const smoke=Array.from({length:4},()=>{
@@ -82,7 +83,7 @@ export function createTerraceTables(scene,env){
    const from=deck.worldToLocal(new THREE.Vector3().fromArray(plan.seats[i]));
    return {mesh,x,z,from};
   });
-  return {cigarette,origin,smoke,played};
+  return {cigarette,smoker,hand,origin,smoke,played};
  }
 
  function update(dt,player,{active,indoors}){
@@ -103,6 +104,23 @@ export function createTerraceTables(scene,env){
    const slide=i===turn?1-THREE.MathUtils.smoothstep(progress,.03,.30):0;
    mesh.position.set(x+from.x*slide*.37,.008+i*.001+slide*.10,z+from.z*slide*.37);
   });
+  // The detailed avatar has its own skeleton and hand axes.
+  props.grip??=props.smoker.root.getObjectByName('WeaponR');
+  const grip=props.grip;
+  const hand=grip??props.hand;
+  if(props.cigarette.parent!==hand){
+   hand.add(props.cigarette);
+   if(grip){
+    const scale=grip.getWorldScale(props.origin).x;
+    props.cigarette.scale.setScalar(1/scale);
+    props.cigarette.position.set(0,0,0);
+    props.cigarette.rotation.set(0,.15,0);
+   }else{
+    props.cigarette.scale.setScalar(1);
+    props.cigarette.position.set(.012,-.018,.055);
+    props.cigarette.rotation.set(0,.70,0);
+   }
+  }
   props.origin.set(0,0,.059);
   props.cigarette.localToWorld(props.origin);
   props.smoke.forEach((puff,i)=>{

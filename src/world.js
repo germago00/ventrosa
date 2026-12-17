@@ -644,6 +644,7 @@ export async function makeWorld(scene,terrainData,buildingData,mapData,orthoText
  function safePoint(p){
   if(p.id===MAESTRO_POI)return{x:p.x,y:p.y,z:p.z};
   if(p.id==='way/985862473'){const x=166.8,z=7.6;return{x,z,y:ground(x,z)};}
+  if(p.id==='ref/story-pool')return{x:p.x,z:p.z,y:ground(p.x,p.z)};
   if(p.id==='way/985862470'){const [x,z]=ERMITA_DESTINATION;return{x,z,y:ground(x,z)};}
   if(p.id===CEMETERY.id||p.id==='ref/church-wall')return {x:p.x,y:ground(p.x,p.z),z:p.z};
   if(p.id==='ref/clock-path'||p.id==='ref/llano-gardens'||p.id==='ref/monte-leña')return{x:p.x,y:ground(p.x,p.z),z:p.z};

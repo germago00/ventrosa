@@ -3,7 +3,7 @@ import {solidFence} from './fence-collision.js';
 import {CHURCH_GREEN,CHURCH_PATH,CHURCH_WALL_PATH,POOL_ENCLOSURE,projectSegment} from './street-surfaces.js';
 import {groundPatch} from './ground-patch.js';
 import * as THREE from 'three';
-import {POOL_BAR,POOL_ENTRANCE,VILLAGE_SIGN_DISTANCE,villageEntryPoint} from './game-data.js';
+import {POOL_BAR,POOL_ENTRANCE,POOL_SERVICE_COUNTER,VILLAGE_SIGN_DISTANCE,villageEntryPoint} from './game-data.js';
 export function createPlaces(h,ground,structures,mapData){
  const{box,plane,quad,tri,beam,meshInto,materials,makeMat,counts,world,RAPIER}=h;
  const sign=document.createElement('canvas');sign.width=512;sign.height=128;const ctx=sign.getContext('2d');ctx.fillStyle='#eee6d0';ctx.fillRect(0,0,512,128);ctx.strokeStyle='#486451';ctx.lineWidth=10;ctx.strokeRect(8,8,496,112);ctx.fillStyle='#355546';ctx.font='600 48px Georgia';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('BAR · PISCINA',256,67);const texture=new THREE.CanvasTexture(sign);texture.colorSpace=THREE.SRGBColorSpace;materials.poolSign=makeMat({map:texture});
@@ -26,13 +26,31 @@ export function createPlaces(h,ground,structures,mapData){
   const ink=direction.getContext('2d');ink.fillStyle='#eee6d0';ink.fillRect(0,0,512,224);
   ink.strokeStyle='#486451';ink.lineWidth=9;ink.strokeRect(7,7,498,210);
   ink.textAlign='center';ink.fillStyle='#355546';ink.font='bold 59px Georgia';ink.fillText('←  BAR',256,100);
-  ink.font='31px Georgia';ink.fillText('Sigue la terraza',256,163);
+  ink.font='31px Georgia';ink.fillText('Mostrador exterior',256,163);
   const directionMap=new THREE.CanvasTexture(direction);directionMap.colorSpace=THREE.SRGBColorSpace;
   materials.poolDirection=makeMat({map:directionMap,roughness:.84});
   const sx=POOL_ENTRANCE.x-2,sz=POOL_ENTRANCE.z+1.6,sy=ground(sx,sz);
   box('plain',sx,sy+.83,sz,.085,1.66,.085,0x645141);
   box('plain',sx,sy+1.54,sz,1.39,.62,.065,0x645141);
   plane('poolDirection',sx,sy+1.54,sz+.038,1.33,.58,0);
+  const service=document.createElement('canvas');service.width=512;service.height=144;
+  const label=service.getContext('2d');
+  label.fillStyle='#eee6d0';label.fillRect(0,0,512,144);
+  label.strokeStyle='#486451';label.lineWidth=8;label.strokeRect(7,7,498,130);
+  label.textAlign='center';label.fillStyle='#355546';label.font='bold 47px Georgia';
+  label.fillText('ATENDER BARRA',256,65);
+  label.font='28px Georgia';label.fillText('BAR DE LA PISCINA',256,109);
+  const serviceMap=new THREE.CanvasTexture(service);serviceMap.colorSpace=THREE.SRGBColorSpace;
+  materials.poolService=makeMat({map:serviceMap,roughness:.85});
+  const {x,z,heading}=POOL_SERVICE_COUNTER,y=ground(x,z);
+  const nx=Math.sin(heading),nz=Math.cos(heading);
+  box('plain',x,y+.51,z,1.76,1.02,.58,0x775939,heading,true);
+  box('plain',x,y+1.05,z,1.94,.09,.72,0x9b7751,heading);
+  for(const side of [-1,1]){
+   box('plain',x+side*.81*nz-.24*nx,y+1.34,z-side*.81*nx-.24*nz,.055,.58,.055,0x604c36,heading);
+  }
+  box('plain',x-.24*nx,y+1.58,z-.24*nz,1.58,.44,.07,0x604c36,heading);
+  plane('poolService',x-.20*nx,y+1.58,z-.20*nz,1.51,.39,heading);
   // The aerial view shows the pool on the west side and open lawn to the east.
   const net=document.createElement('canvas');net.width=net.height=128;const nq=net.getContext('2d');nq.strokeStyle='#6c766a';nq.lineWidth=1.5;for(let i=-128;i<256;i+=20){nq.beginPath();nq.moveTo(i,0);nq.lineTo(i+128,128);nq.moveTo(i+128,0);nq.lineTo(i,128);nq.stroke();}const nt=new THREE.CanvasTexture(net);nt.colorSpace=THREE.SRGBColorSpace;nt.wrapS=nt.wrapT=THREE.RepeatWrapping;materials.poolMesh=makeMat({map:nt,alphaTest:.45});
   for(const t of groundPatch([[160.7,-9.5],[163.7,-10.25],[171,14.4],[167.9,15.2]],ground,.065))tri('stone',...t,0xd5c5b2,t.map(p=>[p[0]/2,p[2]/2]));

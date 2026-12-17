@@ -124,7 +124,7 @@ export function createPoolBarStage(scene,env){
  }
  function update(dt,aspect){
   if(!root.visible)return null;
-  customers.update(dt);
+  customers.update(dt,absolute(0,1.79,-1.92));
   pouring=Math.max(0,pouring-dt);serving=Math.max(0,serving-dt);mixing=Math.max(0,mixing-dt);
   bottle.visible=stream.visible=pouring>0;
   if(pouring>0){

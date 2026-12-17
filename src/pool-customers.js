@@ -16,12 +16,16 @@ export function createPoolCustomers(scene,env){
   }else rig.setAppearance(look,false);
   current=customer;walk=0;rig.root.name=customer;rig.root.visible=true;update(0);
  }
- function update(dt){
+ function update(dt,viewer){
   if(current===null)return;
   walk=Math.min(1,walk+dt/2.2);
   const x=approach.x+(counter.x-approach.x)*walk,z=approach.z+(counter.z-approach.z)*walk;
   rig.root.position.set(x,env.ground(x,z),z);
-  rig.root.rotation.y=Math.atan2(counter.x-approach.x,counter.z-approach.z);
+  const walking=walk<1;
+  const routeHeading=Math.atan2(counter.x-approach.x,counter.z-approach.z);
+  const facing=walking||!viewer?routeHeading:Math.atan2(viewer.x-x,viewer.z-z);
+  const current=rig.root.rotation.y,turn=Math.atan2(Math.sin(facing-current),Math.cos(facing-current));
+  rig.root.rotation.y=current+turn*Math.min(1,dt*5);
   rig.update(dt,walk<1?1.07:0,undefined,{mode:'walk',grounded:true});
  }
  return {show,update};

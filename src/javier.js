@@ -3,7 +3,6 @@ import {createAnimalModel} from './animal-models.js';
 import {createAvatar} from './avatar.js';
 import {NPC_CAST,npcAvatar} from './npc-cast.js';
 import {dynamicObject} from './geometry-kit.js';
-import {mayorLabel} from './mayor-guide.js';
 import {createVillageNavigation} from './village-navigation.js';
 
 const JAVIER={x:-62.5,z:100.6};
@@ -15,7 +14,6 @@ export function createJavier(scene,env,progress,door){
  const stage=()=>progress?.stage();
  const rig=createAvatar(npcAvatar(NPC_CAST.javier,{ground:env.ground}));
  const person=dynamicObject(rig.root,'Javier');
- person.add(mayorLabel('Javier',''));
  const plaza=onGround(env,env.blocked(JAVIER.x,JAVIER.z,.45)?env.safePoint(JAVIER):JAVIER);
  person.position.copy(plaza);
  person.rotation.y=-2.35;

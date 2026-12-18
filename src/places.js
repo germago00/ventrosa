@@ -87,7 +87,7 @@ export function createPlaces(h,ground,structures,mapData){
   const height=ground(p.x,p.z)+1.55,angle=p.heading+Math.PI;
   const rx=Math.cos(angle),rz=-Math.sin(angle),nx=Math.sin(angle),nz=Math.cos(angle);
   for(const offset of [-.67,.67]){
-   const x=p.x+rx*offset,z=p.z+rz*offset,y=ground(x,z);
+   const x=p.x+rx*offset-nx*.075,z=p.z+rz*offset-nz*.075,y=ground(x,z);
    box('plain',x,(y+height)/2,z,.05,height-y,.06,0x89938d,angle);
   }
   box('plain',p.x,height,p.z,1.98,.68,.048,0xa0aaa4,angle);

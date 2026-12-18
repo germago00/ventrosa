@@ -15,7 +15,7 @@ export function createMusTable(toggle,network,stage){
   '<label>Dificultad <select id="mus-difficulty"><option value="easy">Fácil</option><option value="normal" selected>Normal</option><option value="hard">Difícil</option></select></label>'+
   '<label>Reglas <select id="mus-rules">'+Object.entries(MUS_RULES).map(([id,r])=>'<option value="'+id+'">'+r.label+'</option>').join('')+'</select></label>'+
   '<label>Descarte <select id="mus-vote"><option value="vote">Decidir en cada mano</option><option value="none">Sin mus · directo a Grande</option></select></label>'+
-  '<label>Tantos por chico <select id="mus-target"><option value="40">40</option><option value="30">30</option></select></label>'+
+  '<p>25 tantos por chico</p>'+
   '<label>Chicos para ganar <select id="mus-games"><option value="1">1 · Partida rápida</option><option value="2">2</option><option value="3">3</option><option value="4">4 · Campeonato</option></select></label>'+
   '<div class="mus-actions"><button class="primary" data-mus-action="start">Jugar con bots</button><button data-mus-action="online">Jugar en mi sala</button><button data-mus-action="resume" hidden>Volver a mi partida local</button></div>'+
   '<label class="mus-side-choice">En mesa de cuatro <select id="mus-side"><option value="rival">Si puedo, en el equipo rival</option><option value="partner">Si puedo, como pareja del anfitrión</option></select></label><p class="mus-room-status" role="status"></p><details><summary>Cómo se juega y se puntúa</summary><p>En 8 reyes, los treses valen rey y los doses valen as. En 4 reyes, cada carta mantiene su rango y el 31 real gana al 31 normal. En la modalidad clásica se cobra negada en todos los lances. En España, en pares, juego y punto, la primera negativa no da deje. Los revoques rechazados sí cobran el envite anterior.</p><p>La votación de mus empieza en cada mano. Un solo corte lleva a Grande. Si todos dan mus, cada jugador cambia al menos una carta. Pares y Juego se cantan antes de apostar. Las cartas se muestran al terminar la mano o al aceptar un órdago.</p><p><a href="https://lafederaciondemus.es/wp-content/uploads/2025/01/LaFederacion_Reglamento_Oficial_2025.01.25.pdf" target="_blank" rel="noopener noreferrer">Campeonato de España</a> · <a href="https://euskadimus.eus/REGLAMENTOFEDERACIONINTERNACIONALDEMUS.pdf" target="_blank" rel="noopener noreferrer">Reglamento del Mundial</a> · <a href="https://www.nhfournier.es/como-jugar/mus/" target="_blank" rel="noopener noreferrer">Naipes Fournier</a></p></details></div>'+
@@ -23,7 +23,7 @@ export function createMusTable(toggle,network,stage){
  document.body.append(panel);
  const get=q=>panel.querySelector(q),setup=get('.mus-setup'),play=get('.mus-play'),difficulty=get('#mus-difficulty'),format=get('#mus-format');
  const options=()=>({format:format.value,difficulty:difficulty.value,rules:get('#mus-rules').value,
-  mus:get('#mus-vote').value,target:Number(get('#mus-target').value),gamesToWin:Number(get('#mus-games').value)});
+  mus:get('#mus-vote').value,target:25,gamesToWin:Number(get('#mus-games').value)});
  const selected=new Set();
  let game=null,remote=null,waiting=false,timer=null,dealUntil=0,dealKey='',online=false,lastRemoteGame=null,challenge=null,resultReported=false;
  const localOccupants=()=>game.state.seats.map(s=>({seat:s,name:s===2&&challenge?challenge.name:MUS_NAMES[s],peerId:s===0?'local':null,look:s===2&&challenge?'neighbour':undefined}));

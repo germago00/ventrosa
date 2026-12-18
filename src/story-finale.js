@@ -29,7 +29,7 @@ export function createStoryFinale(progress,toggle,stage){
  }
  close.onclick=hide;
  function credits(){
-  if(!panel.hidden||!progress.hasNiva()||progress.state().creditsSeen)return false;
+  if(!panel.hidden||!progress?.hasNiva()||progress.state().creditsSeen)return false;
   show('credits','¡Enhorabuena! Historia al 100 %','Seguir en Ventrosa');
   const intro=document.createElement('p');intro.textContent='El Lada te espera en la plaza del bar. Puedes seguir viviendo en Ventrosa y aceptar nuevos encargos.';
   const frame=document.createElement('div'),list=document.createElement('dl');
@@ -41,7 +41,7 @@ export function createStoryFinale(progress,toggle,stage){
   frame.append(list);content.append(intro,frame);return true;
  }
  function pool(){
-  const {poolAccepted,served}=progress.state();
+  const {poolAccepted,served}=progress?.state()??{poolAccepted:true,served:0};
   if(!poolAccepted)return false;
   replay=false;
   stage.open();
@@ -55,7 +55,7 @@ export function createStoryFinale(progress,toggle,stage){
   content.append(count);
   if(!order){
    const message=document.createElement('p');
-   message.textContent=progress.state().ownsHouse?'Turno completado. Puedes seguir atendiendo la barra.':'Turno completado. Santiago te ofrece Casa la Cal 5 por '+money(HOUSE_PRICE)+'. Acércate a la puerta de la casa para comprarla.';
+   message.textContent=!progress||progress.state().ownsHouse?'Turno completado. Puedes seguir atendiendo la barra.':'Turno completado. Santiago te ofrece Casa la Cal 5 por '+money(HOUSE_PRICE)+'. Acércate a la puerta de la casa para comprarla.';
    const again=document.createElement('button');again.type='button';again.className='primary';again.textContent='Atender otro turno';
    again.onclick=()=>{if(replay)extraStart=(extraStart+POOL_ORDERS.length)%POOL_EXTRA_ORDERS.length;replay=true;renderOrder(0);content.querySelector('button')?.focus();};
    content.append(message,again);return;
@@ -104,7 +104,7 @@ export function createStoryFinale(progress,toggle,stage){
    const error=poolOrderError(order,selected,method,glass);
    if(error){feedback.textContent=error;return;}
    if(!stage.ready()){feedback.textContent='Espera a que termine la preparación.';return;}
-   const result=replay?{served:served+1,reward:0}:progress.servePool(selected,method,glass);
+   const result=replay||!progress?{served:served+1,reward:0}:progress.servePool(selected,method,glass);
    if(!result)return;
    serve.disabled=reset.disabled=glassSelect.disabled=true;
    for(const button of controls.children)button.disabled=true;

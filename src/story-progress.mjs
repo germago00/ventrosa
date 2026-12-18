@@ -4,6 +4,7 @@ import {POOL_ORDERS,poolOrderError} from './pool-menu.mjs';
 export const STORY_TREES=['monte-1','monte-2','monte-3'];
 export const POOL_REWARD=8000;
 export const HOUSE_PRICE=8000;
+export const DRONE_PRICE=300;
 const sales={raw:{size:1,price:50},cooked:{size:1,price:100},wood:{size:5,price:100}};
 export function storyAlias(value){
  return String(value??'').normalize('NFC').trim().replace(/\s+/g,' ').slice(0,32);
@@ -24,7 +25,7 @@ export function createStoryProgress(alias,storage){
  const supplies=loadProvisions(saved?.supplies);
  let earnings=Number.isSafeInteger(saved?.earnings)&&saved.earnings>=0?saved.earnings:0;
  let poolAccepted=!!saved?.poolAccepted,served=Math.max(0,Math.min(5,Math.trunc(saved?.served)||0));
- let ownsHouse=!!saved?.ownsHouse,creditsSeen=!!saved?.creditsSeen;
+ let ownsHouse=!!saved?.ownsHouse,creditsSeen=!!saved?.creditsSeen,ownsDrone=!!saved?.ownsDrone;
  let forest=saved?.forest,position=saved?.position,bicycle=saved?.bicycle,niva=saved?.niva;
  const phase=()=>stages.indexOf(stage);
  const clockFixed=()=>phase()>=6,barOpen=()=>phase()>=14,hasRifle=()=>phase()>=12,hasNiva=()=>stage==='complete';
@@ -32,7 +33,7 @@ export function createStoryProgress(alias,storage){
   const index=phase(),mission=index<4?1:index<6?2:index<10?3:index<14?4:5;
   const percent=({arrival:0,axe:4,trees:8+logs.size*3,return:18,'clock-offer':20,clock:30,raquel:40,sheep:44+shorn.size*2,'sheep-return':58,bike:60,'bar-offer':63,rifle:68,hunt:72+pieces.size*6,'bar-return':86,mus:90,complete:100})[stage];
   const euros=(index>=4&&!boughtBike?50:0)+earnings;
-  return {alias,mission,stage,percent,euros,earnings,boughtBike,logs:[...logs],shorn:[...shorn],pieces:[...pieces],forest,position,bicycle,niva,supplies,poolAccepted,served,ownsHouse,creditsSeen};
+  return {alias,mission,stage,percent,euros,earnings,boughtBike,logs:[...logs],shorn:[...shorn],pieces:[...pieces],forest,position,bicycle,niva,supplies,poolAccepted,served,ownsHouse,ownsDrone,creditsSeen};
  }
  function save(){try{storage.setItem(key,JSON.stringify(state()));return true;}catch{return false;}}
  function advance(event){
@@ -82,7 +83,11 @@ export function createStoryProgress(alias,storage){
   if(ownsHouse||served<POOL_ORDERS.length||earnings<HOUSE_PRICE)return false;
   earnings-=HOUSE_PRICE;ownsHouse=true;save();return true;
  }
- return {state,stage:()=>stage,advance,record,shear,collectGame,clockFixed,barOpen,hasRifle,hasNiva,hasBike:()=>boughtBike,
+ function buyDrone(){
+  if(ownsDrone||earnings<DRONE_PRICE)return false;
+  earnings-=DRONE_PRICE;ownsDrone=true;save();return true;
+ }
+ return {state,stage:()=>stage,advance,record,shear,collectGame,clockFixed,barOpen,hasRifle,hasNiva,hasBike:()=>boughtBike,hasDrone:()=>ownsDrone,buyDrone,
   supplies,save,sell,acceptPool,servePool,buyHouse,hasSaw:hasNiva,markCreditsSeen(){creditsSeen=true;save();},
   saveAt(point,bike=bicycle,car=niva){position=point;bicycle=bike;niva=car;return save();},hasAxe:()=>phase()>=2,
   canCut:target=>phase()>=4||stage==='trees'&&STORY_TREES.includes(target.id)};

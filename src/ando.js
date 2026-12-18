@@ -56,6 +56,9 @@ export function createAndo(h,ground,mapData,state){
  function fence(a,b,top=.98,skip=null,lift=0){const dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz),steps=Math.ceil(l/1.5),ang=Math.atan2(-dz,dx),elevation=(x,z)=>typeof lift==='function'?lift(x,z):lift,tone=lift?0xaba488:0x594d38;for(let i=0;i<steps;i++){const t0=i/steps,t1=(i+1)/steps,mid=(t0+t1)/2;if(skip&&skip(mid*l))continue;const p=[a[0]+dx*t0,a[1]+dz*t0],q=[a[0]+dx*t1,a[1]+dz*t1],yp=ground(...p)+.06+elevation(...p),yq=ground(...q)+.06+elevation(...q);solidFence(world,RAPIER,[p[0],yp,p[1]],[q[0],yq,q[1]],-.07,top);counts.andoFenceColliders=(counts.andoFenceColliders??0)+1;box('plain',p[0],yp+top/2,p[1],.095,top,.095,tone);for(const hh of [.15,top-.06])beam([p[0],yp+hh,p[1]],[q[0],yq+hh,q[1]],.075,.075,tone);for(let k=1;k<6;k++){const t=k/6,x=p[0]+(q[0]-p[0])*t,z=p[1]+(q[1]-p[1])*t,y=ground(x,z)+elevation(x,z);box('plain',x,y+top*.52,z,.045,top*.82,.045,tone,ang);}}}
 
  function park(){report.parks++;const point=state.point,angle=Math.atan2(-TZ,TX),block=(u,v,hh,w,ht,d,color,key='plain',solid=false)=>{const p=point(u,v,hh);box(key,p[0],p[1],p[2],w,ht,d,color,angle,solid);};
+  const [sellerX,,sellerZ]=point(12,1.8);
+  mapData.interactions??={};
+  mapData.interactions.droneSeller={x:sellerX,z:sellerZ};
 
   const triangles=THREE.ShapeUtils.triangulateShape(PARK.map(p=>new THREE.Vector2(...p)),[]);const vertices=PARK.map(p=>[p[0],state.height(...p)+.055,p[1]]);for(const t of triangles){tri('plain',...t.map(i=>vertices[i]),0x667e4e);world.createCollider(RAPIER.ColliderDesc.trimesh(new Float32Array(t.map(i=>vertices[i]).flat()),new Uint32Array([0,2,1])));}
 

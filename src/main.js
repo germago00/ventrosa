@@ -16,6 +16,7 @@ import {createNivaCamera} from './niva-camera.js';
 import {createStoryFinale} from './story-finale.js';
 import {POOL_ENTRANCE,POOL_COUNTER,STORY_ENTRANCE_LENGTH,VILLAGE_SIGN_DISTANCE,villageEntryPoint} from './game-data.js';
 import {createPoolBarStage} from './pool-bar-stage.js';
+import {createVillageDrone,DRONE_PAD} from './village-drone.js';
 import {createCal5Interior} from './cal5-interior.js';
 import {preloadVillageMaterials} from './village-materials.js';
 import {createBicycleTracks} from './bicycle-tracks.js';
@@ -52,7 +53,8 @@ import { loadVisitorModels } from './avatar-realistic.js';
 
 const $=id=>document.getElementById(id),canvas=$('view');
 const plazaPreview=document.body.hasAttribute('data-plaza-demo');
-let improvedPlaza=true,plazaComparison,story,finale,poolBar;
+let improvedPlaza=true,plazaComparison,story,finale,poolBar,drone;
+let poolPrompt;
 const storyURL=new URL(location.href),storyId=storyAlias(storyURL.searchParams.get('historia'));
 const progress=!plazaPreview&&storyId?createStoryProgress(storyId,{getItem:key=>localStorage.getItem(key),setItem:(key,value)=>localStorage.setItem(key,value)}):null;
 const storyForm=$('story-start'),aliasInput=$('story-alias');
@@ -320,19 +322,40 @@ async function boot(){
   defaultDestinations.splice(6,0,['Casa la Cal 5 · entrada','ref/cal5-interior']);
   defaultDestinations.splice(9,0,...VALLE_DESTINATIONS.map(({name,id})=>[name,id]));
   defaultDestinations.push(...STREET_DESTINATIONS.map(({name,id})=>[name,id]));
+  const toggleStory=open=>{
+   document.body.classList.toggle('story-overlay',open);
+   running=!open&&started;keys.clear();touch?.reset();dragging=mouseHeld=false;clearScope();activities.cancel();
+   if(open)document.exitPointerLock?.();else canvas.focus();
+  };
+  if(!plazaPreview){
+   poolBar=createPoolBarStage(scene,env);
+   finale=createStoryFinale(progress,toggleStory,poolBar);
+   if(!progress){
+    poolPrompt=document.createElement('button');
+    poolPrompt.id='pool-service-action';poolPrompt.type='button';poolPrompt.hidden=true;
+    poolPrompt.textContent='E · Atender la barra';
+    poolPrompt.onclick=()=>{if(running&&nearPool(avatar.position))finale.pool();};
+    document.body.append(poolPrompt);
+   }
+   drone=createVillageDrone(scene,env,progress,{notify:toast,playerCollider:collider,resetInput:()=>{
+    keys.clear();touch?.reset();dragging=mouseHeld=false;clearScope();
+    activities.cancel();activities.equip('walk');accumulator=0;
+   }});
+   const destinations=[['ref/story-pool','Bar de la piscina · mostrador',POOL_COUNTER],
+    ['ref/drone','Dron · iglesia',DRONE_PAD]];
+   if(progress)destinations.push(['ref/drone-seller','Vendedor del dron · parque de Ando',env.mapData.interactions?.droneSeller]);
+   for(const [id,name,point] of destinations){
+    if(!point)continue;
+    env.mapData.pois.push({id,name,...point,y:env.ground(point.x,point.z)});
+    defaultDestinations.push([name,id]);
+   }
+  }
   if(progress){
-   for(const [id,name,point]of [['ref/santiago','Santiago · entrada',SANTIAGO],['ref/story-axe','Hacha · frontón',AXE_PICKUP],['ref/story-raquel','Raquel · plaza de Casa la Cal',RAQUEL],['ref/story-alvaro','Álvaro · pickup blanca',ALVARO],['ref/story-rifle','Rifle · lavadero',RIFLE_PICKUP],['ref/story-waitress','Lucía · puerta del bar',barInterior.waitressPoint],['ref/story-pool','Bar de la piscina · atender la barra',POOL_COUNTER],['ref/story-pool-entry','Entrada de la piscina',POOL_ENTRANCE],...CUTTABLE_TREES.filter(t=>STORY_TREES.includes(t.id)).map((t,i)=>['ref/story-'+t.id,'Árbol del encargo '+(i+1),t])])env.mapData.pois.push({id,name,x:point.x,z:point.z,y:env.ground(point.x,point.z)});
+   for(const [id,name,point]of [['ref/santiago','Santiago · entrada',SANTIAGO],['ref/story-axe','Hacha · frontón',AXE_PICKUP],['ref/story-raquel','Raquel · plaza de Casa la Cal',RAQUEL],['ref/story-alvaro','Álvaro · pickup blanca',ALVARO],['ref/story-rifle','Rifle · lavadero',RIFLE_PICKUP],['ref/story-waitress','Lucía · puerta del bar',barInterior.waitressPoint],['ref/story-pool-entry','Entrada de la piscina',POOL_ENTRANCE],...CUTTABLE_TREES.filter(t=>STORY_TREES.includes(t.id)).map((t,i)=>['ref/story-'+t.id,'Árbol del encargo '+(i+1),t])])env.mapData.pois.push({id,name,x:point.x,z:point.z,y:env.ground(point.x,point.z)});
    env.storyClockStopped=!progress.clockFixed();
    const rifle=activities.models.gun.clone();rifle.name='Rifle del lavadero';rifle.userData.gameplayDynamic=true;rifle.rotation.set(0,RIFLE_PICKUP.heading,.12);
    rifle.position.set(RIFLE_PICKUP.x,env.ground(RIFLE_PICKUP.x,RIFLE_PICKUP.z)+.28,RIFLE_PICKUP.z);rifle.visible=false;scene.add(rifle);
    if(progress.hasNiva())unlockStoryNiva(progress.state().niva);
-   const toggleStory=open=>{
-    document.body.classList.toggle('story-overlay',open);
-    running=!open&&started;keys.clear();dragging=mouseHeld=false;clearScope();activities.cancel();
-    if(open)document.exitPointerLock?.();else canvas.focus();
-   };
-   poolBar=createPoolBarStage(scene,env);
-   finale=createStoryFinale(progress,toggleStory,poolBar);
    story=createStory(scene,env,progress,{notify:toast,equip:activities.equip,restoreForest:activities.restoreForest,sheep,rifle,bike,finale,santiagoPosition:villagers.santiagoPosition,waitress:barInterior.waitressPoint,barInterior,onWin:()=>unlockStoryNiva(),clock:scene.userData.clockTower,repairClock:()=>{env.storyClockStopped=false;scene.userData.clockTower?.setHour(environment.state().hour);villagers.relocateSantiago(true);},toggle:toggleStory});
    roomButton.hidden=true;
   }
@@ -379,6 +402,7 @@ function frameTiming(){const a=Array.from(frameSamples.slice(0,sampleCount)).sor
 function qaState(){if(!body)return {ready:false};const p=body.translation();return {ready,started,running,position:{x:p.x,y:p.y-playerCenter,z:p.z},ground:env.ground(p.x,p.z),grounded,camera:{x:camera.position.x,y:camera.position.y,z:camera.position.z,fov:camera.fov,scoped:scopeActive},stats:env.stats,fps:Math.round(fps),pixelRatio:renderer.getPixelRatio(),drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,zone:lastZone,blocked:env.blocked(p.x,p.z,0),bicycle:bike?.state(),avatar:avatarRig?.state(),frameTiming:frameTiming(),environment:environment?.state(),fire:activities?.state()?.fire};}
 
 function teleport(id){
+ drone?.stop();
  clearScope();
  maestro?.leave(false);
  cal5?.leave(false);
@@ -468,10 +492,15 @@ function aimShot(){
  return activities.shoot({x:p.x,y:p.y-playerCenter,z:p.z},scopeActive);
 }
 function interact(fromTouch=false){
+ if(drone?.flying())return drone.interact();
  if(wantsScope()&&!fromTouch)return aimShot();
  const previousAvatarPosition=avatar?.position.clone(),previousAvatarYaw=avatar?.rotation.y;
  if(!bike)return activities?.action();const p=body.translation(),feet={x:p.x,y:p.y-playerCenter,z:p.z};
  if(niva.driving()){leaveNiva();return;}
+ if(!bike.riding()&&!barInterior.inside()&&!cal5.inside()&&!maestro.inside()){
+  if(drone?.interact())return;
+  if(!progress&&nearPool(feet)&&finale?.pool())return;
+ }
  if(progress&&!bike.riding()&&!barInterior.inside()&&!cal5.inside()&&!maestro.inside()&&story.interact())return;
  if(!bike.riding()&&!barInterior.inside()&&!cal5.inside()&&(maestro.interact(feet)||maestro.inside()))return;
  if(!bike.riding()&&!barInterior.inside()&&!cal5.inside()&&env.churchGates.some(gate=>gate.toggle(feet))){
@@ -500,6 +529,10 @@ function interact(fromTouch=false){
 function axisInput(positive,positiveArrow,negative,negativeArrow,touchValue=0){
  const keyboard=Number(keys.has(positive)||keys.has(positiveArrow))-Number(keys.has(negative)||keys.has(negativeArrow));
  return keyboard||touchValue;
+}
+function nearPool(feet){
+ return Math.hypot(feet.x-POOL_COUNTER.x,feet.z-POOL_COUNTER.z)<2.5
+  &&Math.abs(feet.y-env.ground(POOL_COUNTER.x,POOL_COUNTER.z))<1.75;
 }
 function physics(dt,override){
 
@@ -680,7 +713,8 @@ function frame(time){
  const mus=barInterior.musOpen();
  if(touch){
   const driving=niva.driving(),riding=bike.riding(),indoors=barInterior.inside()||cal5.inside()||maestro.inside();
-  touch.update({visible:started&&running&&!mus&&!reviewView,driving:driving||riding,aiming:!driving&&!riding&&!indoors&&activities.aiming(),scope:wantsScope(),actionLabel:driving||riding?'Bajar':barInterior.sitting()?'Levantar':'Acción'});
+  const flying=drone?.flying();
+  touch.update({visible:started&&running&&!mus&&!reviewView,driving:driving||riding,aiming:!flying&&!driving&&!riding&&!indoors&&activities.aiming(),scope:wantsScope(),actionLabel:flying?'Volver':driving||riding?'Bajar':barInterior.sitting()?'Levantar':'Acción'});
  }
  if(mus){
   // The card game owns its camera and lights. Exterior simulation stays paused.
@@ -707,6 +741,7 @@ function frame(time){
 
  const photoCamera=photoMode.view();
  const active=running&&started;
+ const flying=drone?.flying();
  const idle=!active&&!photoCamera;
  if(idle&&time-lastIdleFrame<(finale?.serving()?30:95))return;
  const dt=idle?Math.min(.12,(time-lastIdleFrame)/1000):Math.min(.09,Math.max(.001,rawDt));
@@ -716,13 +751,13 @@ function frame(time){
  tuneGraphics(rawDt);
  sharedNiva.update(dt);
  if(!photoCamera){
-  if(active){
+  if(active&&!flying){
    accumulator+=dt;
    let loops=0;
    while(accumulator>=1/60&&loops++<5){physics(1/60);accumulator-=1/60;}
    accumulator=Math.min(accumulator,1/60);
   }else accumulator=0;
-  updateCamera(dt);
+  if(!flying)updateCamera(dt);
  }
  multiplayer.update(time,dt);
 
@@ -733,12 +768,23 @@ function frame(time){
  if(reviewView){camera.position.set(...reviewView.camera);camera.lookAt(...reviewView.target);}
 
  const poolView=poolBar?.update(dt,camera.aspect);
- const renderCamera=poolView||photoCamera||camera,point=photoCamera?photoCamera.position:body.translation();
+ const indoors=barInterior.inside()||cal5.inside()||maestro.inside();
+ const onFoot=active&&!indoors&&!bike.riding()&&!niva.driving()&&!photoCamera&&!reviewView;
+ const droneView=drone?.update(dt,avatar.position,onFoot,{
+  touch:!!touch,
+  forward:axisInput('KeyW','ArrowUp','KeyS','ArrowDown',touch?.movement.forward),
+  right:axisInput('KeyD','ArrowRight','KeyA','ArrowLeft',touch?.movement.x),
+  vertical:Number(keys.has('Space'))-Number(keys.has('KeyQ')),
+  fast:keys.has('ShiftLeft')||keys.has('ShiftRight')||touch?.fast(),
+ },camera.aspect);
+ if(poolPrompt)poolPrompt.hidden=!(onFoot&&!flying&&nearPool(avatar.position));
+ const renderCamera=poolView||droneView||photoCamera||camera;
+ const point=droneView||photoCamera?renderCamera.position:body.translation();
  const detailed=quality==='alta'||quality==='auto'&&graphicsLevel>.64;
  distanceDetails.update(dt,renderCamera.position,detailed);
  environment.update(dt,renderCamera,point,active);
  baker.update(env.atmosphere);
- const weather=env.atmosphere,indoors=barInterior.inside()||cal5.inside()||maestro.inside();
+ const weather=env.atmosphere;
  seasonDetails.update(dt,weather,point,active);
  landmarkLight.update(dt,weather,point);
  const plants=detailed&&weather.snowCover<.55;
@@ -758,12 +804,12 @@ function frame(time){
  snowFootprints.update(dt,weather,active);
  terraceVisitor.update(dt,avatar.position,{active,weather,indoors,onCup:at=>ambience.cup(at,avatar.position,yaw)});
  villagers.update(dt,avatar.position,{active,night:weather.night,bike:bike.riding()||niva.driving(),indoors});
- supplies.update(active&&!story?.isOpen()&&!finale?.isOpen());
+ supplies.update(active&&!flying&&!story?.isOpen()&&!finale?.isOpen());
  updateShadows(time,false);
  if(!photoMode.render()){
   const visible=avatar.visible;
   if(scopeActive||poolView)avatar.visible=false;
-  renderer.render(scene,poolView||camera);
+  renderer.render(scene,poolView||droneView||camera);
   if(scopeActive||poolView)avatar.visible=visible;
  }
 }
@@ -795,7 +841,7 @@ canvas.addEventListener('click',()=>{if(started&&running){if(document.pointerLoc
 canvas.addEventListener('mousedown',e=>{
  if(touch&&e.sourceCapabilities?.firesTouchEvents)return;
  dragging=true;
- if(!started||!running||niva?.driving()||bike?.riding()||barInterior?.inside()||cal5?.inside())return;
+ if(!started||!running||drone?.flying()||niva?.driving()||bike?.riding()||barInterior?.inside()||cal5?.inside())return;
  if(e.button===2&&activities.aiming()){scopeHeld=true;scopeToggled=false;updateCamera(0);return;}
  if(e.button===0){
   mouseHeld=true;
@@ -812,6 +858,7 @@ canvas.addEventListener('pointercancel',()=>{dragging=false;mouseHeld=false;scop
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
 
 function lookAround(x,y){
+ if(drone?.flying()){drone.look(x,y);return;}
  const sensitivity=wantsScope()?.43:1;
  yaw-=x*.0023*sensitivity;
  pitch=THREE.MathUtils.clamp(pitch+y*.0019*sensitivity,-.16,.91);
@@ -833,6 +880,15 @@ addEventListener('keydown',e=>{
  if(finale?.isOpen()){if(e.code==='Escape'){e.preventDefault();finale.hide();}return;}
  if(story?.isOpen()){if(e.code==='KeyE'&&!e.repeat){e.preventDefault();story.next();}return;}
  if(e.target.matches?.('input,textarea,select'))return;
+ if(drone?.flying()&&running){
+  if(e.code==='Escape'||e.code==='KeyE'){e.preventDefault();drone.stop();return;}
+  if(e.code==='KeyM'&&!e.repeat){drone.stop();toggleMap();return;}
+  if(e.code==='KeyF'&&!e.repeat){fullscreen();return;}
+  if(/^(Key[WASDQ]|Arrow(Up|Down|Left|Right)|Space|Shift(Left|Right))$/.test(e.code)){
+   e.preventDefault();keys.add(e.code);
+  }
+  return;
+ }
  if(buildingCatalog?.isOpen()||multiplayer?.isOpen()||cal5?.insideDialog())return;
  if(plazaComparison&&started&&e.code==='KeyK'&&!e.repeat&&!e.target.matches?.('input,select')){e.preventDefault();plazaComparison.toggle();return;}
  if(photoMode?.handleKey(e))return;
@@ -918,9 +974,9 @@ function makeDestinations(){
  }
 }
 
-function updateZone(){const p=body.translation();const near=env.mapData.pois.filter(p=>!p.name.includes('Lavadero')).sort((a,b)=>Math.hypot(p.x-a.x,p.z-a.z)-Math.hypot(p.x-b.x,p.z-b.z))[0];
+function updateZone(){const flying=drone?.flying(),p=flying?drone.position():body.translation();const near=env.mapData.pois.filter(p=>!p.name.includes('Lavadero')).sort((a,b)=>Math.hypot(p.x-a.x,p.z-a.z)-Math.hypot(p.x-b.x,p.z-b.z))[0];
 
- const d=Math.hypot(p.x-near.x,p.z-near.z);lastZone=d<60?near.name:'Caminos de Ventrosa';$('zone').textContent=lastZone;$('altitude').textContent=`${Math.round(p.y-playerCenter+960)} m`;$('heading').style.transform=`rotate(${-yaw}rad)`;
+ const d=Math.hypot(p.x-near.x,p.z-near.z);lastZone=d<60?near.name:'Caminos de Ventrosa';$('zone').textContent=lastZone;$('altitude').textContent=`${Math.round(p.y-(flying?0:playerCenter)+960)} m`;$('heading').style.transform=`rotate(${-(flying?drone.mapYaw():yaw)}rad)`;
 
 }
 
@@ -929,12 +985,13 @@ function drawMap(){
 
  if(!env||!body)return;
 
- const p=body.translation();
+ const flying=drone?.flying(),p=flying?drone.position():body.translation();
+ const mapYaw=flying?drone.mapYaw():yaw;
  for(const [id,big] of [['mini',false],['large-map',true]]){
   if(big&&$('map-panel').hidden)continue;
   if(!big){
-   if(Math.abs(p.x-lastMiniMap.x)+Math.abs(p.z-lastMiniMap.z)<.20&&Math.abs(yaw-lastMiniMap.y)<.045)continue;
-   lastMiniMap.set(p.x,yaw,p.z);
+   if(Math.abs(p.x-lastMiniMap.x)+Math.abs(p.z-lastMiniMap.z)<.20&&Math.abs(mapYaw-lastMiniMap.y)<.045)continue;
+   lastMiniMap.set(p.x,mapYaw,p.z);
   }
   const c=$(id),size=big?720:240;
   if(c.width!==size||c.height!==size)c.width=c.height=size;
@@ -954,7 +1011,16 @@ function drawMap(){
   if(big&&progress){q.font='500 14px system-ui';const {stage,logs,poolAccepted,served,ownsHouse}=progress.state();for(const po of env.mapData.pois){const show=stage==='axe'?po.id==='ref/story-axe':stage==='trees'?po.id.startsWith('ref/story-monte')&&!logs.includes(po.id.replace('ref/story-','')):stage==='clock'?po.id==='way/447732010':stage==='sheep'?po.id==='ref/sheepfold':['raquel','sheep-return'].includes(stage)?po.id==='ref/story-raquel':stage==='bike'?po.id==='ref/story-alvaro':stage==='rifle'?po.id==='ref/story-rifle':stage==='hunt'?po.id==='ref/hunting':['bar-offer','bar-return'].includes(stage)?po.id==='ref/story-waitress':stage==='mus'?po.id==='ref/bar-door':stage==='complete'?po.id==='ref/niva'||po.id==='ref/santiago'||(poolAccepted&&['ref/story-pool','ref/story-pool-entry'].includes(po.id))||(served===5&&!ownsHouse&&po.id==='ref/cal5-interior'):po.id==='ref/santiago';if(!show)continue;const anchor=po.id==='ref/santiago'?villagers.santiagoPosition()??po:po;const v=point(anchor.x,anchor.z);q.fillStyle='#a46e35';q.beginPath();q.arc(v[0],v[1],5,0,7);q.fill();q.fillStyle='#274d42';q.fillText(po.name,v[0]+7,v[1]);}}
   if(big&&!progress){q.font='500 14px system-ui';for(const [name,id]of defaultDestinations){const po=env.mapData.pois.find(v=>v.id===id),v=point(po.x,po.z);q.fillStyle='#a46e35';q.beginPath();q.arc(v[0],v[1],4,0,7);q.fill();q.fillStyle='#274d42';q.fillText(name,v[0]+8,v[1]-7);}}
 
-  const pos=point(p.x,p.z);q.save();q.translate(...pos);q.rotate(-yaw);q.fillStyle='#204d43';q.strokeStyle='#fffdf0';q.lineWidth=2;q.beginPath();q.moveTo(0,-11);q.lineTo(7,8);q.lineTo(0,4);q.lineTo(-7,8);q.closePath();q.fill();q.stroke();q.restore();
+  if(big&&progress){
+   const id=progress.hasDrone()?'ref/drone':'ref/drone-seller';
+   const marker=env.mapData.pois.find(place=>place.id===id);
+   if(marker){
+    const [x,y]=point(marker.x,marker.z);
+    q.fillStyle='#a46e35';q.beginPath();q.arc(x,y,5,0,Math.PI*2);q.fill();
+    q.fillStyle='#274d42';q.font='500 14px system-ui';q.fillText(marker.name,x+7,y);
+   }
+  }
+  const pos=point(p.x,p.z);q.save();q.translate(...pos);q.rotate(-mapYaw);q.fillStyle='#204d43';q.strokeStyle='#fffdf0';q.lineWidth=2;q.beginPath();q.moveTo(0,-11);q.lineTo(7,8);q.lineTo(0,4);q.lineTo(-7,8);q.closePath();q.fill();q.stroke();q.restore();
 
   q.fillStyle='#36534a';q.font=`600 ${big?16:12}px system-ui`;q.fillText('N',size-23,22);q.fillRect(15,size-20,50*scale,2);q.font=`${big?12:10}px system-ui`;q.fillText('50 m',15,size-27);
 

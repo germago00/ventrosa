@@ -348,6 +348,16 @@ body:has(#story-finale[data-mode=pool]:not([hidden])) :is(.hud,.location,.compas
 .finale-roll dd { margin:.25rem 0 1.15rem; }
 @keyframes ventrosa-credits { from { transform:translateY(min(34dvh,15rem)); } to { transform:translateY(-100%); } }
 @keyframes ventrosa-order-in { from { opacity:0; transform:translateX(-.6rem); } to { opacity:1; transform:none; } }
+#drone-controls, #pool-service-action {
+ position:fixed; z-index:9; top:calc(var(--safe-top, 0px) + 10.2rem); right:1rem;
+ max-width:min(17rem, 75vw); padding:.55rem .65rem; border:1px solid #879884;
+ border-radius:.5rem; background:#f7f3e5; color:#244f40;
+}
+#drone-controls span:not(:empty) { display:block; margin-bottom:.35rem; font-size:.82rem; }
+#drone-controls button { border:1px solid #879884; border-radius:.35rem; padding:.45rem .6rem; color:inherit; background:#fffaf0; cursor:pointer; }
+#drone-controls .drone-height:not([hidden]) { display:flex; gap:.3rem; margin-top:.3rem; touch-action:none; }
+#drone-controls[hidden], #pool-service-action[hidden] { display:none; }
+.story-overlay #drone-controls, .story-overlay #pool-service-action, .mus-open #drone-controls { display:none; }
 @media (prefers-reduced-motion:reduce) {
  .finale-roll { overflow:auto; }
  .finale-roll dl,.finale-order { animation:none; }

@@ -1,0 +1,202 @@
+import * as THREE from 'three';
+import {createAvatar} from './avatar.js';
+import {dynamicObject,mergeParts,partBox,partCylinder} from './geometry-kit.js';
+import {DRONE_PRICE} from './story-progress.mjs';
+
+export const DRONE_PAD={x:65,z:-150};
+
+export function createVillageDrone(scene,env,progress,{notify,resetInput,playerCollider}){
+ const base=env.ground(DRONE_PAD.x,DRONE_PAD.z);
+ const pad=new THREE.Vector3(DRONE_PAD.x,base+.24,DRONE_PAD.z);
+ const root=dynamicObject(new THREE.Group(),'Dron · iglesia');
+ root.position.copy(pad);
+ scene.add(root);
+ const material=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.65});
+ const mesh=(parts,parent)=>{
+  const object=new THREE.Mesh(mergeParts(parts),material);
+  parent.add(object);
+  return object;
+ };
+ mesh([
+  partBox([0,0,0],[.29,.12,.43],0x384750),
+  partBox([0,.058,0],[.23,.032,.32],0xc7d2ca),
+  partBox([0,-.045,.22],[.095,.075,.08],0x1b2b31),
+  partBox([0,.008,0],[.91,.039,.065],0x374852,[0,Math.PI/4,0]),
+  partBox([0,.008,0],[.91,.039,.065],0x374852,[0,-Math.PI/4,0]),
+ ],root);
+ const rotors=[];
+ for(const x of [-.32,.32])for(const z of [-.32,.32]){
+  mesh([partCylinder([x,.049,z],[.045,.087,.045],0x43545d),
+   partBox([x,-.089,z],[.07,.08,.07],0x303f43),
+   partBox([x,.027,z],[.064,.022,.064],z>0?0x83dcaa:0xdc794d)],root);
+  const rotor=new THREE.Group();
+  rotor.position.set(x,.104,z);
+  mesh([partBox([0,0,0],[.33,.012,.034],0x222e35)],rotor);
+  rotors.push(rotor);
+  root.add(rotor);
+ }
+ const landing=mesh([partBox([pad.x,base+.068,pad.z],[1.22,.13,1.22],0x455b52),
+  partBox([pad.x-.20,base+.137,pad.z],[.07,.012,.66],0xdad7af),
+  partBox([pad.x+.20,base+.137,pad.z],[.07,.012,.66],0xdad7af),
+  partBox([pad.x,base+.137,pad.z],[.40,.012,.07],0xdad7af)],scene);
+ dynamicObject(landing,'Plataforma del dron');
+ const camera=new THREE.PerspectiveCamera(64,1,.08,1100);
+ const forward=new THREE.Vector3(),desired=new THREE.Vector3(),velocity=new THREE.Vector3(),step=new THREE.Vector3();
+ const aim=new THREE.Vector3(),eye=new THREE.Vector3();
+ const {Ray}=env.RAPIER;
+ let flying=false,yaw=0,pitch=-.12,age=0,near=null;
+ const allowed=()=>!progress||progress.hasDrone();
+
+ const ui=document.createElement('aside');
+ ui.id='drone-controls';
+ ui.hidden=true;
+ const message=document.createElement('span');
+ const action=document.createElement('button');
+ action.type='button';
+ ui.append(message,action);
+ document.body.append(ui);
+ const flightControls=document.createElement('div');
+ flightControls.className='drone-height';
+ flightControls.hidden=true;
+ const held=new Set();
+ for(const [label,direction] of [['Subir',1],['Bajar',-1]]){
+  const button=document.createElement('button');
+  button.type='button';button.textContent=label;
+  button.onpointerdown=event=>{
+   event.preventDefault();
+   button.setPointerCapture(event.pointerId);
+   held.add(direction);
+  };
+  button.onlostpointercapture=()=>held.delete(direction);
+  button.onpointerup=()=>held.delete(direction);
+  button.onpointercancel=()=>held.delete(direction);
+  flightControls.append(button);
+ }
+ ui.append(flightControls);
+
+ const seller=progress?env.mapData.interactions?.droneSeller:null;
+ let family;
+ function updateFamily(feet,dt){
+  if(!seller)return;
+  const {x,z}=seller;
+  const visible=Math.hypot(feet.x-x,feet.z-z)<38;
+  if(visible&&!family){
+   const adult=createAvatar({look:'man',realistic:true,outfitTint:0x73865a});
+   const child=createAvatar({look:'man',outfitTint:0xc98642});
+   child.root.scale.setScalar(.60);
+   adult.root.name='Vendedor del dron';
+   child.root.name='Niño jugando en Ando';
+   scene.add(dynamicObject(adult.root,adult.root.name),dynamicObject(child.root,child.root.name));
+   family={adult,child};
+  }
+  if(!family)return;
+  const {adult,child}=family;
+  adult.root.visible=child.root.visible=visible;
+  if(!visible)return;
+  const t=age*1.35,cx=x+.94+Math.cos(t)*.67,cz=z+.65+Math.sin(t)*.67;
+  child.root.position.set(cx,env.ground(cx,cz)+.055,cz);
+  child.root.rotation.y=Math.atan2(-Math.sin(t),Math.cos(t));
+  adult.root.position.set(x,env.ground(x,z)+.055,z);
+  adult.root.rotation.y=Math.atan2(cx-x,cz-z);
+  child.update(dt,.9,undefined,{mode:'walk',grounded:true});
+  adult.update(dt,0,undefined,{mode:'walk',headYaw:Math.sin(t)*.14,greeting:Math.sin(age*1.4)>.98});
+ }
+
+ function stop(){
+  if(!flying)return;
+  flying=false;
+  held.clear();
+  root.position.copy(pad);
+  root.rotation.set(0,0,0);
+  resetInput();
+  ui.hidden=true;
+ }
+ function interact(){
+  if(flying){stop();return true;}
+  if(near==='seller'){
+   if(progress.buyDrone()){
+    notify('Dron comprado por '+DRONE_PRICE+' €. Recógelo en la iglesia.');
+    near=null;ui.hidden=true;
+   }else notify('El dron cuesta '+DRONE_PRICE+' €. Puedes ganar dinero vendiendo leña o caza.');
+   return true;
+  }
+  if(near!=='pad')return false;
+  if(!allowed()){
+   notify('Compra el dron en el parque infantil, frente al frontón.');
+   return true;
+  }
+  flying=true;
+  root.position.copy(pad);
+  root.position.y+=1.65;
+  yaw=0;pitch=-.12;velocity.set(0,0,0);
+  resetInput();
+  return true;
+ }
+ action.onclick=()=>{interact();};
+
+ function update(dt,feet,canInteract,input,aspect){
+  age+=dt;
+  updateFamily(flying?root.position:feet,dt);
+  near=null;
+  if(canInteract&&!flying){
+   if(Math.hypot(feet.x-pad.x,feet.z-pad.z)<2.1&&Math.abs(feet.y-base)<1.6)near='pad';
+   else if(seller&&!allowed()&&Math.hypot(feet.x-seller.x,feet.z-seller.z)<2.6&&Math.abs(feet.y-env.ground(seller.x,seller.z))<1.6)near='seller';
+  }
+  ui.hidden=!canInteract||!flying&&!near;
+  flightControls.hidden=!flying||!canInteract||!input.touch;
+  if(!canInteract)held.clear();
+  message.textContent=flying?(input.touch?'Joystick · Arrastra para mirar':'WASD · Espacio sube · Q baja'):
+   near==='seller'?'Dron · '+DRONE_PRICE+' €':near==='pad'&&!allowed()?'Disponible en el parque de Ando':'';
+  action.textContent=flying?'E · Volver al personaje':near==='seller'?'E · Comprar dron':allowed()?'E · Pilotar dron':'E · Ver cómo conseguirlo';
+  if(!flying)return null;
+
+  const time=canInteract?dt:0;
+  const rising=(input.vertical??0)+Number(held.has(1))-Number(held.has(-1));
+  forward.set(Math.sin(yaw),0,Math.cos(yaw));
+  desired.set(forward.x*input.forward-forward.z*input.right,0,forward.z*input.forward+forward.x*input.right);
+  if(desired.lengthSq()>1)desired.normalize();
+  desired.multiplyScalar(input.fast?24:12);
+  desired.y=THREE.MathUtils.clamp(rising,-1,1)*8;
+  velocity.lerp(desired,1-Math.exp(-time*5));
+  step.copy(velocity).multiplyScalar(time);
+  moveAxis('y');moveAxis('x');moveAxis('z');
+  root.rotation.set(-velocity.dot(forward)*.012,yaw,(velocity.x*forward.z-velocity.z*forward.x)*.012,'YXZ');
+  rotors.forEach((rotor,i)=>{rotor.rotation.y+=time*(i%2?34:-34);});
+  aim.copy(root.position).addScaledVector(forward,9);
+  aim.y+=Math.tan(pitch)*9;
+  eye.copy(root.position).addScaledVector(forward,-2.5);
+  eye.y+=.95-Math.tan(pitch)*1.3;
+  step.copy(eye).sub(root.position);
+  const distance=step.length();
+  const hit=ray(root.position,step.normalize(),distance);
+  if(hit)eye.copy(root.position).addScaledVector(step,Math.max(.15,hit.timeOfImpact-.08));
+  if(camera.aspect!==aspect){camera.aspect=aspect;camera.updateProjectionMatrix();}
+  camera.position.copy(eye);
+  camera.lookAt(aim);
+  return camera;
+ }
+ function ray(origin,direction,distance){
+  return env.world.castRay(new Ray(origin,direction),distance,true,undefined,undefined,playerCollider,undefined,c=>!c.isSensor());
+ }
+ function moveAxis(axis){
+  const travel=step[axis];
+  if(Math.abs(travel)<.00001)return;
+  const p=root.position;
+  const next=p[axis]+travel;
+  if(axis==='x'&&(next<-390||next>455)||axis==='z'&&(next<-465||next>390)||axis==='y'&&next>base+145){
+   velocity[axis]=0;return;
+  }
+  if(axis==='y'&&next<env.ground(p.x,p.z)+.48){velocity.y=0;return;}
+  const direction={x:0,y:0,z:0};
+  direction[axis]=Math.sign(travel);
+  const hit=ray(p,direction,Math.abs(travel)+.42);
+  if(hit){
+   p[axis]+=direction[axis]*Math.max(0,hit.timeOfImpact-.42);
+   velocity[axis]=0;
+  }else p[axis]=next;
+ }
+ return {update,interact,stop,flying:()=>flying,position:()=>root.position,mapYaw:()=>yaw-Math.PI,look(dx,dy){
+  yaw-=dx*.0023;
+  pitch=THREE.MathUtils.clamp(pitch-dy*.0019,-.85,.70);
+ }};
+}

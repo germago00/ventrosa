@@ -11,3 +11,17 @@ CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/
 
 Characters exported by Ara 3D Gen may be used in commercial and non-commercial
 projects without attribution.
+
+NPC face targets in src/makehuman-targets.js are derived from the MakeHuman
+hm08 base and .target files at commit a8bc2d54ff0ac92e78ff71431b1023eda42bf482.
+https://github.com/makehumancommunity/makehuman/tree/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data/targets
+MakeHuman core mesh and targets: CC0 1.0.
+
+npc-hair.glb contains adapted CC0 meshes and diffuse textures from Hair 01:
+- Cortu Johnstone: Short Messy Hair and Straight Bangs.
+- Margaret Toigo: Inverted Bob and Blunt Bob.
+- Elvaerwyn: Reverse French Braid Bun.
+https://static.makehumancommunity.org/assets/assetpacks/hair01.html
+
+The GLB assets and morph data are loaded separately from the movement rig.
+Design reference: Visage by Ready Player Me (https://github.com/readyplayerme/visage).

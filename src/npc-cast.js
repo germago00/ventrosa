@@ -1,5 +1,4 @@
-// The shared GLBs supply the silhouettes and textures. These profiles give
-// recurring characters the same face and clothes in every scene.
+// Recurring characters retain the same base, clothes and face in every scene.
 export const NPC_CAST={
  javier:{look:'host',skin:0xc38f72,top:0x747c52,trousers:0x363b3e,hair:0x473b32,face:[1.07,.98,1.10],cut:[1,.79,.92]},
  lucia:{look:'neighbour',skin:0xd9a786,top:0x824154,trousers:0x33394c,hair:0x352119,face:[.94,1.04,.93],cut:[.94,.97,.90],height:1.04},
@@ -26,6 +25,35 @@ export const NPC_CAST={
  father:{look:'host',skin:0xb98667,top:0x678553,trousers:0x4b4b42,hair:0x3e3027,face:[1.06,.97,.95],cut:[1.10,.88,1.02]},
  child:{look:'boy',skin:0xd9a886,top:0xc68347,trousers:0x456479,hair:0x5b412e},
 };
+
+// MakeHuman face targets are mixed independently from hairstyle and clothing.
+// Leaving a hairstyle empty keeps the hair exported with that base model.
+const makehumanProfiles={
+ javier:{hairstyle:'messy',morphs:{square:.52,wideChin:.55,wideNose:.36}},
+ lucia:{hairstyle:'bob',morphs:{oval:.56,narrowChin:.48,leanCheeks:.28}},
+ raquel:{morphs:{younger:.57,round:.42,fullCheeks:.41,narrowNose:.45}},
+ alvaro:{hairstyle:'messy',morphs:{younger:.31,oval:.29,narrowChin:.40,leanCheeks:.30}},
+ santiago:{morphs:{older:.63,square:.33,wideNose:.34}},
+ domingo:{morphs:{older:1,oval:.33,leanCheeks:.35,wideChin:.37}},
+ bench:{morphs:{older:1,square:.42,leanCheeks:.63,wideNose:.42}},
+ neighbour:{hairstyle:'blunt',morphs:{older:.61,round:.37,fullCheeks:.36}},
+ walker:{morphs:{oval:.49,leanCheeks:.51,wideChin:.32}},
+ ando:{hairstyle:'fringe',morphs:{oval:.48,fullCheeks:.32,wideNose:.41}},
+ llano:{morphs:{older:.82,square:.43,wideNose:.71}},
+ swimmer:{hairstyle:'messy',morphs:{younger:.60,round:.39,narrowChin:.31}},
+ plaza:{morphs:{older:.33,square:.47,fullCheeks:.41}},
+ terrace:{morphs:{older:.74,round:.33,wideChin:.52}},
+ smoker:{morphs:{older:1,leanCheeks:.85,narrowChin:.42,wideNose:.52}},
+ elena:{hairstyle:'blunt',morphs:{older:.84,round:.53,fullCheeks:.48}},
+ nuria:{hairstyle:'fringe',morphs:{older:.55,oval:.41,leanCheeks:.52,narrowNose:.36}},
+ clara:{hairstyle:'bun',morphs:{square:.32,wideChin:.32,fullCheeks:.42}},
+ ines:{hairstyle:'bun',morphs:{older:.94,oval:.30,wideNose:.40}},
+ pablo:{morphs:{older:.49,oval:.53,narrowChin:.60}},
+ pilar:{hairstyle:'bob',morphs:{square:.34,fullCheeks:.31,wideNose:.32}},
+ mateo:{morphs:{oval:.57,leanCheeks:.54,wideNose:.31}},
+ father:{hairstyle:'messy',morphs:{square:.41,wideChin:.42,narrowNose:.27}},
+};
+for(const [id,style] of Object.entries(makehumanProfiles))Object.assign(NPC_CAST[id],style);
 
 export function npcAvatar(character,options={}){
  return {...options,look:character.look,realistic:character.look!=='boy',npc:character};

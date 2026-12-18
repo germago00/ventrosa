@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
-import {dressNpcMesh,npcHeadBounds} from './npc-mesh.js';
+import {dressNpcMesh,npcHeadBounds,npcTargetFit} from './npc-mesh.js';
+import {createNpcHair,loadNpcHair} from './npc-hair.js';
 
 const assets=new Map();
 const residentLooks={mayor:{height:1.72},host:{height:1.83},neighbour:{height:1.63}};
@@ -39,7 +40,7 @@ function loadVisitorModel(look) {
 }
 
 export function loadVisitorModels(look) {
- return Promise.all(['man','woman',look,...Object.keys(residentLooks)].map(loadVisitorModel));
+ return Promise.all([...['man','woman',look,...Object.keys(residentLooks)].map(loadVisitorModel),loadNpcHair()]);
 }
 
 export function attachVisitorModel(root,bones,fallback,outfitTint,skinTint){
@@ -58,6 +59,7 @@ export function attachVisitorModel(root,bones,fallback,outfitTint,skinTint){
   const bounds=new THREE.Box3().setFromObject(model,true);
   const scale=(residentLooks[look]?.height??1.79)/(bounds.max.y-bounds.min.y)*(npc?.height??1);
   const headBounds=npc?npcHeadBounds(template):null;
+  const fit=npc?npcTargetFit(look):null;
   model.scale.setScalar(scale);
   model.position.y=-bounds.min.y*scale;
   model.updateMatrixWorld(true);
@@ -78,6 +80,7 @@ export function attachVisitorModel(root,bones,fallback,outfitTint,skinTint){
     upperLength:lower.bone.position.length()*scale,lowerLength:hand.bone.position.length()*scale};
   });
   const hip=pairs[0].bone,hipPosition=hip.position.clone(),materials=[];
+  let originalHair,skinMesh;
   model.traverse(object=>{
    object.layers.mask=root.layers.mask;
    if(!object.isMesh)return;
@@ -98,10 +101,21 @@ export function attachVisitorModel(root,bones,fallback,outfitTint,skinTint){
     object.material.roughness=.79;
     if(object.material.normalMap)object.material.normalScale.multiplyScalar(.82);
    }
-   if(npc)dressNpcMesh(object,npc,headBounds);
+   if(npc){
+    if(object.material.name==='Hair')originalHair=object;
+    if(object.material.name==='Skin')skinMesh=object;
+    dressNpcMesh(object,npc,headBounds,fit);
+   }
    const {transparent,opacity,depthWrite}=object.material;
    materials.push({material:object.material,transparent,opacity,depthWrite});
   });
+  if(npc?.hairstyle){
+   const hair=createNpcHair(model,skinMesh,npc,fit);
+   if(hair){
+    if(originalHair)originalHair.visible=false;
+    materials.push({material:hair.material,transparent:false,opacity:1,depthWrite:true});
+   }
+  }
   root.add(model);
   return {model,pairs,hip,hipPosition,materials,legs,arms};
  }

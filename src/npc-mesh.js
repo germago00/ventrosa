@@ -1,8 +1,10 @@
 import {Box3,BufferAttribute,BufferGeometry,Color,MathUtils,Vector3} from 'three';
+import {MAKEHUMAN_TARGETS,TARGET_STEP} from './makehuman-targets.js';
 
 const templates=new WeakMap();
 const variants=new WeakMap();
 const facePositions=new WeakMap();
+const decoded=new WeakMap();
 const faceMaterials=new Set(['Skin','Skin details','Eyes','Eyebrows','Eyelashes','Hair']);
 
 export function npcHeadBounds(model){
@@ -29,18 +31,54 @@ function withAttribute(source,name,attribute){
  return result;
 }
 
-function reshapeHead(position,profile,bounds,hair){
+function decodeField(encoded,length){
+ const bytes=atob(encoded),result=new Int8Array(length);
+ let out=0;
+ for(let i=0;i<bytes.length;){
+  const command=bytes.charCodeAt(i++),count=(command&127)+1;
+  if(command&128)out+=count;
+  else for(let j=0;j<count;j++)result[out++]=bytes.charCodeAt(i++);
+ }
+ return result;
+}
+
+export function npcTargetFit(look){return MAKEHUMAN_TARGETS[look];}
+
+function reshapeHead(position,profile,bounds,hair,fit){
  let profiles=facePositions.get(position);
  if(!profiles){profiles=new WeakMap();facePositions.set(position,profiles);}
  let shapes=profiles.get(profile);
  if(!shapes){shapes={};profiles.set(profile,shapes);}
  const key=hair?'hair':'face';
  if(shapes[key])return shapes[key];
+ const displaced=position.clone();
+ if(fit&&position.count===fit.vertexCount&&profile.morphs){
+  let data=decoded.get(fit);
+  if(!data){
+   const bytes=Uint8Array.from(atob(fit.indices),c=>c.charCodeAt(0));
+   const view=new DataView(bytes.buffer);
+   const indices=Array.from({length:bytes.length/2},(_,i)=>view.getUint16(i*2,true));
+   data={indices,fields:new Map()};
+   decoded.set(fit,data);
+  }
+  for(const [name,weight] of Object.entries(profile.morphs)){
+   const encoded=fit.fields[name];
+   if(!encoded)continue;
+   if(!data.fields.has(name))data.fields.set(name,decodeField(encoded,data.indices.length*3));
+   const field=data.fields.get(name),factor=weight*TARGET_STEP;
+   for(let j=0;j<data.indices.length;j++){
+    const vertex=data.indices[j],i=j*3;
+    displaced.setXYZ(vertex,displaced.getX(vertex)+field[i]*factor,
+     displaced.getY(vertex)+field[i+1]*factor,displaced.getZ(vertex)+field[i+2]*factor);
+   }
+  }
+  shapes[key]=displaced;
+  return displaced;
+ }
  const centre=bounds.getCenter(new Vector3());
  const height=bounds.max.y-bounds.min.y;
  const [wide,tall,depth]=profile.face;
  const [hairWidth,hairHeight,hairDepth]=hair?profile.cut:[1,1,1];
- const displaced=position.clone();
  for(let i=0;i<position.count;i++){
   const x=position.getX(i),y=position.getY(i),z=position.getZ(i);
   const weight=MathUtils.smoothstep(y,bounds.max.y-height*1.39,bounds.max.y-height*.78);
@@ -55,7 +93,7 @@ function reshapeHead(position,profile,bounds,hair){
  return displaced;
 }
 
-export function dressNpcMesh(mesh,profile,bounds){
+export function dressNpcMesh(mesh,profile,bounds,fit){
  const {material,geometry}=mesh;
  const name=material.name;
  if(name==='Hair'||name==='Eyebrows'){
@@ -86,6 +124,6 @@ export function dressNpcMesh(mesh,profile,bounds){
    colour.toArray(rgb,i*3);
   }
   mesh.geometry=withAttribute(geometry,'color',new BufferAttribute(rgb,3));
- }else if(!bounds.isEmpty())mesh.geometry=withAttribute(geometry,'position',reshapeHead(position,profile,bounds,name==='Hair'));
+ }else if(!bounds.isEmpty())mesh.geometry=withAttribute(geometry,'position',reshapeHead(position,profile,bounds,name==='Hair',fit));
  byProfile.set(profile,mesh.geometry);
 }

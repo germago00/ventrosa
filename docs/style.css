@@ -297,6 +297,13 @@ body.mus-open .hud,body.mus-open .minimap,body.mus-open #bar-mus{visibility:hidd
 #story-start[hidden], #story-hud[hidden], #story-hud button[hidden] { display:none; }
 #story-start label, #story-profile { flex-basis:100%; }
 #story-profile { margin:0; }
+.mission-practice { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.35rem .5rem; margin:.8rem 0 0; }
+.mission-practice label { grid-column:1/-1; font-size:.82rem; font-weight:600; }
+.mission-practice select,.mission-practice button { min-width:0; padding:.55rem .65rem; border:1px solid #879884; border-radius:6px; background:#fffaf0; color:#244b40; font:inherit; font-size:.85rem; }
+.mission-practice button { background:#e9eddf; }
+#play-practice { margin-top:.65rem; }
+#welcome:has(.mission-practice:not([hidden])),#pause:has(.mission-practice:not([hidden])) { overflow:auto; align-items:safe center; }
+@media (max-width:380px) { .mission-practice { grid-template-columns:minmax(0,1fr); } }
 #story-alias { flex:1; min-width:8rem; padding:.55rem .7rem; border:1px solid #879884; border-radius:6px; background:#fffaf0; color:#244b40; font:inherit; }
 #story-hud { position:fixed; z-index:8; top:86px; left:16px; max-width:min(24rem,calc(100vw - 32px)); display:grid; gap:4px; padding:9px 13px; border:1px solid #889985; border-radius:8px; background:#f6f1e4f2; color:#244b40; font-size:.88rem; }
 #story-hud button { justify-self:start; margin-top:4px; border:1px solid #889985; border-radius:5px; background:#fffaf0; color:inherit; padding:4px 8px; cursor:pointer; }

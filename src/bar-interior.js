@@ -54,7 +54,7 @@ export function createBarInterior(scene,env,{move,toggle,notify,musNetwork,appea
   rival.root.name=rivalName;rival.root.position.set(chair.x,0,chair.z);rival.root.rotation.y=chair.heading;rival.root.visible=false;root.add(rival.root);
  }
  let inside=false,playerPosition={x:0,y:0,z:0},playerHeading=0,hostLook=0,colliders=[],interiorHandles=new Map(),candidate=null,open=false;const outside=world(doorX,0,1.45),entry=world(doorX,0,-1.85);outside.y=Math.max(env.ground(outside.x,outside.z),env.stats.architecture.counts.barApproach?.street[1]??-Infinity);
- env.mapData.pois.push({id:'ref/bar-door',name:'Puerta del bar · entrar con E',...outside});
+ env.mapData.pois.push({id:'ref/bar-door',name:'Puerta del bar · entrar con E',...outside,heading:angle});
  root.traverse(object=>object.layers.enable(1));
   function musPoint(){return world(musTable.x-.79,0,musTable.z+.76);}
  function canPlayMus(){

@@ -11,6 +11,7 @@ import {createNiva} from './niva.js';
 import {createBaker} from './baker.js';
 import {createStory,STORY_START,SANTIAGO,STORY_BIKE,AXE_PICKUP,RAQUEL,ALVARO,RIFLE_PICKUP,STORY_NIVA,WAITRESS,MUS_RIVAL,TOWN_HALL,TOWN_HALL_APPROACH} from './story.js';
 import {createStoryProgress,storyAlias,STORY_TREES} from './story-progress.mjs';
+import {canPracticeMissions,createMissionMenu,missionPractice,missionSpawn} from './mission-practice.js';
 import {CUTTABLE_TREES} from './game-data.js';
 import {createNivaCamera} from './niva-camera.js';
 import {createStoryFinale} from './story-finale.js';
@@ -57,10 +58,13 @@ const plazaPreview=document.body.hasAttribute('data-plaza-demo');
 let improvedPlaza=true,plazaComparison,story,finale,poolBar,drone,javier;
 let poolPrompt;
 const storyURL=new URL(location.href),storyId=storyAlias(storyURL.searchParams.get('historia'));
-const progress=!plazaPreview&&storyId?createStoryProgress(storyId,{getItem:key=>localStorage.getItem(key),setItem:(key,value)=>localStorage.setItem(key,value)}):null;
+const practice=!plazaPreview&&!storyURL.searchParams.has('review')?missionPractice(storyId,storyURL.searchParams.get('mision')):null;
+const storyStorage={getItem:key=>localStorage.getItem(key),setItem:(key,value)=>localStorage.setItem(key,value)};
+const progress=!plazaPreview&&storyId?createStoryProgress(storyId,practice?.storage??storyStorage):null;
 const storyForm=$('story-start'),aliasInput=$('story-alias');
 function modeURL(alias){
  const url=new URL(location.href);
+ url.searchParams.delete('mision');
  if(alias)url.searchParams.set('historia',alias);else url.searchParams.delete('historia');
  return url;
 }
@@ -68,17 +72,39 @@ if(storyForm){
  storyForm.hidden=plazaPreview||!!new URLSearchParams(location.search).get('review');
  aliasInput.value=storyId;
  if(progress){$('welcome').querySelector('h2').textContent='Llegar a Ventrosa';$('welcome').querySelector('.welcome-card > p').textContent=progress.stage()==='arrival'?'Tu primer día en el pueblo. Sigue la carretera hasta Santiago.':'Continúa la historia de '+storyId+'.';$('welcome').querySelector('.welcome-card > .small-note').hidden=true;}
+ function launchMission(alias,id){
+  if(!missionPractice(alias,id))return;
+  const url=modeURL(alias);
+  url.searchParams.set('mision',id);
+  if(url.href===location.href)location.reload();else location.assign(url);
+ }
+ const menu=createMissionMenu({before:storyForm.nextElementSibling,id:'mission-start',selected:practice?.id,launch:id=>launchMission(storyAlias(aliasInput.value),id)});
+ const pauseMenu=createMissionMenu({before:$('mode-menu'),id:'mission-pause',selected:practice?.id,launch:id=>launchMission(storyId,id)});
+ pauseMenu.hidden=storyForm.hidden||!canPracticeMissions(storyId);
+ if(practice){
+  $('welcome').querySelector('h2').textContent=practice.label;
+  $('welcome').querySelector('.welcome-card > p').textContent='Prueba independiente de tu partida guardada.';
+  const play=document.createElement('button');
+  play.type='button';play.className='primary';play.id='play-practice';play.disabled=true;play.textContent='Entrar en la misión';
+  play.onclick=start;
+  $('enter').before(play);
+  const saved=document.createElement('button');
+  saved.type='button';saved.className='secondary';saved.textContent='Volver a mi partida guardada';
+  saved.onclick=()=>location.assign(modeURL(storyId));
+  $('mode-menu').before(saved);
+ }
  function showProfile(){
   const alias=storyAlias(aliasInput.value);
-  storyForm.querySelector('button').textContent=progress&&alias===storyId?'Entrar en Historia':'Jugar Historia';
-  $('story-profile').textContent=alias?'Historia guardada en este navegador · '+createStoryProgress(alias,{getItem:key=>localStorage.getItem(key)}).state().percent+' %':'Cada alias guarda su propia partida en este navegador.';
+  menu.hidden=storyForm.hidden||!canPracticeMissions(alias);
+  storyForm.querySelector('button').textContent=practice?'Abrir mi partida guardada':progress&&alias===storyId?'Entrar en Historia':'Jugar Historia';
+  $('story-profile').textContent=alias?'Historia guardada en este navegador · '+createStoryProgress(alias,storyStorage).state().percent+' %':'Cada alias guarda su propia partida en este navegador.';
  }
  aliasInput.addEventListener('input',showProfile);showProfile();
  storyForm.addEventListener('submit',e=>{
   e.preventDefault();
   const alias=storyAlias(aliasInput.value);
   if(!alias)return;
-  if(progress&&alias===storyId)start();else location.href=modeURL(alias);
+  if(progress&&!practice&&alias===storyId)start();else location.href=modeURL(alias);
  });
  $('mode-menu').onclick=()=>{saveSession();location.href=modeURL('');};
 }
@@ -363,7 +389,7 @@ async function boot(){
    story=createStory(scene,env,progress,{notify:toast,equip:activities.equip,restoreForest:activities.restoreForest,sheep,rifle,bike,finale,javier,santiagoPosition:villagers.santiagoPosition,waitress:barInterior.waitressPoint,barInterior,onWin:()=>unlockStoryNiva(),clock:scene.userData.clockTower,repairClock:()=>{env.storyClockStopped=false;scene.userData.clockTower?.setHour(environment.state().hour);villagers.relocateSantiago(true);},toggle:toggleStory});
    roomButton.hidden=true;
   }
-  makeDestinations();if(progress){restoreStory();$('resume').textContent='Continuar Historia';}else teleport('way/985862469');
+  makeDestinations();if(progress){restoreStory();$('resume').textContent=practice?'Continuar la prueba':'Continuar Historia';}else teleport('way/985862469');
   if(plazaPreview){
    const [x,z]=PLAZA_SHOTS[0].spawn;movePlayer({x,y:env.ground(x,z),z});
    yaw=Math.atan2(-22.7,-16.3);pitch=.11;distance=4.6;avatar.rotation.y=yaw+Math.PI;
@@ -376,6 +402,7 @@ async function boot(){
 
   ready=true;$('loading').hidden=true;$('enter').disabled=false;$('enter').textContent=plazaPreview?'Entrar al pueblo':'Modo Paseo';$('map-subtitle').textContent='Calles y edificios sobre cartografía real';
 
+  if(practice)$('play-practice').disabled=false;
   if(reviewView){if(reviewView.hour!==undefined)environment.set({hour:reviewView.hour,weather:reviewView.weather||'clear',cycle:false});teleport(reviewView.spawn);started=true;running=false;$('welcome').hidden=true;document.body.classList.add('review-capture');setupReviewUI();}
 
   updateQualityLabel();resize();renderer.setAnimationLoop(frame);
@@ -442,7 +469,8 @@ function teleport(id){
 
 function restoreStory(){
  const {position:stored,stage}=progress.state();
- const start=stage==='arrival'?villageEntryPoint(env.mapData,VILLAGE_SIGN_DISTANCE+STORY_ENTRANCE_LENGTH,1.25)??STORY_START:STORY_START;
+ const checkpoint=practice?.anchor?missionSpawn(env,practice.anchor):null;
+ const start=checkpoint??(stage==='arrival'?villageEntryPoint(env.mapData,VILLAGE_SIGN_DISTANCE+STORY_ENTRANCE_LENGTH,1.25)??STORY_START:STORY_START);
  const p=validPosition(stored)&&!env.blocked(stored.x,stored.z,.35)?stored:start;
  movePlayer({x:p.x,z:p.z,y:env.ground(p.x,p.z)});
  avatar.rotation.y=p===start?start.heading:STORY_START.heading;yaw=avatar.rotation.y-Math.PI;pitch=.23;distance=5.8;updateCamera(1,true);

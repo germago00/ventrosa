@@ -113,7 +113,7 @@ export function createCal5Interior(scene,env,{move,toggle,notify,story,buyHouse}
  }
  const outside=point(doorX,0,1.02),entry=point(doorX,0,-.93);
  outside.y=env.ground(outside.x,outside.z);
- env.mapData.pois.push({id:'ref/cal5-interior',name:'Casa la Cal 5 · entrada',...outside});
+ env.mapData.pois.push({id:'ref/cal5-interior',name:'Casa la Cal 5 · entrada',...outside,heading:angle});
  let inside=false,near=false,exitNear=false;
  const hint=document.createElement('button');hint.className='cal5-hint';hint.hidden=true;hint.type='button';
  const dialog=document.createElement('dialog');dialog.id='cal5-access';dialog.setAttribute('aria-labelledby','cal5-title');

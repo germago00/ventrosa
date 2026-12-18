@@ -18,9 +18,9 @@ export const AXE_PICKUP={x:-20.75,z:-8.85};
 export const RIFLE_PICKUP={x:-31.15,z:144.15,heading:-.42};
 export const STORY_NIVA={x:-69,z:96,heading:2.55};
 export const WAITRESS='Lucía';
-export const MUS_RIVAL='Mateo';
+export const MUS_RIVAL='Javier';
 
-export function createStory(scene,env,progress,{toggle,notify,equip,restoreForest,sheep,clock,repairClock,rifle,waitress,onWin,barInterior,bike,santiagoPosition,finale}){
+export function createStory(scene,env,progress,{toggle,notify,equip,restoreForest,sheep,clock,repairClock,rifle,waitress,onWin,barInterior,bike,santiagoPosition,finale,javier}){
  const clockPoint=clock?{x:clock.root[0]-.06,y:clock.root[1]+.22,z:clock.root[2]+clock.width/2+2.1}:null;
  const bar=env.mapData.pois.find(p=>p.id==='ref/bar-door');
  const panel=document.createElement('section');
@@ -63,12 +63,16 @@ export function createStory(scene,env,progress,{toggle,notify,equip,restoreFores
    raquel:progress.hasBike()?'Habla con Raquel en la plaza de Casa la Cal, junto a la fuente.':'Si quieres, compra primero la bici a Álvaro por 50 €. Después, habla con Raquel en la plaza de Casa la Cal.',
    sheep:'Sube al redil por encima de la iglesia y esquila las ovejas ('+shorn.length+'/6).',
    'sheep-return':'Vuelve a la plaza de Casa la Cal y habla con Raquel.',
-   bike:'Habla con Álvaro junto a la pickup blanca y cómprale la bici por 50 €.',
    'bar-offer':'Habla con Lucía, la camarera, en la puerta del bar.',
    rifle:'Recoge el rifle junto a la pared del lavadero de Casa la Cal.',
    hunt:'Sal al monte por Casa la Cal. Caza y recoge dos piezas distintas ('+pieces.length+'/2).',
    'bar-return':'Lleva las dos piezas a Lucía en la puerta del bar.',
-   mus:'Busca a Mateo en la mesa del fondo. Gánale al mus a 25 piedras para llevarte el Lada.',
+   'dog-offer':'Habla con Javier en la plaza del bar, junto a las casas.',
+   'dog-search':progress.hasDrone()?'Busca al perro por las afueras. Puedes ir a pie o desplegar el dron con 5.':'Busca al perro por las afueras. Si quieres buscar desde el aire, en el parque infantil venden un dron por 300 €.',
+   'dog-return':'El perro corre hacia su dueño. Vuelve a la plaza del bar.',
+   'dog-reunited':'Habla con Javier en la plaza del bar.',
+   'javier-to-bar':'Javier va al bar. Ve a la mesa del mus cuando llegue.',
+   mus:'Busca a Javier en la mesa del fondo. Gánale al mus a 25 piedras para llevarte el Lada.',
    complete:ownsHouse?'Pasea, vende caza a Lucía o lleva leña a Santiago.':served===POOL_ORDERS.length?'Compra Casa la Cal 5 en la puerta.':poolAccepted?'Sirve cinco bebidas en el bar de la piscina ('+served+'/5).':'Habla con Santiago en la plaza del Ayuntamiento.',
   }[stage];
   const heading=alias+' · Misión '+mission+' · Historia '+percent+' % · '+euros+' €';
@@ -102,7 +106,7 @@ export function createStory(scene,env,progress,{toggle,notify,equip,restoreFores
   render();
  }
  function trade(){
-  if(!progress.hasNiva()||!panel.hidden)return false;
+  if(!progress.canSell('raw')||!panel.hidden)return false;
   const {raw,cooked}=progress.supplies;
   talk(WAITRESS,[[WAITRESS,'Si traes caza del monte, te pago 50 € por pieza. Si ya viene asada, te doy 100 €.']], 'Hasta luego');
   for(const [kind,count,label,price] of [['raw',raw,'cruda',50],['cooked',cooked,'asada',100]]){
@@ -112,6 +116,12 @@ export function createStory(scene,env,progress,{toggle,notify,equip,restoreFores
   }
   return true;
  }
+ function offerWoodSale(){
+  const lots=Math.floor(progress.supplies.wood/5);
+  if(!lots)return;
+  const button=document.createElement('button');button.type='button';button.textContent='Entregar '+lots*5+' de leña · '+lots*100+' €';
+  button.onclick=()=>{sell('wood');button.remove();next.focus();};choices.append(button);
+ }
  function talkToSantiago(alias){
   const {poolAccepted,served,ownsHouse}=progress.state();
   if(!poolAccepted)talk('El bar de la piscina',[
@@ -120,11 +130,7 @@ export function createStory(scene,env,progress,{toggle,notify,equip,restoreFores
    ['Santiago','Preparar las bebidas que te pidan. Haz el primer turno de cinco pedidos y te llevas ocho mil euros. Sé que sigues buscando casa. Cuando termines, hablamos de la de Casa la Cal 5.'],
   ],'Aceptar el turno',()=>progress.acceptPool());
   else talk('Santiago',[['Santiago',ownsHouse?'Ya tienes casa. Si te sobra leña, aquí siempre nos hace falta.':served===POOL_ORDERS.length?'Puedes comprar Casa la Cal 5 por '+HOUSE_PRICE.toLocaleString('es-ES',{useGrouping:'always'})+' €. Ve a la puerta cuando quieras.':'En la barra de la piscina verás lo que pide cada cliente. Con cinco pedidos terminas el turno.']], 'Hasta luego');
-  const lots=Math.floor(progress.supplies.wood/5);
-  if(lots){
-   const button=document.createElement('button');button.type='button';button.textContent='Entregar '+lots*5+' de leña · '+lots*100+' €';
-   button.onclick=()=>{sell('wood');button.remove();next.focus();};choices.append(button);
-  }
+  offerWoodSale();
  }
  function interact(){
   if(!nearby||!panel.hidden)return false;
@@ -140,7 +146,7 @@ export function createStory(scene,env,progress,{toggle,notify,equip,restoreFores
    talk('El reloj vuelve a andar',[
     [alias,'Santiago, ya se mueve el minutero. Voy a dejarlo en hora.'],
     ['Santiago · mensaje','Gracias. Por cierto, Álvaro vende su bici por cincuenta euros. Suele estar junto a la pickup blanca. Si te interesa, ya puedes hablar con él.'],
-    ['Santiago · mensaje','Antes de ir con Raquel, si te viene bien, puedes comprarle la bici a Álvaro por los cincuenta euros que ganaste. Está junto a la pickup blanca. Luego busca a Raquel en la plaza de Casa la Cal. Yo me voy andando al Ayuntamiento.'],
+    ['Santiago · mensaje','Si sigues cortando leña, te doy cien euros por cada cinco que me traigas. Yo me voy a la plaza del Ayuntamiento. Para el siguiente encargo, busca a Raquel junto a la fuente.'],
    ], 'Continuar');
   }else if(nearby==='alvaro'){
    if(progress.hasBike())talk('Álvaro',[['Álvaro','¿Qué tal te va con la bici? Si la dejas en una cuesta, apóyala bien.']], 'Hasta luego');
@@ -159,13 +165,29 @@ export function createStory(scene,env,progress,{toggle,notify,equip,restoreFores
     [WAITRESS,'Carne para el guiso de mañana. Tráeme dos piezas de caza. Con dos me da para todos los que han reservado.'],
     [alias,'Ahora mismo no llevo rifle.'],
     [WAITRESS,'El que usamos está junto al lavadero de Casa la Cal, cerca de la fuente. Cuando vuelvas con la carne, abro el bar.'],
+    [WAITRESS,'Si te sobra caza, te pago cincuenta euros por pieza cruda o cien si la asas. En el asador junto a la fuente puedes encender el fuego con leña. La carne asada también te sirve de ración para el camino.'],
    ],'Aceptar el encargo',()=>advance('accept-hunt'));
    else if(stage==='bar-return')talk('El bar abre',[
     [alias,'Te traigo las dos piezas. ¿Dónde te las dejo?'],
     [WAITRESS,'Dámelas aquí, que las meto en la nevera. Gracias por el viaje.'],
-    [WAITRESS,'Puedes pasar. Mateo está al fondo, en la mesa del mus. Si buscas coche, pregúntale por el Lada.'],
+    [WAITRESS,'El bar ya está abierto. Aquí solemos echar una partida de mus, pero Javier llegará más tarde. Ha perdido a su perro y está buscándolo. Si quieres hablar con él, lo he visto en la plaza, por el lado de las casas.'],
    ],'Entregar la carne',()=>{advance('deliver-game');equip('walk');notify('Bar de la Revilla abierto.');});
-   else talk(WAITRESS,[[WAITRESS,stage==='rifle'?'El rifle está junto al lavadero de Casa la Cal.':'Te espero aquí. Con dos piezas tengo bastante.']], 'Seguir');
+   else if(stage==='rifle')talk(WAITRESS,[[WAITRESS,'El rifle está junto al lavadero de Casa la Cal.']], 'Seguir');
+   else trade();
+  }else if(nearby==='javier'){
+   if(stage==='dog-offer')talk('El perro de Javier',[
+    [alias,'Lucía me ha dicho que estás buscando a tu perro. ¿Te echo una mano?'],
+    [MUS_RIVAL,'Sí, gracias. Creo que está por las afueras.'],
+    [alias,'Voy a dar una vuelta a ver si lo encuentro.'],
+   ],'Buscar al perro',()=>advance('accept-search'));
+   else if(stage==='dog-reunited')talk('De vuelta en la plaza',[
+    [MUS_RIVAL,'¡Ahí estás! Me tenías preocupado. Gracias por traerlo de vuelta.'],
+    [alias,'En cuanto me acerqué, salió corriendo hacia aquí.'],
+    [MUS_RIVAL,'Te debo una. Tengo un Lada que apenas uso. Si te apetece, me lo juego contigo al mus. Voy a la mesa del fondo.'],
+   ],'Nos vemos en el bar',()=>advance('talk-javier'));
+   else talk(MUS_RIVAL,[[MUS_RIVAL,stage==='dog-return'?'Voy a esperarlo aquí.':'Creo que está por las afueras.']], 'Seguir');
+  }else if(nearby==='dog'){
+   advance('find-dog');equip('walk');notify('El perro ha salido corriendo hacia la plaza.');render();
   }else if(nearby==='bar'){
    notify('El bar está cerrado en Historia.');
   }else if(nearby==='pool'){
@@ -181,7 +203,7 @@ export function createStory(scene,env,progress,{toggle,notify,equip,restoreFores
    else if(stage==='sheep-return')talk('La lana, en el saco',[
     ['Raquel','¿Has podido con las seis? La pequeña no se está quieta un segundo.'],
     [alias,'Con ella he tardado más que con las demás. Te devuelvo las tijeras.'],
-    ['Raquel',progress.hasBike()?'Gracias, me has ahorrado toda la tarde. Lucía te buscaba. Está en la puerta del bar.':'Gracias, me has ahorrado toda la tarde. Si sigues buscando bici, Álvaro suele estar junto a la pickup blanca.'],
+    ['Raquel','Gracias, me has ahorrado toda la tarde. Lucía te buscaba. Está en la puerta del bar.'],
    ],'Terminar el encargo',()=>advance('report'));
    else talk('Raquel',[['Raquel',stage==='sheep'?'El redil está justo encima de la iglesia. Las tijeras ya las tienes.':'Cuando vuelvas a subir a la iglesia, pásate a verlas.']], 'Seguir');
   }else if(nearby==='axe'){
@@ -209,8 +231,9 @@ export function createStory(scene,env,progress,{toggle,notify,equip,restoreFores
     ['Santiago','Por las escaleras junto al arco de la calle Río. Al llegar arriba, mira el mecanismo junto a la puerta. Avísame cuando vuelva a andar.'],
    ],'Subir al reloj',()=>advance('offer'));
   }else{
-   const hint=stage==='axe'?'Te he dejado el hacha junto al frontón.':stage==='trees'?'Corta los tres árboles del monte y recoge los troncos.':stage==='clock'?'El camino al reloj empieza junto al arco de la calle Río.':progress.hasBike()?'Me alegro de que te hayas entendido con Álvaro.':'Si quieres la bici, habla con Álvaro junto a la pickup blanca.';
+   const hint=stage==='axe'?'Te he dejado el hacha junto al frontón.':stage==='trees'?'Corta los tres árboles del monte y recoge los troncos.':stage==='clock'?'El camino al reloj empieza junto al arco de la calle Río.':'Si te sobra leña, te pago cien euros por cada cinco que me traigas.';
    talk('Santiago',[['Santiago',hint]],'Seguir');
+   if(progress.canSell('wood'))offerWoodSale();
   }
   return true;
  }
@@ -218,9 +241,9 @@ export function createStory(scene,env,progress,{toggle,notify,equip,restoreFores
  function challenge(){
   if(progress.stage()!=='mus'||!panel.hidden)return false;
   const {alias}=progress.state();
-  talk('La apuesta de Mateo',[
-   [MUS_RIVAL,'Lucía me ha dicho que buscas coche. Tengo un Lada que apenas saco ya. ¿Juegas al mus?'],
-   [alias,'Sí. ¿Qué tiene que ver el mus con tu coche?'],
+  talk('La apuesta de Javier',[
+   [MUS_RIVAL,'Bueno, ¿sigue en pie lo del mus?'],
+   [alias,'Claro. ¿Cómo jugamos?'],
    [MUS_RIVAL,'Una partida, tú y yo. Cuatro reyes, cuatro ases y a veinticinco piedras. Si me ganas, es tuyo. Si pierdes, siempre puedes pedir la revancha.'],
    [alias,'Vale. Reparte.'],
   ],'Jugar a 25 piedras',()=>barInterior.startChallenge({
@@ -248,11 +271,13 @@ export function createStory(scene,env,progress,{toggle,notify,equip,restoreFores
    if(nearby===null&&near(ALVARO)&&!(progress.hasBike()&&bike.near(feet)))nearby='alvaro';
    if(nearby===null&&near(santiagoPosition()))nearby='santiago';
    if(nearby===null&&near(waitress)&&['bar-offer','rifle','hunt','bar-return'].includes(stage))nearby='waitress';
+   if(nearby===null&&stage==='dog-search'&&javier.nearDog(feet))nearby='dog';
+   if(nearby===null&&['dog-offer','dog-search','dog-return','dog-reunited'].includes(stage)&&javier.nearOwner(feet))nearby='javier';
    if(nearby===null&&poolAccepted&&near(POOL_COUNTER))nearby='pool';
    if(nearby===null&&!progress.barOpen()&&near(bar))nearby='bar';
   }
   action.hidden=!nearby;
-  const label=typeof nearby==='number'?'Esquilar oveja '+nearby:({axe:'Recoger el hacha',clock:'Arreglar el reloj',raquel:'Hablar con Raquel',alvaro:'Hablar con Álvaro',rifle:'Recoger el rifle',waitress:stage==='bar-return'?'Entregar la carne':'Hablar con Lucía',bar:'Bar cerrado',pool:'Atender la barra',santiago:stage==='return'?'Entregar la madera':'Hablar con Santiago'})[nearby]??'';
+  const label=typeof nearby==='number'?'Esquilar oveja '+nearby:({axe:'Recoger el hacha',clock:'Arreglar el reloj',raquel:'Hablar con Raquel',alvaro:'Hablar con Álvaro',rifle:'Recoger el rifle',waitress:stage==='bar-return'?'Entregar la carne':'Hablar con Lucía',javier:'Hablar con Javier',dog:'Llamar al perro',bar:'Bar cerrado',pool:'Atender la barra',santiago:stage==='return'?'Entregar la madera':'Hablar con Santiago'})[nearby]??'';
   if(action.textContent!==label)action.textContent=label;
  }
  return {update,interact,challenge,trade,next:()=>next.click(),isOpen:()=>!panel.hidden};

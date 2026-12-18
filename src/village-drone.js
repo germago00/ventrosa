@@ -5,7 +5,7 @@ import {DRONE_PRICE} from './story-progress.mjs';
 
 export const DRONE_PAD={x:65,z:-150};
 
-export function createVillageDrone(scene,env,progress,{notify,resetInput,playerCollider}){
+export function createVillageDrone(scene,env,progress,{notify,resetInput,playerCollider,searchTarget}){
  const base=env.ground(DRONE_PAD.x,DRONE_PAD.z);
  const pad=new THREE.Vector3(DRONE_PAD.x,base+.24,DRONE_PAD.z);
  const root=dynamicObject(new THREE.Group(),'Dron · iglesia');
@@ -40,9 +40,12 @@ export function createVillageDrone(scene,env,progress,{notify,resetInput,playerC
   partBox([pad.x+.20,base+.137,pad.z],[.07,.012,.66],0xdad7af),
   partBox([pad.x,base+.137,pad.z],[.40,.012,.07],0xdad7af)],scene);
  dynamicObject(landing,'Plataforma del dron');
+ landing.visible=!progress;
+ root.visible=!progress;
  const camera=new THREE.PerspectiveCamera(64,1,.08,1100);
  const forward=new THREE.Vector3(),desired=new THREE.Vector3(),velocity=new THREE.Vector3(),step=new THREE.Vector3();
  const aim=new THREE.Vector3(),eye=new THREE.Vector3();
+ const bearing=new THREE.Vector3();
  const {Ray}=env.RAPIER;
  let flying=false,yaw=0,pitch=-.12,age=0,near=null;
  const allowed=()=>!progress||progress.hasDrone();
@@ -59,6 +62,9 @@ export function createVillageDrone(scene,env,progress,{notify,resetInput,playerC
  flightControls.className='drone-height';
  flightControls.hidden=true;
  const held=new Set();
+ const guide=document.createElement('div');
+ guide.id='drone-dog-guide';guide.hidden=true;guide.setAttribute('aria-label','Dirección del perro');
+ document.body.append(guide);
  for(const [label,direction] of [['Subir',1],['Bajar',-1]]){
   const button=document.createElement('button');
   button.type='button';button.textContent=label;
@@ -105,49 +111,58 @@ export function createVillageDrone(scene,env,progress,{notify,resetInput,playerC
  function stop(){
   if(!flying)return;
   flying=false;
+  root.visible=!progress;
   held.clear();
   root.position.copy(pad);
   root.rotation.set(0,0,0);
   resetInput();
   ui.hidden=true;
+  guide.hidden=true;
+ }
+ function deploy(feet,heading=0){
+  if(flying)return false;
+  flying=true;root.visible=true;
+  root.position.set(feet.x,feet.y+1.65,feet.z);
+  yaw=heading;pitch=-.12;velocity.set(0,0,0);
+  resetInput();
+  return true;
+ }
+ function useTool(feet,heading){
+  if(!progress)return false;
+  if(!allowed()){
+   notify('Puedes comprar un dron por '+DRONE_PRICE+' € en el parque infantil, frente al frontón.');
+   return true;
+  }
+  return deploy(feet,heading);
  }
  function interact(){
   if(flying){stop();return true;}
   if(near==='seller'){
    if(progress.buyDrone()){
-    notify('Dron comprado por '+DRONE_PRICE+' €. Recógelo en la iglesia.');
+    notify('Dron comprado por '+DRONE_PRICE+' € · Pulsa 5 o toca «Desplegar dron».');
     near=null;ui.hidden=true;
    }else notify('El dron cuesta '+DRONE_PRICE+' €. Puedes ganar dinero vendiendo leña o caza.');
    return true;
   }
-  if(near!=='pad')return false;
-  if(!allowed()){
-   notify('Compra el dron en el parque infantil, frente al frontón.');
-   return true;
-  }
-  flying=true;
-  root.position.copy(pad);
-  root.position.y+=1.65;
-  yaw=0;pitch=-.12;velocity.set(0,0,0);
-  resetInput();
-  return true;
+  return near==='pad'&&deploy(pad);
  }
- action.onclick=()=>{interact();};
 
  function update(dt,feet,canInteract,input,aspect){
   age+=dt;
   updateFamily(flying?root.position:feet,dt);
   near=null;
   if(canInteract&&!flying){
-   if(Math.hypot(feet.x-pad.x,feet.z-pad.z)<2.1&&Math.abs(feet.y-base)<1.6)near='pad';
+   if(!progress&&Math.hypot(feet.x-pad.x,feet.z-pad.z)<2.1&&Math.abs(feet.y-base)<1.6)near='pad';
    else if(seller&&!allowed()&&Math.hypot(feet.x-seller.x,feet.z-seller.z)<2.6&&Math.abs(feet.y-env.ground(seller.x,seller.z))<1.6)near='seller';
   }
-  ui.hidden=!canInteract||!flying&&!near;
+  const portableButton=progress&&allowed()&&input.touch&&!flying&&!near;
+  action.onclick=portableButton?()=>useTool(feet,input.heading):interact;
+  ui.hidden=!canInteract||!flying&&!near&&!portableButton;
   flightControls.hidden=!flying||!canInteract||!input.touch;
   if(!canInteract)held.clear();
   message.textContent=flying?(input.touch?'Joystick · Arrastra para mirar':'WASD · Espacio sube · Q baja'):
-   near==='seller'?'Dron · '+DRONE_PRICE+' €':near==='pad'&&!allowed()?'Disponible en el parque de Ando':'';
-  action.textContent=flying?'E · Volver al personaje':near==='seller'?'E · Comprar dron':allowed()?'E · Pilotar dron':'E · Ver cómo conseguirlo';
+   near==='seller'?'Dron · '+DRONE_PRICE+' €':'';
+  action.textContent=flying?'E · Volver al personaje':near==='seller'?'E · Comprar dron':portableButton?'Desplegar dron':'E · Pilotar dron';
   if(!flying)return null;
 
   const time=canInteract?dt:0;
@@ -173,6 +188,13 @@ export function createVillageDrone(scene,env,progress,{notify,resetInput,playerC
   if(camera.aspect!==aspect){camera.aspect=aspect;camera.updateProjectionMatrix();}
   camera.position.copy(eye);
   camera.lookAt(aim);
+  const target=canInteract&&progress?searchTarget():null;
+  guide.hidden=!target;
+  if(target){
+   bearing.copy(target).sub(root.position);
+   const lateral=bearing.x*forward.z-bearing.z*forward.x;
+   guide.style.setProperty('--direction',Math.atan2(-lateral,bearing.dot(forward))+'rad');
+  }
   return camera;
  }
  function ray(origin,direction,distance){
@@ -195,7 +217,7 @@ export function createVillageDrone(scene,env,progress,{notify,resetInput,playerC
    velocity[axis]=0;
   }else p[axis]=next;
  }
- return {update,interact,stop,flying:()=>flying,position:()=>root.position,mapYaw:()=>yaw-Math.PI,look(dx,dy){
+ return {update,interact,useTool,stop,flying:()=>flying,position:()=>root.position,mapYaw:()=>yaw-Math.PI,look(dx,dy){
   yaw-=dx*.0023;
   pitch=THREE.MathUtils.clamp(pitch-dy*.0019,-.85,.70);
  }};

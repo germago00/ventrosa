@@ -72,8 +72,31 @@ export function animalPrefab(kind,size=1,tint=1){
 }
 
 const xAxis=new THREE.Vector3(1,0,0),yAxis=new THREE.Vector3(0,1,0);
-export function createAnimalModel(kind,scene,{name=kind,size=1,tint=1,phase=0}={}){
+export function createAnimalModel(kind,scene,{name=kind,size=1,tint=1,phase=0,coat}={}){
  const spec=species[kind],{root,model}=animalPrefab(kind,size,tint),asset=assets.get(kind);
+ if(coat==='shepherd'){
+  root.scale.set(.93,1.08,1.12);
+  if(!asset)root.scale.multiplyScalar(size);
+  model.traverse(mesh=>{
+   if(!mesh.isMesh||Array.isArray(mesh.material))return;
+   const name=mesh.material.name;
+   if(name!=='Main'&&name!=='Main_Light')return;
+   mesh.material=mesh.material.clone();
+   mesh.material.color.setHex(name==='Main'?0xac7546:0x9e6d44);
+   mesh.material.roughness=.85;mesh.material.metalness=0;
+   if(name==='Main'){
+    mesh.material.onBeforeCompile=shader=>{
+     shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 coatPosition;')
+      .replace('#include <begin_vertex>','#include <begin_vertex>\ncoatPosition=position;');
+     shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 coatPosition;')
+      .replace('#include <color_fragment>',`#include <color_fragment>
+       float saddle=smoothstep(.011,.019,coatPosition.z)*smoothstep(-.017,-.011,coatPosition.y);
+       float muzzle=1.-smoothstep(-.022,-.018,coatPosition.y);
+       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.034,.024,.016),max(saddle,muzzle));`);
+    };
+   }
+  });
+ }
  dynamicObject(root,name);
  const mixer=asset?new THREE.AnimationMixer(model):null;
  const head=model.getObjectByName(spec.head),tail=model.getObjectByName(spec.tail);

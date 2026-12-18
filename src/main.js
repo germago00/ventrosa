@@ -17,6 +17,7 @@ import {createStoryFinale} from './story-finale.js';
 import {POOL_ENTRANCE,POOL_COUNTER,STORY_ENTRANCE_LENGTH,VILLAGE_SIGN_DISTANCE,villageEntryPoint} from './game-data.js';
 import {createPoolBarStage} from './pool-bar-stage.js';
 import {createVillageDrone,DRONE_PAD} from './village-drone.js';
+import {createJavier} from './javier.js';
 import {createCal5Interior} from './cal5-interior.js';
 import {preloadVillageMaterials} from './village-materials.js';
 import {createBicycleTracks} from './bicycle-tracks.js';
@@ -53,7 +54,7 @@ import { loadVisitorModels } from './avatar-realistic.js';
 
 const $=id=>document.getElementById(id),canvas=$('view');
 const plazaPreview=document.body.hasAttribute('data-plaza-demo');
-let improvedPlaza=true,plazaComparison,story,finale,poolBar,drone;
+let improvedPlaza=true,plazaComparison,story,finale,poolBar,drone,javier;
 let poolPrompt;
 const storyURL=new URL(location.href),storyId=storyAlias(storyURL.searchParams.get('historia'));
 const progress=!plazaPreview&&storyId?createStoryProgress(storyId,{getItem:key=>localStorage.getItem(key),setItem:(key,value)=>localStorage.setItem(key,value)}):null;
@@ -337,13 +338,16 @@ async function boot(){
     poolPrompt.onclick=()=>{if(running&&nearPool(avatar.position))finale.pool();};
     document.body.append(poolPrompt);
    }
-   drone=createVillageDrone(scene,env,progress,{notify:toast,playerCollider:collider,resetInput:()=>{
+   javier=createJavier(scene,env,progress,barInterior.door);
+   drone=createVillageDrone(scene,env,progress,{notify:toast,playerCollider:collider,searchTarget:javier.searchTarget,resetInput:()=>{
     keys.clear();touch?.reset();dragging=mouseHeld=false;clearScope();
     activities.cancel();activities.equip('walk');accumulator=0;
    }});
-   const destinations=[['ref/story-pool','Bar de la piscina · mostrador',POOL_COUNTER],
-    ['ref/drone','Dron · iglesia',DRONE_PAD]];
-   if(progress)destinations.push(['ref/drone-seller','Vendedor del dron · parque de Ando',env.mapData.interactions?.droneSeller]);
+   const destinations=[['ref/story-pool','Bar de la piscina · mostrador',POOL_COUNTER]];
+   if(progress){
+    destinations.push(['ref/drone-seller','Vendedor del dron · parque de Ando',env.mapData.interactions?.droneSeller]);
+    env.mapData.pois.push({id:'ref/story-javier',name:'Javier · plaza del bar',...javier.position});
+   }else destinations.push(['ref/drone','Dron · iglesia',DRONE_PAD]);
    for(const [id,name,point] of destinations){
     if(!point)continue;
     env.mapData.pois.push({id,name,...point,y:env.ground(point.x,point.z)});
@@ -356,7 +360,7 @@ async function boot(){
    const rifle=activities.models.gun.clone();rifle.name='Rifle del lavadero';rifle.userData.gameplayDynamic=true;rifle.rotation.set(0,RIFLE_PICKUP.heading,.12);
    rifle.position.set(RIFLE_PICKUP.x,env.ground(RIFLE_PICKUP.x,RIFLE_PICKUP.z)+.28,RIFLE_PICKUP.z);rifle.visible=false;scene.add(rifle);
    if(progress.hasNiva())unlockStoryNiva(progress.state().niva);
-   story=createStory(scene,env,progress,{notify:toast,equip:activities.equip,restoreForest:activities.restoreForest,sheep,rifle,bike,finale,santiagoPosition:villagers.santiagoPosition,waitress:barInterior.waitressPoint,barInterior,onWin:()=>unlockStoryNiva(),clock:scene.userData.clockTower,repairClock:()=>{env.storyClockStopped=false;scene.userData.clockTower?.setHour(environment.state().hour);villagers.relocateSantiago(true);},toggle:toggleStory});
+   story=createStory(scene,env,progress,{notify:toast,equip:activities.equip,restoreForest:activities.restoreForest,sheep,rifle,bike,finale,javier,santiagoPosition:villagers.santiagoPosition,waitress:barInterior.waitressPoint,barInterior,onWin:()=>unlockStoryNiva(),clock:scene.userData.clockTower,repairClock:()=>{env.storyClockStopped=false;scene.userData.clockTower?.setHour(environment.state().hour);villagers.relocateSantiago(true);},toggle:toggleStory});
    roomButton.hidden=true;
   }
   makeDestinations();if(progress){restoreStory();$('resume').textContent='Continuar Historia';}else teleport('way/985862469');
@@ -508,6 +512,8 @@ function interact(fromTouch=false){
   return;
  }
  if(!bike.riding()&&!barInterior.inside()&&(cal5.interact()||cal5.inside()))return;
+ if(!progress&&!bike.riding()&&!barInterior.inside()&&javier?.nearOwner(feet)){toast('Javier · ¡Buenas! Estoy dando una vuelta con el perro.');return;}
+ if((!progress||progress.musOpen())&&!bike.riding()&&!barInterior.inside()&&javier?.nearDog(feet)){toast('El perro de Javier mueve la cola.');return;}
  const car=!bike.riding()&&!barInterior.inside()&&!bike.near(feet)&&nearbyCar(feet);
  if(car){
   if(car.driver()){toast('El Niva está ocupado.');return;}
@@ -770,8 +776,10 @@ function frame(time){
  const poolView=poolBar?.update(dt,camera.aspect);
  const indoors=barInterior.inside()||cal5.inside()||maestro.inside();
  const onFoot=active&&!indoors&&!bike.riding()&&!niva.driving()&&!photoCamera&&!reviewView;
+ if(flying)story?.update(avatar.position,active,true);
  const droneView=drone?.update(dt,avatar.position,onFoot,{
   touch:!!touch,
+  heading:avatar.rotation.y,
   forward:axisInput('KeyW','ArrowUp','KeyS','ArrowDown',touch?.movement.forward),
   right:axisInput('KeyD','ArrowRight','KeyA','ArrowLeft',touch?.movement.x),
   vertical:Number(keys.has('Space'))-Number(keys.has('KeyQ')),
@@ -796,7 +804,8 @@ function frame(time){
  weatherFinish.update(dt,weather,point,active);
  sheep.update(dt,active,point,at=>ambience.bleat(at,point,yaw));
  barDog.update(dt,active&&!barInterior.inside(),avatar.position);
- $('dog-hint').hidden=!active||indoors||bike.riding()||niva.driving()||activities.currentMode()!=='walk'||!barDog.near(avatar.position);
+ javier?.update(dt,point,active);
+ $('dog-hint').hidden=!active||flying||indoors||bike.riding()||niva.driving()||activities.currentMode()!=='walk'||!barDog.near(avatar.position);
  bicycleTracks.update(dt,weather,active);
  winterVegetation.update(weather,point,dt);
  winterOutfit.update(dt,weather,active,indoors);
@@ -917,6 +926,9 @@ addEventListener('keydown',e=>{
  if(niva?.driving()&&(/^(Digit[1-4]|Key[QBT])$/.test(e.code)))return;
 
  if(e.code==='KeyZ'&&running&&started&&activities?.aiming()){e.preventDefault();toggleScope();return;}
+ if(e.code==='Digit5'&&progress&&running&&started&&!bike?.riding()&&!niva?.driving()&&!barInterior?.inside()&&!cal5?.inside()&&!maestro?.inside()){
+  e.preventDefault();drone?.useTool(avatar.position,avatar.rotation.y);return;
+ }
  if(e.code==='KeyM'&&started){toggleMap();return;}if(e.code==='KeyR'&&ready&&started&&!progress){teleport('way/985862469');return;}
 
  if(e.code==='KeyH'&&started){activities.toggleHelp();return;}if(e.code==='KeyF'&&started){fullscreen();return;}
@@ -1008,18 +1020,30 @@ function drawMap(){
   q.fillStyle='#b5ad99';q.strokeStyle='#a39b89';q.lineWidth=.5;for(const h of env.structures){q.beginPath();h.ring.forEach(([x,z],i)=>{const v=point(x,z);i?q.lineTo(...v):q.moveTo(...v);});q.closePath();q.fill();q.stroke();}
 
   q.beginPath();CHURCH_GREEN.forEach(([x,z],i)=>{const v=point(x,z);i?q.lineTo(...v):q.moveTo(...v);});q.closePath();q.fillStyle='#a1b58a';q.fill();q.beginPath();CHURCH_PATH.forEach(([x,z],i)=>{const v=point(x,z);i?q.lineTo(...v):q.moveTo(...v);});q.strokeStyle='#8c7756';q.lineWidth=Math.max(2,2.1*scale);q.stroke();q.beginPath();CHURCH_WALL_PATH.forEach(([x,z],i)=>{const v=point(x,z);i?q.lineTo(...v):q.moveTo(...v);});q.stroke();
-  if(big&&progress){q.font='500 14px system-ui';const {stage,logs,poolAccepted,served,ownsHouse}=progress.state();for(const po of env.mapData.pois){const show=stage==='axe'?po.id==='ref/story-axe':stage==='trees'?po.id.startsWith('ref/story-monte')&&!logs.includes(po.id.replace('ref/story-','')):stage==='clock'?po.id==='way/447732010':stage==='sheep'?po.id==='ref/sheepfold':['raquel','sheep-return'].includes(stage)?po.id==='ref/story-raquel':stage==='bike'?po.id==='ref/story-alvaro':stage==='rifle'?po.id==='ref/story-rifle':stage==='hunt'?po.id==='ref/hunting':['bar-offer','bar-return'].includes(stage)?po.id==='ref/story-waitress':stage==='mus'?po.id==='ref/bar-door':stage==='complete'?po.id==='ref/niva'||po.id==='ref/santiago'||(poolAccepted&&['ref/story-pool','ref/story-pool-entry'].includes(po.id))||(served===5&&!ownsHouse&&po.id==='ref/cal5-interior'):po.id==='ref/santiago';if(!show)continue;const anchor=po.id==='ref/santiago'?villagers.santiagoPosition()??po:po;const v=point(anchor.x,anchor.z);q.fillStyle='#a46e35';q.beginPath();q.arc(v[0],v[1],5,0,7);q.fill();q.fillStyle='#274d42';q.fillText(po.name,v[0]+7,v[1]);}}
-  if(big&&!progress){q.font='500 14px system-ui';for(const [name,id]of defaultDestinations){const po=env.mapData.pois.find(v=>v.id===id),v=point(po.x,po.z);q.fillStyle='#a46e35';q.beginPath();q.arc(v[0],v[1],4,0,7);q.fill();q.fillStyle='#274d42';q.fillText(name,v[0]+8,v[1]-7);}}
-
   if(big&&progress){
-   const id=progress.hasDrone()?'ref/drone':'ref/drone-seller';
-   const marker=env.mapData.pois.find(place=>place.id===id);
-   if(marker){
-    const [x,y]=point(marker.x,marker.z);
-    q.fillStyle='#a46e35';q.beginPath();q.arc(x,y,5,0,Math.PI*2);q.fill();
-    q.fillStyle='#274d42';q.font='500 14px system-ui';q.fillText(marker.name,x+7,y);
+   const {stage,logs,poolAccepted,served,ownsHouse}=progress.state();
+   const targets={
+    axe:['ref/story-axe'],trees:CUTTABLE_TREES.filter(t=>STORY_TREES.includes(t.id)&&!logs.includes(t.id)).map(t=>'ref/story-'+t.id),
+    clock:['way/447732010'],sheep:['ref/sheepfold'],raquel:['ref/story-raquel'],'sheep-return':['ref/story-raquel'],
+    rifle:['ref/story-rifle'],hunt:['ref/hunting'],'bar-offer':['ref/story-waitress'],'bar-return':['ref/story-waitress'],
+    'dog-offer':['ref/story-javier'],'dog-search':[],'dog-return':['ref/story-javier'],'dog-reunited':['ref/story-javier'],
+    'javier-to-bar':['ref/bar-door'],mus:['ref/bar-door'],complete:['ref/niva','ref/santiago'],
+   };
+   const ids=targets[stage]??['ref/santiago'];
+   if(stage==='complete'&&poolAccepted)ids.push('ref/story-pool','ref/story-pool-entry');
+   if(stage==='complete'&&served===5&&!ownsHouse)ids.push('ref/cal5-interior');
+   if(progress.clockFixed()&&!progress.hasBike())ids.push('ref/story-alvaro');
+   if(progress.canSell('raw')&&!progress.hasDrone())ids.push('ref/drone-seller');
+   q.font='500 14px system-ui';
+   for(const po of env.mapData.pois){
+    if(!ids.includes(po.id))continue;
+    const anchor=po.id==='ref/santiago'?villagers.santiagoPosition()??po:po,[x,y]=point(anchor.x,anchor.z);
+    q.fillStyle='#a46e35';q.beginPath();q.arc(x,y,5,0,7);q.fill();
+    q.fillStyle='#274d42';q.fillText(po.name,x+7,y);
    }
   }
+  if(big&&!progress){q.font='500 14px system-ui';for(const [name,id]of defaultDestinations){const po=env.mapData.pois.find(v=>v.id===id),v=point(po.x,po.z);q.fillStyle='#a46e35';q.beginPath();q.arc(v[0],v[1],4,0,7);q.fill();q.fillStyle='#274d42';q.fillText(name,v[0]+8,v[1]-7);}}
+
   const pos=point(p.x,p.z);q.save();q.translate(...pos);q.rotate(-mapYaw);q.fillStyle='#204d43';q.strokeStyle='#fffdf0';q.lineWidth=2;q.beginPath();q.moveTo(0,-11);q.lineTo(7,8);q.lineTo(0,4);q.lineTo(-7,8);q.closePath();q.fill();q.stroke();q.restore();
 
   q.fillStyle='#36534a';q.font=`600 ${big?16:12}px system-ui`;q.fillText('N',size-23,22);q.fillRect(15,size-20,50*scale,2);q.font=`${big?12:10}px system-ui`;q.fillText('50 m',15,size-27);

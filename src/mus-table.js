@@ -114,7 +114,7 @@ export function createMusTable(toggle,network,stage){
    if(s.phase!=='end')buttons=['next'];
    else if(challenge){
     if(!resultReported){resultReported=true;challenge.onResult(s.winner===0);}
-    status=s.winner===0?'Has ganado. El Lada te espera fuera.':'Mateo gana. Puedes volver a retarlo desde la mesa.';
+    status=s.winner===0?'Has ganado. El Lada te espera fuera.':challenge.name+' gana. Puedes volver a retarlo desde la mesa.';
     buttons=[s.winner===0?'credits':'close'];
    }else if(!online)buttons=['new'];else if(view.host)buttons=['deal-online'];
   }else{

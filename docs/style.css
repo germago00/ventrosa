@@ -358,6 +358,15 @@ body:has(#story-finale[data-mode=pool]:not([hidden])) :is(.hud,.location,.compas
 #drone-controls .drone-height:not([hidden]) { display:flex; gap:.3rem; margin-top:.3rem; touch-action:none; }
 #drone-controls[hidden], #pool-service-action[hidden] { display:none; }
 .story-overlay #drone-controls, .story-overlay #pool-service-action, .mus-open #drone-controls { display:none; }
+#drone-dog-guide {
+ position:fixed; z-index:8; top:27%; left:50%; width:2.4rem; height:2.4rem;
+ pointer-events:none; transform:translateX(-50%) rotate(var(--direction, 0rad));
+ filter:drop-shadow(0 0 .4rem #ffe18d) drop-shadow(0 .12rem .2rem #402f11);
+}
+#drone-dog-guide::before {
+ content:""; position:absolute; inset:0; background:#fff0a7;
+ clip-path:polygon(50% 4%, 96% 60%, 66% 60%, 66% 96%, 34% 96%, 34% 60%, 4% 60%);
+}
 @media (prefers-reduced-motion:reduce) {
  .finale-roll { overflow:auto; }
  .finale-roll dl,.finale-order { animation:none; }

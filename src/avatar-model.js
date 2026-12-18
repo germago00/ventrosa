@@ -7,15 +7,17 @@ const looks={
  mayor:{jacket:0x596275,pants:0x565450,skin:0xc5a28a,hair:0x81786e,boot:0x413d35},
  neighbour:{jacket:0x8b7c61,pants:0x555d50,skin:0xae805f,hair:0x655346,boot:0x474038}
 };
-export function humanGeometry(ids,look='man',winter=false){
+export function humanGeometry(ids,look='man',winter=false,npc){
  look=look.replace(/-original$/,'');
  const p=[],c=[],j=[],w=[],ix=[],seams=[];
  const detailed=look.endsWith('-demo');
  if(detailed)look=look.slice(0,-5);
- const female=look==='woman',older=look==='mayor',base=looks[look]||looks.man,palette={...base,...(winter?{jacket:female?0x804d45:0x435b6c}:null)};
+ const female=look==='woman'||look==='neighbour',older=look==='mayor',child=look==='boy',base=looks[look]||looks.man;
+ const palette={...base,...(winter?{jacket:female?0x804d45:0x435b6c}:null)};
+ if(npc)Object.assign(palette,{jacket:npc.top,pants:npc.trousers,skin:npc.skin,hair:npc.hair});
  const jacketShade=new THREE.Color(palette.jacket),pantsShade=new THREE.Color(palette.pants);
  const mix=(a,b,t)=>[[ids[a],1-t],[ids[b],t]],smooth=(a,b,t)=>THREE.MathUtils.smoothstep(t,a,b);
- function vertex(x,y,z,color,weights){const v=new THREE.Color(color),shade=.97+.018*Math.sin(x*67+y*91+z*38);p.push(x,y,z);c.push(v.r*shade,v.g*shade,v.b*shade);const a=weights.filter(v=>v[1]>0);for(let k=0;k<4;k++){j.push(a[k]?.[0]||0);w.push(a[k]?.[1]||0);}}
+ function vertex(x,y,z,color,weights){const v=new THREE.Color(color),shade=.97+.018*Math.sin(x*67+y*91+z*38);if(child){const head=smooth(1.46,1.58,y);x*=1+head*.14;y+=(y-1.52)*head*.07;z*=1+head*.09;}p.push(x,y,z);c.push(v.r*shade,v.g*shade,v.b*shade);const a=weights.filter(v=>v[1]>0);for(let k=0;k<4;k++){j.push(a[k]?.[0]||0);w.push(a[k]?.[1]||0);}}
  const detail=(color,t)=>color.clone().multiplyScalar(t);
  function loft(rings,axis,color,weight,segments=20,shape){const start=p.length/3;for(const r of rings)for(let k=0;k<=segments;k++){const a=k/segments*Math.PI*2;let[x,y,z]=axis==='y'?[r[0]+Math.cos(a)*r[3],r[1],r[2]+Math.sin(a)*r[4]]:axis==='x'?[r[0],r[1]+Math.cos(a)*r[3],r[2]+Math.sin(a)*r[4]]:[r[0]+Math.cos(a)*r[3],r[1]+Math.sin(a)*r[4],r[2]];if(shape)[x,y,z]=shape(x,y,z,a);vertex(x,y,z,typeof color==='function'?color(x,y,z,a):color,weight(x,y,z));}
   for(let n=0;n<rings.length;n++)seams.push([start+n*(segments+1),start+n*(segments+1)+segments]);
@@ -23,13 +25,13 @@ export function humanGeometry(ids,look='man',winter=false){
  }
  function ellipsoid(at,scale,color,bone,seg=16,rings=9){const rs=[];for(let k=0;k<=rings;k++){const a=k/rings*Math.PI;rs.push([at[0],at[1]-Math.cos(a)*scale[1],at[2],Math.max(.0001,Math.sin(a)*scale[0]),Math.max(.0001,Math.sin(a)*scale[2])]);}loft(rs,'y',color,()=>[[ids[bone],1]],seg);}
  const torsoWeights=(x,y)=>y<1.15?mix('pelvis','spine',smooth(.92,1.16,y)):mix('spine','chest',smooth(1.18,1.43,y));
- const hip=female?.201:.181,waist=female?.148:.179,shoulder=female?.200:.231,coat=winter?.011:0;
+ const hip=child?.151:female?.201:.181,waist=child?.143:female?.148:.179,shoulder=child?.176:female?.200:.231,coat=winter?.011:0;
  loft([[0,.875,-.008,hip,.117],[0,.916,-.005,hip+.003,.124],[0,.968,-.011,hip-.005,.119],[0,1.037,-.014,waist+.011,.113],[0,1.102,-.017,waist,.108],[0,1.165,-.014,waist+.012,.117],[0,1.218,-.008,shoulder-.034,.129],[0,1.270,.002,shoulder-.025,female?.145:.137],[0,1.332,-.002,shoulder-.014,.132],[0,1.383,-.008,shoulder,.118],[0,1.431,-.009,shoulder-.009,.102],[0,1.465,-.007,shoulder-.048,.092],[0,1.497,0,.080,.067]].map(([x,y,z,wide,deep])=>[x,y,z,wide+coat,deep+coat]),'y',(x,y,z,a)=>detail(jacketShade,1+.065*Math.sin(y*61+a*.92)+(y<.93?-.16:0)),torsoWeights,32);
  loft([[0,.805,-.012,hip-.020,.099],[0,.854,-.013,hip+.014,.119],[0,.901,-.006,hip+.010,.126],[0,.958,-.006,hip,.118]],'y',palette.pants,()=>[[ids.pelvis,1]],28);
  loft([[0,1.47,0,.059,.059],[0,1.54,0,.060,.061],[0,1.58,.006,.065,.064]],'y',palette.skin,(x,y)=>mix('neck','head',smooth(1.51,1.57,y)),18);
  // Chin, cheekbones, forehead and skull, rather than a stretched sphere.
  const skin=new THREE.Color(palette.skin),warm=new THREE.Color(0xb57660),beard=new THREE.Color(0x5c5148),ridge=(value,center,width)=>Math.exp(-(((value-center)/width)**2));
- function faceTint(x,y,z){if(z<.037)return skin;const cheek=ridge(Math.abs(x),.059,.024)*ridge(y,1.65,.022),jaw=ridge(y,1.594,.036);return skin.clone().lerp(warm,cheek*(female?.31:.21)).lerp(beard,(female?0:older?.10:.17)*jaw);}
+ function faceTint(x,y,z){if(z<.037)return skin;const cheek=ridge(Math.abs(x),.059,.024)*ridge(y,1.65,.022),jaw=ridge(y,1.594,.036);return skin.clone().lerp(warm,cheek*((female||child)?.31:.21)).lerp(beard,(female||child?0:older?.10:.17)*jaw);}
  const facialShape=(x,y,z,a)=>{
   const front=Math.max(0,Math.sin(a))**3;
   const jaw=1-(female?.14:.03)*ridge(y,1.571,.061),cheek=1+(female?.045:0)*ridge(y,1.644,.027);

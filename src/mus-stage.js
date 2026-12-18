@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {createAvatar} from './avatar.js';
+import {NPC_CAST,npcAvatar} from './npc-cast.js';
 import {cardImage} from './mus-cards.js';
 
 export const musChairs=({x,z})=>[
@@ -10,7 +11,8 @@ export const musChairs=({x,z})=>[
 ];
 export function createMusStage(root,table,appearance){
  const group=new THREE.Group();group.name='Partida de mus · jugadores y cartas';group.visible=false;root.add(group);
- const chairs=musChairs(table),tints=[0xc4cdb9,0xcdb89a,0xc0c6ae,0xadbac8],loader=new THREE.TextureLoader(),images=new Map();
+ const chairs=musChairs(table),loader=new THREE.TextureLoader(),images=new Map();
+ const bots=[null,NPC_CAST.pilar,NPC_CAST.mateo,NPC_CAST.ines];
  const rigs=[null,null,null,null],cards=[];
  const geometry=new THREE.PlaneGeometry(.104,.151);
  const back=texture(null);
@@ -46,16 +48,17 @@ export function createMusStage(root,table,appearance){
   for(const [i,chair] of chairs.entries()){
    const occupant=occupants.find(p=>p.seat===i);
    if(!occupant){if(rigs[i])rigs[i].root.visible=false;continue;}
-   const style=i===seat?appearance():occupant.peerId?{look:occupant.look||'man',winter:occupant.winter}:{look:occupant.look||['host','neighbour','host','woman'][i],winter:i===2&&!occupant.look};
+   const profile=occupant.peerId?null:occupant.storyRival?NPC_CAST.javier:bots[i]??NPC_CAST.pablo;
+   const style=i===seat?appearance():profile?profile:{look:occupant.look||'man',winter:occupant.winter};
    let rig=rigs[i];
    if(!rig){
-    rig=createAvatar({look:style.look,realistic:true,outfitTint:tints[i]});
+    rig=createAvatar(profile?npcAvatar(profile):{look:style.look,realistic:true});
     rig.root.name='Jugador de mus '+(i+1);rig.root.position.set(chair.x,0,chair.z);
     rig.root.rotation.y=chair.heading;
     rig.root.traverse(object=>object.layers.enable(1));
     group.add(rig.root);rigs[i]=rig;
    }
-   rig.setAppearance(style.look,!!style.winter);rig.root.visible=true;
+   rig.setAppearance(style.look,!!style.winter,profile??undefined);rig.root.visible=true;
   }
   if(deal){
    time=0;animations=[];

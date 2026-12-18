@@ -1,20 +1,21 @@
 import {createAvatar} from './avatar.js';
+import {NPC_CAST,npcAvatar} from './npc-cast.js';
 import {dynamicObject} from './geometry-kit.js';
 
 const approach={x:158.5,z:-6.8};
 const counter={x:160.5,z:-5.55};
 const routeHeading=Math.atan2(counter.x-approach.x,counter.z-approach.z);
-const looks={Elena:'woman',Javier:'man',Nuria:'neighbour',Pablo:'host',Clara:'woman'};
+const customers={Elena:NPC_CAST.elena,Javier:NPC_CAST.javier,Nuria:NPC_CAST.nuria,Pablo:NPC_CAST.pablo,Clara:NPC_CAST.clara};
 
 export function createPoolCustomers(scene,env){
  let rig,current=null,walk=1;
  function show(customer){
   if(!customer){if(rig)rig.root.visible=false;current=null;return;}
-  const look=looks[customer]??'man';
+  const profile=customers[customer]??NPC_CAST.pablo;
   if(!rig){
-   rig=createAvatar({ground:env.ground,look,realistic:true,skinTint:0xc4916b,outfitTint:0x53756b});
+   rig=createAvatar(npcAvatar(profile,{ground:env.ground}));
    scene.add(dynamicObject(rig.root,'Clientes del bar de la piscina'));
-  }else rig.setAppearance(look,false);
+  }else rig.setAppearance(profile.look,false,profile);
   current=customer;walk=0;rig.root.name=customer;rig.root.visible=true;
   rig.root.rotation.y=routeHeading;
   update(0);

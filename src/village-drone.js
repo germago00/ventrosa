@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {createAvatar} from './avatar.js';
+import {NPC_CAST,npcAvatar} from './npc-cast.js';
 import {dynamicObject,mergeParts,partBox,partCylinder} from './geometry-kit.js';
 import {DRONE_PRICE} from './story-progress.mjs';
 
@@ -87,8 +88,8 @@ export function createVillageDrone(scene,env,progress,{notify,resetInput,playerC
   const {x,z}=seller;
   const visible=Math.hypot(feet.x-x,feet.z-z)<38;
   if(visible&&!family){
-   const adult=createAvatar({look:'man',realistic:true,outfitTint:0x73865a});
-   const child=createAvatar({look:'man',outfitTint:0xc98642});
+   const adult=createAvatar(npcAvatar(NPC_CAST.father));
+   const child=createAvatar(npcAvatar(NPC_CAST.child));
    child.root.scale.setScalar(.60);
    adult.root.name='Vendedor del dron';
    child.root.name='Niño jugando en Ando';

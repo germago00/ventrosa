@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {createAvatar} from './avatar.js';
+import {NPC_CAST,npcAvatar} from './npc-cast.js';
 import {dynamicObject,mergeParts,partBox,partCylinder} from './geometry-kit.js';
 import {cardImage} from './mus-cards.js';
 
@@ -7,12 +8,12 @@ export function createTerraceTables(scene,env){
  const plan=env.mapData.interactions?.terraceTables;
  const group=dynamicObject(new THREE.Group(),'Clientes de la terraza de la Revilla');
  const patrons=[];
- let age=0,props;
+ let age=0,poseTime=0,props;
 
  function build(){
   scene.add(group);
-  const sit=(point,table,look,tint)=>{
-   const rig=createAvatar({look,realistic:true,outfitTint:tint});
+  const sit=(point,table,character)=>{
+   const rig=createAvatar(npcAvatar(character));
    rig.root.position.fromArray(point);
    rig.root.rotation.y=Math.atan2(table[0]-point[0],table[2]-point[2]);
    group.add(rig.root);
@@ -21,9 +22,9 @@ export function createTerraceTables(scene,env){
    patrons.push({rig,seat});
    return rig;
   };
-  const smoker=sit(plan.smoker,plan.beer,'mayor',0x667050);
-  const coats=[0x95644e,0x537078,0x79556d,0x6d7652];
-  plan.seats.forEach((point,i)=>sit(point,plan.cards,i%2?'neighbour':'woman',coats[i]));
+  const smoker=sit(plan.smoker,plan.beer,NPC_CAST.smoker);
+  const players=[NPC_CAST.elena,NPC_CAST.nuria,NPC_CAST.clara,NPC_CAST.ines];
+  plan.seats.forEach((point,i)=>sit(point,plan.cards,players[i]));
   const solid=parts=>new THREE.Mesh(mergeParts(parts),new THREE.MeshStandardMaterial({vertexColors:true,roughness:.7}));
   const beer=solid([
    partCylinder([0,.076,0],[.032,.145,.032],0x593519),
@@ -88,18 +89,23 @@ export function createTerraceTables(scene,env){
 
  function update(dt,player,{active,indoors}){
   if(!plan)return;
-  const near=!indoors&&Math.hypot(player.x-plan.cards[0],player.z-plan.cards[2])<30;
+  const distance=Math.hypot(player.x-plan.cards[0],player.z-plan.cards[2]);
+  const near=!indoors&&distance<30,wasVisible=group.visible;
   group.visible=near;
   if(!near)return;
   props??=build();
   age+=active?dt:0;
+  poseTime+=active?dt:0;
   const turn=Math.floor(age/3)%4;
   const progress=(age%3)/3;
-  patrons.forEach(({rig,seat},i)=>{
-   const weight=i===turn+1?Math.sin(Math.PI*Math.min(1,progress*3))*.75:0;
-   seat.reach=weight?{right:-.065,forward:.64,weight}:null;
-   rig.update(active?dt:0,0,0,{mode:'sit',seat,headYaw:Math.sin(age*.7+i)*.15});
-  });
+  if(!wasVisible||distance<13||poseTime>.075){
+   patrons.forEach(({rig,seat},i)=>{
+    const weight=i===turn+1?Math.sin(Math.PI*Math.min(1,progress*3))*.75:0;
+    seat.reach=weight?{right:-.065,forward:.64,weight}:null;
+    rig.update(poseTime,0,0,{mode:'sit',seat,headYaw:Math.sin(age*.7+i)*.15});
+   });
+   poseTime=0;
+  }
   props.played.forEach(({mesh,x,z,from},i)=>{
    const slide=i===turn?1-THREE.MathUtils.smoothstep(progress,.03,.30):0;
    mesh.position.set(x+from.x*slide*.37,.008+i*.001+slide*.10,z+from.z*slide*.37);

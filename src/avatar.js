@@ -20,25 +20,28 @@ export function createAvatar(options={}){
  for(const[side,label]of [[-1,'right'],[1,'left']]){ids[label+'Thigh']=bone(label+'Thigh','pelvis',[side*.105,-.01,0]);ids[label+'Shin']=bone(label+'Shin',label+'Thigh',[0,-.415,0]);ids[label+'Foot']=bone(label+'Foot',label+'Shin',[0,-.405,0]);ids[label+'UpperArm']=bone(label+'UpperArm','chest',[side*.245,.11,0]);ids[label+'Forearm']=bone(label+'Forearm',label+'UpperArm',[0,-.31,0]);ids[label+'Hand']=bone(label+'Hand',label+'Forearm',[0,-.30,0]);}
  for(const label of ['right','left'])byName[label+'UpperArm'].rotation.z=label==='right'?-Math.PI/2:Math.PI/2;
  const boneIds=Object.fromEntries(bones.map((b,i)=>[b.name,i])),material=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.91});
- let look=options.look||'man',winter=false,geometry=humanGeometry(boneIds,look,winter);
+ let look=options.look||'man',winter=false,npc=options.npc,geometry=humanGeometry(boneIds,look,winter,npc);
  // Correct winding for the lofted surfaces without rendering double-sided skin.
  const mesh=new THREE.SkinnedMesh(geometry,material);mesh.name='human-body';mesh.castShadow=mesh.receiveShadow=true;root.add(mesh);root.updateMatrixWorld(true);const skeleton=new THREE.Skeleton(bones);mesh.bind(skeleton);mesh.frustumCulled=false;
  const visitor=options.realistic?attachVisitorModel(root,byName,mesh,options.outfitTint,options.skinTint):null;
- visitor?.appearance(look,winter);
- const variants=new Map([[look+':false',geometry]]);
- function setAppearance(nextLook=look,nextWinter=winter){
-  if(look===nextLook&&winter===nextWinter)return;
-  look=nextLook;winter=nextWinter;const key=look+':'+winter;
-  if(!variants.has(key))variants.set(key,humanGeometry(boneIds,look,winter));
-  mesh.geometry=geometry=variants.get(key);
-  visitor?.appearance(look,winter);
+ visitor?.appearance(look,winter,npc);
+ const variants=new Map();
+ function fallbackVariants(profile){if(!variants.has(profile))variants.set(profile,new Map());return variants.get(profile);}
+ fallbackVariants(npc).set(look+':false',geometry);
+ function setAppearance(nextLook=look,nextWinter=winter,nextNpc){
+  if(look===nextLook&&winter===nextWinter&&npc===nextNpc)return;
+  look=nextLook;winter=nextWinter;npc=nextNpc;
+  const key=look+':'+winter,appearances=fallbackVariants(npc);
+  if(!appearances.has(key))appearances.set(key,humanGeometry(boneIds,look,winter,npc));
+  mesh.geometry=geometry=appearances.get(key);
+  visitor?.appearance(look,winter,npc);
  }
  function setFade(value){material.transparent=value;material.opacity=value?.25:1;visitor?.fade(value);}
  function solePosition(side,target){
   if(!visitor?.solePosition(side,target))target.set(0,-.099,.05).applyMatrix4(byName[side+'Foot'].matrixWorld);
   return target;
  }
- function dispose(){visitor?.dispose();for(const variant of variants.values())variant.dispose();skeleton.dispose();material.dispose();}
+ function dispose(){visitor?.dispose();for(const appearances of variants.values())for(const variant of appearances.values())variant.dispose();skeleton.dispose();material.dispose();}
  const bindPose=bones.map(b=>({p:b.position.clone(),q:b.quaternion.clone()}));
  // The animation graph owns an independent pose. IK and transition blending
  // cannot contaminate AnimationMixer's cached properties on the visible rig.

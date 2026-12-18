@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import {createAvatar} from './avatar.js';
+import {NPC_CAST,npcAvatar} from './npc-cast.js';
 import {createTerraceTables} from './terrace-tables.js';
 
 export function createTerraceVisitor(scene,env){
  const tables=createTerraceTables(scene,env);
  const plan=env.mapData.interactions.terraceVisit;
- const rig=createAvatar({ground:env.ground,look:'host',realistic:true,outfitTint:0xc2aa8d});
+ const rig=createAvatar(npcAvatar(NPC_CAST.terrace,{ground:env.ground}));
  const actor=rig.root;
  actor.name='Vecino que entra y sale del bar';
  actor.visible=false;scene.add(actor);

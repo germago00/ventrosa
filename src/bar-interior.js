@@ -5,6 +5,7 @@ import {finishBar} from './bar-finish.js';
 import {createBarSeating} from './bar-seating.js';
 import * as THREE from 'three';
 import {createAvatar} from './avatar.js';
+import {NPC_CAST,npcAvatar} from './npc-cast.js';
 import {mergeParts,partBox,partCylinder,dynamicObject} from './geometry-kit.js';
 import {surfaceTexture} from './surface-materials.js';
 export function createBarInterior(scene,env,{move,toggle,notify,musNetwork,appearance,story,onChallenge,onTrade,waitressName,rivalName}){
@@ -41,16 +42,16 @@ export function createBarInterior(scene,env,{move,toggle,notify,musNetwork,appea
  for(let i=0;i<chairs.length;i++){const a=chairs[i],back=i<2;if(back)box([a.x,.49,a.z],[.45,.10,.44],0x76553b);else{cylinder([a.x,.735,a.z],[.235,.09,.235],0x79563e);metal.push({g:new THREE.TorusGeometry(.21,.018,5,16),p:[a.x,.29,a.z],r:[Math.PI/2,0,0],c:0x7c7867});}for(const x of [-.16,.16])for(const z of [-.16,.16])box([a.x+x,(a.top-.10)/2,a.z+z],[.045,a.top-.10,.045],0x4e4435,back?wood:metal);if(back){for(const x of [-.19,.19])box([a.x+x,.78,a.z+.18],[.05,.53,.05],0x5d4835);for(const y of [.76,.94])box([a.x,y,a.z+.18],[.43,.06,.05],0x76573c);}}
  for(const[target,mat]of [[wood,new THREE.MeshStandardMaterial({vertexColors:true,map:surfaceTexture('carpentry'),roughness:.86})],[stone,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.95})],[metal,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.45,metalness:.20})]]){const mesh=new THREE.Mesh(mergeParts(target),mat);if(mat.map){const a=mesh.geometry.attributes.position,n=mesh.geometry.attributes.normal,uv=new Float32Array(a.count*2);for(let i=0;i<a.count;i++){uv[i*2]=Math.abs(n.getX(i))>.7?a.getZ(i)*2:a.getX(i)*2;uv[i*2+1]=Math.abs(n.getY(i))>.7?a.getZ(i)*2:a.getY(i)*2;}mesh.geometry.setAttribute('uv',new THREE.BufferAttribute(uv,2));}mesh.castShadow=mesh.receiveShadow=true;root.add(mesh);}
  const lamps=[];for(const z of [-2.6,-7.0]){const mesh=new THREE.Mesh(new THREE.ConeGeometry(.25,.25,12),new THREE.MeshStandardMaterial({color:0x4d5146,emissive:0x695738,emissiveIntensity:.25}));mesh.position.set(0,2.46,z);root.add(mesh);const light=new THREE.PointLight(0xffd3a1,7,10,1.6);light.position.set(0,2.15,z);root.add(light);lamps.push(light);}root.add(new THREE.AmbientLight(0xe5d5ba,.28));const finish=finishBar(root,{chairs,doorX,windowX,lamps,angle});
- const host=createAvatar({look:'woman',realistic:true,outfitTint:0x68434c,skinTint:0xd19a73});host.root.name=waitressName;host.root.position.set(BAR_HOST.x,0,BAR_HOST.z);host.root.rotation.y=BAR_HOST.heading;root.add(host.root);
+ const host=createAvatar(npcAvatar(NPC_CAST.lucia));host.root.name=waitressName;host.root.position.set(BAR_HOST.x,0,BAR_HOST.z);host.root.rotation.y=BAR_HOST.heading;root.add(host.root);
  const waitressPoint=world(doorX+1.1,0,1.3);
  waitressPoint.y=env.ground(waitressPoint.x,waitressPoint.z);
  let outsideHost,rival;
  if(story){
-  outsideHost=createAvatar({look:'woman',realistic:true,outfitTint:0x68434c,skinTint:0xd19a73,ground:env.ground});
+  outsideHost=createAvatar(npcAvatar(NPC_CAST.lucia,{ground:env.ground}));
   outsideHost.root.name=waitressName+' · puerta del bar';outsideHost.root.position.set(waitressPoint.x,waitressPoint.y,waitressPoint.z);outsideHost.root.rotation.y=angle;
   outsideHost.root.visible=false;scene.add(dynamicObject(outsideHost.root,waitressName+' · puerta del bar'));
   const chair=musChairs(musTable)[2];
-  rival=createAvatar({look:'neighbour',realistic:true,outfitTint:0xc0c6ae,skinTint:0xb88262});
+  rival=createAvatar(npcAvatar(NPC_CAST.javier));
   rival.root.name=rivalName;rival.root.position.set(chair.x,0,chair.z);rival.root.rotation.y=chair.heading;rival.root.visible=false;root.add(rival.root);
  }
  let inside=false,playerPosition={x:0,y:0,z:0},playerHeading=0,hostLook=0,colliders=[],interiorHandles=new Map(),candidate=null,open=false;const outside=world(doorX,0,1.45),entry=world(doorX,0,-1.85);outside.y=Math.max(env.ground(outside.x,outside.z),env.stats.architecture.counts.barApproach?.street[1]??-Infinity);

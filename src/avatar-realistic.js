@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
+import {dressNpcMesh,npcHeadBounds} from './npc-mesh.js';
 
 const assets=new Map();
 const residentLooks={mayor:{height:1.72},host:{height:1.83},neighbour:{height:1.63}};
@@ -38,7 +39,7 @@ function loadVisitorModel(look) {
 }
 
 export function loadVisitorModels(look) {
- return Promise.all([look,...Object.keys(residentLooks)].map(loadVisitorModel));
+ return Promise.all(['man','woman',look,...Object.keys(residentLooks)].map(loadVisitorModel));
 }
 
 export function attachVisitorModel(root,bones,fallback,outfitTint,skinTint){
@@ -52,10 +53,11 @@ export function attachVisitorModel(root,bones,fallback,outfitTint,skinTint){
  let active=null, faded=false, appearanceRequest=0;
  const variants=new Map();
 
- function create(template,look){
+ function create(template,look,npc){
   const model=clone(template);
   const bounds=new THREE.Box3().setFromObject(model,true);
-  const scale=(residentLooks[look]?.height??1.79)/(bounds.max.y-bounds.min.y);
+  const scale=(residentLooks[look]?.height??1.79)/(bounds.max.y-bounds.min.y)*(npc?.height??1);
+  const headBounds=npc?npcHeadBounds(template):null;
   model.scale.setScalar(scale);
   model.position.y=-bounds.min.y*scale;
   model.updateMatrixWorld(true);
@@ -96,6 +98,7 @@ export function attachVisitorModel(root,bones,fallback,outfitTint,skinTint){
     object.material.roughness=.79;
     if(object.material.normalMap)object.material.normalScale.multiplyScalar(.82);
    }
+   if(npc)dressNpcMesh(object,npc,headBounds);
    const {transparent,opacity,depthWrite}=object.material;
    materials.push({material:object.material,transparent,opacity,depthWrite});
   });
@@ -103,14 +106,16 @@ export function attachVisitorModel(root,bones,fallback,outfitTint,skinTint){
   return {model,pairs,hip,hipPosition,materials,legs,arms};
  }
 
- function appearance(look,winter){
+ function appearance(look,winter,npc){
   const key=residentLooks[look]?look:(look.startsWith('woman')?'woman':'man')+(winter?'-winter':'');
+  if(!variants.has(npc))variants.set(npc,new Map());
+  const appearances=variants.get(npc);
   const request = ++appearanceRequest;
   function show(template) {
    if(request!==appearanceRequest || !template)return;
    if(active)active.model.visible=false;
-   if(!variants.has(key))variants.set(key,create(template,key));
-   active=variants.get(key);
+   if(!appearances.has(key))appearances.set(key,create(template,key,npc));
+   active=appearances.get(key);
    active.model.visible=true;
    fallback.visible=false;
    applyFade();
@@ -257,7 +262,7 @@ export function attachVisitorModel(root,bones,fallback,outfitTint,skinTint){
  }
  function dispose(){
   appearanceRequest++;
-  for(const {model,materials} of variants.values()){
+  for(const appearances of variants.values())for(const {model,materials} of appearances.values()){
    model.removeFromParent();
    for(const {material} of materials)material.dispose();
   }

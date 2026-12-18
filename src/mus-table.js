@@ -26,7 +26,7 @@ export function createMusTable(toggle,network,stage){
   mus:get('#mus-vote').value,target:25,gamesToWin:Number(get('#mus-games').value)});
  const selected=new Set();
  let game=null,remote=null,waiting=false,timer=null,dealUntil=0,dealKey='',online=false,lastRemoteGame=null,challenge=null,resultReported=false;
- const localOccupants=()=>game.state.seats.map(s=>({seat:s,name:s===2&&challenge?challenge.name:MUS_NAMES[s],peerId:s===0?'local':null,look:s===2&&challenge?'neighbour':undefined}));
+ const localOccupants=()=>game.state.seats.map(s=>({seat:s,name:s===2&&challenge?challenge.name:MUS_NAMES[s],peerId:s===0?'local':null,storyRival:s===2&&!!challenge}));
  const current=()=>online?remote:game&&{rules:game.state.rules,id:'local',seat:0,host:true,state:game.state,format:game.state.format,difficulty:game.state.difficulty,occupants:localOccupants(),cards:game.cards(),actions:game.actions()};
  function stopTimer(){clearTimeout(timer);timer=null;}
  function screen(playing){

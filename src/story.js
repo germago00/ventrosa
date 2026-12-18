@@ -178,6 +178,7 @@ export function createStory(scene,env,progress,{toggle,notify,equip,restoreFores
    if(stage==='dog-offer')talk('El perro de Javier',[
     [alias,'Lucía me ha dicho que estás buscando a tu perro. ¿Te echo una mano?'],
     [MUS_RIVAL,'Sí, gracias. Creo que está por las afueras.'],
+    [MUS_RIVAL,progress.hasDrone()?'Con el dron quizá lo veas mejor desde arriba.':'Igual desde arriba se le ve mejor. El padre que está con su hijo en el parque infantil, enfrente del frontón, vende un dron.'],
     [alias,'Voy a dar una vuelta a ver si lo encuentro.'],
    ],'Buscar al perro',()=>advance('accept-search'));
    else if(stage==='dog-reunited')talk('De vuelta en la plaza',[

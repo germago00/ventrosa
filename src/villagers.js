@@ -2,28 +2,28 @@ import {createMayorTour} from './mayor-tour.js';
 import {mayorLabel,createMayorDialog,GUIDE_TOPICS} from './mayor-guide.js';
 import * as THREE from 'three';
 import {createAvatar} from './avatar.js';
+import {NPC_CAST,npcAvatar} from './npc-cast.js';
 import {createVillageNavigation} from './village-navigation.js';
 // Non-blocking ambient residents; Domingo and his role are supplied by the user.
 export function createVillagers(scene,env,notify,options={}){
  const tour=createMayorTour(env,notify,GUIDE_TOPICS),guide=createMayorDialog(options.onGuide,tour),entrance=env.safePoint(env.mapData.pois.find(p=>p.id==='ref/puente-entrada'));
  const heightCache=new Map(),cachedGround=(x,z)=>{const xx=Math.round(x*12),zz=Math.round(z*12),key=xx+','+zz;if(!heightCache.has(key)){if(heightCache.size>4096)heightCache.clear();heightCache.set(key,env.ground(xx/12,zz/12));}return heightCache.get(key);};
  const specs=[
-  ...(options.story?[{name:'Santiago',look:'mayor',heading:2.1,route:[[options.story.start.x,options.story.start.z]],story:true}]:[{name:'Domingo',look:'mayor',guide:true,heading:.8,route:[[entrance.x,entrance.z]]}]),
+  ...(options.story?[{name:'Santiago',cast:'santiago',heading:2.1,route:[[options.story.start.x,options.story.start.z]],story:true}]:[{name:'Domingo',cast:'domingo',guide:true,heading:.8,route:[[entrance.x,entrance.z]]}]),
   ...(options.story?[
-   {name:'Álvaro',look:'man',heading:options.alvaro.heading,route:[[options.alvaro.x,options.alvaro.z]],tint:0x435f73,skin:0xc4916b,story:true},
-   {name:'Raquel',look:'woman',heading:1.55,route:[[options.raquel.x,options.raquel.z]],tint:0x985665,skin:0xd9a082,story:true},
+   {name:'Álvaro',cast:'alvaro',heading:options.alvaro.heading,route:[[options.alvaro.x,options.alvaro.z]],story:true},
+   {name:'Raquel',cast:'raquel',heading:1.55,route:[[options.raquel.x,options.raquel.z]],story:true},
   ]:[]),
-  {name:'Vecino del banco',look:'mayor',sit:true,heading:Math.PI,route:[[-76,88]],tint:0xbd9078},
-  {name:'Vecina de la terraza',look:'neighbour',heading:1.55,route:[[-61,91],[-64,94]]},
-  {name:'Paseante',look:'man',heading:2.4,route:[[-74,101],[-76,95],[-74,90]],tint:0xb8c9de},
-  {name:'Paseante de Ando',look:'woman',heading:2.6,route:[[-71.75,45.78],[-73.2,48.5]],tint:0xad7060,greeting:'Voy a dar una vuelta por Ando.'},
-  {name:'Vecino de Llano',look:'host',heading:.8,route:[[120.28,-103.47],[121.5,-101.8]],tint:0x928369,greeting:'¡Buenas! Hoy da gusto pasear.'},
-  {name:'Paseante de la piscina',look:'man',heading:1.55,route:[[161.3,19.9],[165,19.4]],tint:0x718496,greeting:'Voy hacia la piscina.'},
-  {name:'Vecino',look:'host',heading:3.2,route:[[-68,96],[-64,99],[-60,96]],tint:0x9ea88e},
+  {name:'Vecino del banco',cast:'bench',sit:true,heading:Math.PI,route:[[-76,88]]},
+  {name:'Vecina de la terraza',cast:'neighbour',heading:1.55,route:[[-61,91],[-64,94]]},
+  {name:'Paseante',cast:'walker',heading:2.4,route:[[-74,101],[-76,95],[-74,90]]},
+  {name:'Paseante de Ando',cast:'ando',heading:2.6,route:[[-71.75,45.78],[-73.2,48.5]],greeting:'Voy a dar una vuelta por Ando.'},
+  {name:'Vecino de Llano',cast:'llano',heading:.8,route:[[120.28,-103.47],[121.5,-101.8]],greeting:'¡Buenas! Hoy da gusto pasear.'},
+  {name:'Paseante de la piscina',cast:'swimmer',heading:1.55,route:[[161.3,19.9],[165,19.4]],greeting:'Voy hacia la piscina.'},
+  {name:'Vecino',cast:'plaza',heading:3.2,route:[[-68,96],[-64,99],[-60,96]]},
  ];
  const actors=specs.map((s,i)=>{
-  const skins=[0xc99675,0xa67355,0xd7aa85,0xb98263,0xe3b899,0x93654f];
-  const rig=createAvatar({ground:cachedGround,look:s.look,realistic:true,outfitTint:s.tint??0x586952,skinTint:s.skin??skins[i%skins.length]});
+  const rig=createAvatar(npcAvatar(NPC_CAST[s.cast],{ground:cachedGround}));
   const root=rig.root;
   root.name=s.name;
   const route=s.route.filter(([x,z])=>!env.blocked(x,z,.4));

@@ -24,6 +24,7 @@ export function createRocketResident(id,fallback,decorate,{fallbackScale=1}={}){
  root.add(fallback.root);
  fallback.root.scale.setScalar(fallbackScale);
  let mixer,actions,clip,model,request;
+ const blending=new Map();
  function load(){
   request??=Promise.all([asset(id),asset((female.has(id)?'female':'male')+'-motion')]).then(([avatar,motion])=>{
    if(!avatar||!motion)return;
@@ -54,6 +55,10 @@ export function createRocketResident(id,fallback,decorate,{fallbackScale=1}={}){
     const action=mixer.clipAction(new AnimationClip(source.name,source.duration,tracks));
     return [source.name,action];
    }));
+   clip=actions.get('idle');
+   clip.setEffectiveWeight(1).play();
+   blending.set(clip,1);
+   mixer.update(0);
    fallback.root.removeFromParent();
    fallback.dispose();
   }).catch(error=>console.warn('Vecino Rocketbox · '+id,error));
@@ -67,12 +72,27 @@ export function createRocketResident(id,fallback,decorate,{fallbackScale=1}={}){
   const next=pose.clip??(pose.greeting?'wave':pose.talking&&pose.mode!=='sit'?'talk':pose.mode==='sit'?'sit_table_idle':speed>.12?(speed>2.25?'run':speed<1.10?'stroll':'walk'):'idle');
   const action=actions.get(next)??actions.get('idle');
   if(action!==clip){
-   clip?.fadeOut(.24);
-   action.reset().setEffectiveWeight(1).fadeIn(clip?.24:0).play();
+   if(!blending.has(action)){
+    action.reset().setEffectiveWeight(0).play();
+    blending.set(action,0);
+   }
    clip=action;
   }
   const pace=next==='run'?2.8:next==='stroll'?1:1.35;
   clip.setEffectiveTimeScale(['stroll','walk','run'].includes(next)?MathUtils.clamp(speed/pace,.55,1.8):1);
+  const blend=1-Math.exp(-dt*18);
+  let total=0;
+  for(const [playing,weight] of blending){
+   const nextWeight=MathUtils.lerp(weight,Number(playing===clip),blend);
+   if(playing!==clip&&nextWeight<.002){playing.stop();blending.delete(playing);continue;}
+   blending.set(playing,nextWeight);
+   total+=nextWeight;
+  }
+  for(const [playing,weight] of blending){
+   const normalized=weight/total;
+   blending.set(playing,normalized);
+   playing.setEffectiveWeight(normalized);
+  }
   mixer.update(dt);
  }
  return {root,update,state:()=>({realistic:Boolean(model)||fallback.state().realistic}),load};

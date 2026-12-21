@@ -40,7 +40,7 @@ export function createVillagers(scene,env,notify,options={}){
    env.mapData.pois.push({id:'ref/santiago',name:'Domingo · alcalde y guía',x,z,y:root.position.y});
   }
   scene.add(root);
-  return {...s,rig,route,index:route.length>1?1:0,wait:2+i,greet:0,poseTime:0,speed:0,headYaw:0};
+  return {...s,rig,route,index:route.length>1?1:0,wait:2+i,greet:0,poseTime:.11,speed:0,headYaw:0};
  });
  const benchPose={blend:1,hip:.94,footHeight:.10,footForward:.43,lean:.06};
  const santiago=options.story?actors[0]:null;

@@ -95,9 +95,13 @@ function reshapeHead(position,profile,bounds,hair,fit){
   const weight=MathUtils.smoothstep(y,bounds.max.y-height*1.39,bounds.max.y-height*.78);
   const hairWeight=hair?MathUtils.smoothstep(y,centre.y-height*.22,bounds.max.y):0;
   const hairLength=hair?MathUtils.smoothstep(z,bounds.min.z,bounds.max.z):0;
+  const lowerCurl=1-MathUtils.smoothstep(y,centre.y-height*.20,bounds.max.y-height*.13);
+  const sideCurl=MathUtils.smoothstep(Math.abs(x-centre.x),.035,.085);
+  const backCurl=1-MathUtils.smoothstep(z,centre.z,bounds.max.z);
+  const hairDrop=hair?(profile.hairDrop??0)*lowerCurl*Math.max(sideCurl,backCurl):0;
   displaced.setXYZ(i,
    x*MathUtils.lerp(1,wide,weight)*MathUtils.lerp(1,hairWidth,hairWeight),
-   y+(y-centre.y)*((tall-1)*weight+(hairHeight-1)*hairWeight),
+   y+(y-centre.y)*((tall-1)*weight+(hairHeight-1)*hairWeight)-hairDrop,
    z+(z-centre.z)*((depth-1)*weight+(hairDepth-1)*hairWeight*(1-.45*hairLength)));
  }
  shapes[key]=displaced;

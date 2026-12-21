@@ -4,7 +4,7 @@ export const BIKE_HOME={x:-8.5,z:137.3,heading:-.355,address:'Casa la Cal 5'};
 const clamp=THREE.MathUtils.clamp;
 export function bicycleMotion(state,dt,input,env){
  if(dt<=0)return {x:0,z:0,turn:0,speed:state.speed};
- const drive=clamp(input.forward||0,-1,1),steer=clamp(input.steer||0,-1,1),limit=input.fast?8.4:6.4;
+ const drive=clamp(input.forward||0,-1,1),steer=-clamp(input.steer||0,-1,1),limit=input.fast?8.4:6.4;
  const target=input.braking?0:drive>0?limit:drive<0?(state.speed>.15?0:-1.5):0;
  const acceleration=input.braking||drive<0&&state.speed>0?7:drive?3.4:2.1;
  state.speed+=clamp(target-state.speed,-acceleration*dt,acceleration*dt);
@@ -35,7 +35,7 @@ export function createBicycle(scene,env){
  const crank=new THREE.Group();crank.position.set(0,.43,-.04);root.add(crank);const crankParts=[];
  for(const s of [-1,1])crankParts.push(pipe([s*.10,0,0],[s*.10,0,s*.17],.018,0x9fa595),box([s*.15,0,s*.17],[.15,.035,.10],0x474f43));
  crank.add(new THREE.Mesh(mergeParts(crankParts),material));
- let parkedCollider=null;
+ let parkedCollider=null,visualY=state.y;
  function collider(){if(parkedCollider){env.world.removeCollider(parkedCollider,true);parkedCollider=null;}if(!state.riding)parkedCollider=env.world.createCollider(env.RAPIER.ColliderDesc.cuboid(.22,.46,.93).setTranslation(state.x,state.y+.48,state.z).setRotation({x:0,y:Math.sin(state.heading/2),z:0,w:Math.cos(state.heading/2)}));}
  const poi={id:'ref/bicycle',name:'Bicicleta · Casa la Cal 5',x:state.x,z:state.z,y:state.y};env.mapData.pois.push(poi);
  function near(p){return !state.riding&&Math.hypot(p.x-state.x,p.z-state.z)<2.3&&Math.abs(p.y-state.y)<1.6;}
@@ -46,7 +46,9 @@ export function createBicycle(scene,env){
  function update(dt,p,on,moved=0){
   if(state.riding){state.x=p.x;state.z=p.z;state.y=p.y;if(on){state.phase+=moved/.33;if(Math.abs(state.speed)>.2&&moved<Math.abs(state.speed)*dt*.15)state.speed=0;}}
   state.pitch=THREE.MathUtils.clamp(-Math.atan2(env.ground(state.x+Math.sin(state.heading)*.76,state.z+Math.cos(state.heading)*.76)-env.ground(state.x-Math.sin(state.heading)*.76,state.z-Math.cos(state.heading)*.76),1.52),-.45,.45);
-  root.position.set(state.x,state.y,state.z);root.rotation.order='YXZ';root.rotation.set(state.pitch,state.heading,state.riding?(state.lean||0):.10);
+  visualY=!state.riding||!dt||Math.abs(state.y-visualY)>.75
+   ?state.y:THREE.MathUtils.lerp(visualY,state.y,1-Math.exp(-dt*20));
+  root.position.set(state.x,visualY,state.z);root.rotation.order='YXZ';root.rotation.set(state.pitch,state.heading,state.riding?(state.lean||0):.10);
   wheels.forEach(w=>w.rotation.x=state.phase);handlebars.rotation.y=(state.steerVisual||0)*.30;wheels[1].rotation.y=handlebars.rotation.y;crank.rotation.x=state.phase*.45;
   poi.x=state.x;poi.z=state.z;poi.y=state.y;poi.heading=state.heading;
  }

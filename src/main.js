@@ -366,7 +366,7 @@ async function boot(){
     document.body.append(poolPrompt);
    }
    javier=createJavier(scene,env,progress,barInterior.door);
-   drone=createVillageDrone(scene,env,progress,{notify:toast,playerCollider:collider,searchTarget:javier.searchTarget,resetInput:()=>{
+   drone=createVillageDrone(scene,env,progress,{notify:toast,toggle:toggleStory,playerCollider:collider,searchTarget:javier.searchTarget,resetInput:()=>{
     keys.clear();touch?.reset();dragging=mouseHeld=false;clearScope();
     activities.cancel();activities.equip('walk');accumulator=0;
    }});
@@ -559,7 +559,11 @@ function interact(fromTouch=false){
  }else if((!progress||progress.hasBike())&&bike.near(feet)){
   const on=bike.mount(feet);if(!on)return;activities.cancel();activities.equip('walk');keys.delete('KeyE');body.setTranslation({x:on.x,y:on.y+playerCenter+.08,z:on.z},true);body.setNextKinematicTranslation({x:on.x,y:on.y+playerCenter+.08,z:on.z});yaw=on.heading+Math.PI;avatar.rotation.y=on.heading;velocityY=0;toast(touch?'Bici · Joystick para pedalear y girar · Mantén Freno para parar':'Bici: W pedalear, S frenar, A/D girar, E bajarse.');
  }else return activities.action({allowPrimary:!fromTouch});
- env.world.step();syncAvatar();if(previousAvatarPosition)avatarRig?.transition(previousAvatarPosition,bike.riding()?'mount':'dismount',previousAvatarYaw);avatarRig?.update(0,0,walkPhase,bike.riding()?bike.pose():activities?.pose());
+ env.world.step();syncAvatar();
+ if(bike.riding())avatar.position.y=bike.root.position.y;
+ else bike.update(0,avatar.position,false);
+ if(previousAvatarPosition)avatarRig?.transition(previousAvatarPosition,bike.riding()?'mount':'dismount',previousAvatarYaw);
+ avatarRig?.update(0,0,walkPhase,bike.riding()?bike.pose():activities?.pose());
 }
 
 function axisInput(positive,positiveArrow,negative,negativeArrow,touchValue=0){
@@ -650,10 +654,11 @@ function physics(dt,override){
 
  const amplitude=len>.01?.60:0;
 
- if(activities?.aiming())avatar.rotation.y=yaw+Math.PI;else{const facing=activities?.facing();if(facing!==null&&facing!==undefined)avatar.rotation.y=facing;}
+ if(!bike.riding()){if(activities?.aiming())avatar.rotation.y=yaw+Math.PI;else{const facing=activities?.facing();if(facing!==null&&facing!==undefined)avatar.rotation.y=facing;}}
  if(seatMotion)avatar.rotation.y=seatMotion.heading;
  syncAvatar();avatar.updateMatrixWorld(true);const at=body.translation(),active=running&&started&&$('map-panel').hidden&&$('credits').hidden;activities?.setHeld(active&&(keys.has('KeyE')||mouseHeld||touch?.held()));activities?.setAimPitch(pitch-.12);activities?.setScoped(wantsScope());activities?.update(dt,{x:at.x,y:at.y-playerCenter,z:at.z},active,len>.01?speed:0);
  const feet={x:at.x,y:at.y-playerCenter,z:at.z};story?.update(feet,active&&!bike.riding()&&!cal5.inside()&&!maestro.inside(),barInterior.inside());photoMode?.updateStation(feet,active&&!bike.riding()&&!maestro.inside()&&!barInterior.inside()&&!cal5.inside());maestro.update(feet,active&&!bike.riding()&&!barInterior.inside()&&!cal5.inside());bike?.update(dt,feet,active,Math.hypot(corrected.x,corrected.z));
+ if(bike.riding())avatar.position.y=bike.root.position.y;
  ambience?.update(dt,feet,{active,yaw,weather:env.atmosphere,fire:activities?.fireState(),sound:activities?.audioEnabled(),inside:barInterior.inside()?'bar':cal5.inside()||maestro.inside()?'house':null});
  avatarRig?.update(active?dt:0,bike?.riding()?0:Math.hypot(corrected.x,corrected.z)/Math.max(dt,.001),walkPhase,bike?.riding()?bike.pose():barInterior.pose()||{...activities?.pose(),grounded});
  snowFootprints?.step(dt,avatarRig,{active:active&&!barInterior.inside()&&!cal5.inside()&&!maestro.inside(),grounded,riding:bike.riding(),moved:Math.hypot(corrected.x,corrected.z),snow:env.atmosphere,heading:avatar.rotation.y});
@@ -695,13 +700,14 @@ function updateScopeCamera(dt,snap){
  return changed;
 }
 
+let cameraClose=false;
 function updateCamera(dt,snap=false){
  if(barInterior?.musOpen()){barInterior.musCamera(camera);return;}
  const scopeChanged=updateScopeCamera(dt,snap);
 
  if(niva?.driving()){nivaCamera.update(niva.state(),yaw,pitch,distance,dt,snap,keys.has('KeyX'));return;}
  nivaCamera?.reset();
- if(!body)return;const p=body.translation();focus.set(p.x,p.y-playerCenter+(barInterior.inside()?barInterior.cameraFocus():1.48),p.z);
+ if(!body)return;const p=body.translation();focus.set(p.x,(bike?.riding()?bike.root.position.y:p.y-playerCenter)+(barInterior.inside()?barInterior.cameraFocus():1.48),p.z);
 
  if(activities?.aiming()){
 
@@ -736,7 +742,8 @@ function updateCamera(dt,snap=false){
 
  camera.position.copy(cameraLimit(focus,camera.position));camera.lookAt(focus);
 
- const close=camera.position.distanceTo(focus)<1.25;avatarRig.setFade(close);
+ cameraClose=!bike?.riding()&&camera.position.distanceTo(focus)<(cameraClose?1.45:1.10);
+ avatarRig.setFade(cameraClose);
 
 }
 
@@ -779,7 +786,7 @@ function frame(time){
  const active=running&&started;
  const flying=drone?.flying();
  const idle=!active&&!photoCamera;
- if(idle&&time-lastIdleFrame<(finale?.serving()||storySpeaker?30:95))return;
+ if(idle&&time-lastIdleFrame<(finale?.serving()||storySpeaker||drone?.isDialogOpen()?30:95))return;
  const dt=idle?Math.min(.12,(time-lastIdleFrame)/1000):Math.min(.09,Math.max(.001,rawDt));
  lastIdleFrame=time;
  if(!active){ambience.update(dt,avatar.position,{active:false});story?.update(avatar.position,false);}
@@ -921,6 +928,10 @@ canvas.addEventListener('wheel',e=>{if(running){e.preventDefault();distance=THRE
 document.addEventListener('pointerlockchange',()=>{if(started&&!document.pointerLockElement&&running&&$('map-panel').hidden&&$('credits').hidden&&!environmentUI?.isOpen())pause();});
 
 addEventListener('keydown',e=>{
+ if(drone?.isDialogOpen()){
+  if(e.code==='Escape'){e.preventDefault();drone.closeDialog();}
+  return;
+ }
  if(baker?.isOpen()){
   if(e.code==='Escape'||e.code==='KeyE'&&!e.repeat){e.preventDefault();baker.close();}
   return;

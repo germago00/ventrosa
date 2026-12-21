@@ -7,7 +7,7 @@ import {DRONE_PRICE} from './story-progress.mjs';
 
 export const DRONE_PAD={x:65,z:-150};
 
-export function createVillageDrone(scene,env,progress,{notify,resetInput,playerCollider,searchTarget}){
+export function createVillageDrone(scene,env,progress,{notify,toggle,resetInput,playerCollider,searchTarget}){
  const base=env.ground(DRONE_PAD.x,DRONE_PAD.z);
  const pad=new THREE.Vector3(DRONE_PAD.x,base+.24,DRONE_PAD.z);
  const root=dynamicObject(new THREE.Group(),'Dron · iglesia');
@@ -83,6 +83,66 @@ export function createVillageDrone(scene,env,progress,{notify,resetInput,playerC
  ui.append(flightControls);
 
  const seller=env.mapData.interactions?.droneSeller;
+ const paths=env.mapData.interactions?.andoChildren??[];
+ const panel=document.createElement('div');
+ panel.className='panel-scrim';panel.hidden=true;
+ panel.innerHTML='<div class="environment-card" role="dialog" aria-modal="true" aria-labelledby="drone-father-title"><h2 id="drone-father-title">El padre del parque</h2><p></p><button class="primary" type="button"></button><button class="secondary" type="button">Hasta luego</button></div>';
+ document.body.append(panel);
+ const line=panel.querySelector('p'),nextLine=panel.querySelector('.primary'),leave=panel.querySelector('.secondary');
+ function closeDialog(){if(!panel.hidden){panel.hidden=true;toggle(false);}}
+ leave.onclick=closeDialog;
+ function openDialog(){
+  const lines=[
+   'Buenas. Nos quedamos un rato aquí después de pasar por el frontón. A los dos les cuesta irse cuando se ponen a jugar.',
+   progress
+    ?allowed()?'¿Qué tal va el dron? Desde arriba se distingue bien el camino que sale del pueblo.':'Si necesitas ver los caminos desde arriba, tengo un dron que no uso. Te lo dejo por '+DRONE_PRICE+' €.'
+    :'Si quieres ver el pueblo desde arriba, en la iglesia hay un dron que puedes probar.',
+  ];
+  let index=0;
+  function show(){
+   line.textContent=lines[index];
+   nextLine.hidden=index===1&&allowed();
+   nextLine.textContent=index===0?'Continuar':'Comprar dron · '+DRONE_PRICE+' €';
+  }
+  nextLine.onclick=()=>{
+   if(index===0){index=1;show();if(nextLine.hidden)leave.focus();return;}
+   if(progress.buyDrone()){
+    closeDialog();
+    notify('Dron comprado · Pulsa 5 o toca «Desplegar dron».');
+   }else{
+    line.textContent='Ahora mismo no te llega. Si juntas los '+DRONE_PRICE+' €, me encontrarás por aquí.';
+    nextLine.hidden=true;leave.focus();
+   }
+  };
+  panel.hidden=false;toggle(true);show();nextLine.focus();
+ }
+ function childRoute(actor,points,delay){
+  if(points?.length)actor.root.position.copy(points[0]);
+  return {actor,points,delay,target:1};
+ }
+ function playChild(child,dt){
+  const {actor,points}=child;
+  if(!points?.length)return;
+  const at=actor.root.position;
+  const from=points[(child.target+points.length-1)%points.length],to=points[child.target];
+  const dx=to.x-at.x,dz=to.z-at.z;
+  const distance=Math.hypot(dx,dz);
+  child.delay=Math.max(0,child.delay-dt);
+  const speed=child.delay||distance<=.03?0:child.target%2===0?2.45:1.28;
+  if(speed&&distance>.03){
+   const move=Math.min(distance,speed*dt)/distance;
+   at.x+=dx*move;at.z+=dz*move;
+   const fraction=1-(distance-Math.min(distance,speed*dt))/Math.hypot(to.x-from.x,to.z-from.z);
+   at.y=THREE.MathUtils.lerp(from.y,to.y,fraction);
+   const turn=THREE.MathUtils.euclideanModulo(Math.atan2(dx,dz)-actor.root.rotation.y+Math.PI,2*Math.PI)-Math.PI;
+   actor.root.rotation.y+=turn*(1-Math.exp(-dt*12));
+  }else if(!child.delay){
+   at.copy(to);
+   child.delay=child.target%2===0?1.5:.45;
+   child.target=(child.target+1)%points.length;
+  }
+  actor.update(dt,speed,undefined,{mode:'walk',grounded:true,greeting:child.delay>1.1});
+ }
  let family;
  function updateFamily(feet,dt){
   if(!seller)return;
@@ -96,24 +156,17 @@ export function createVillageDrone(scene,env,progress,{notify,resetInput,playerC
    child.root.name='Niño jugando en Ando';
    friend.root.name='Niña jugando en Ando';
    scene.add(adult.root,child.root,friend.root);
-   family={adult,child,friend};
+   family={adult,child,friend,routes:[childRoute(child,paths[0],.4),childRoute(friend,paths[1],1.3)]};
   }
   if(!family)return;
-  const {adult,child,friend}=family;
+  const {adult,child,friend,routes}=family;
   adult.root.visible=child.root.visible=friend.root.visible=visible;
   if(!visible)return;
-  const play=env.mapData.interactions.andoChildren??seller;
-  const t=age*1.95,cx=play.x+Math.cos(t)*1.24,cz=play.z+Math.sin(t)*1.24;
-  child.root.position.set(cx,env.ground(cx,cz)+.055,cz);
-  child.root.rotation.y=Math.atan2(-Math.sin(t),Math.cos(t));
-  const other=t-1.42,fx=play.x+Math.cos(other)*1.24,fz=play.z+Math.sin(other)*1.24;
-  friend.root.position.set(fx,env.ground(fx,fz)+.035,fz);
-  friend.root.rotation.y=Math.atan2(-Math.sin(other),Math.cos(other));
+  for(const route of routes)playChild(route,dt);
+  const talking=!panel.hidden,lookAt=talking?feet:child.root.position;
   adult.root.position.set(x,env.ground(x,z)+.055,z);
-  adult.root.rotation.y=Math.atan2(cx-x,cz-z);
-  child.update(dt,2.37,undefined,{mode:'walk',grounded:true});
-  friend.update(dt,2.37,undefined,{mode:'walk',grounded:true});
-  adult.update(dt,0,undefined,{mode:'walk',headYaw:Math.sin(t)*.14,greeting:Math.sin(age*1.4)>.98});
+  adult.root.rotation.y=Math.atan2(lookAt.x-x,lookAt.z-z);
+  adult.update(dt,0,undefined,{mode:'walk',talking,headYaw:talking?0:Math.sin(age*1.1)*.12});
  }
 
  function stop(){
@@ -145,13 +198,7 @@ export function createVillageDrone(scene,env,progress,{notify,resetInput,playerC
  }
  function interact(){
   if(flying){stop();return true;}
-  if(near==='seller'){
-   if(progress.buyDrone()){
-    notify('Dron comprado por '+DRONE_PRICE+' € · Pulsa 5 o toca «Desplegar dron».');
-    near=null;ui.hidden=true;
-   }else notify('El dron cuesta '+DRONE_PRICE+' €. Puedes ganar dinero vendiendo leña o caza.');
-   return true;
-  }
+  if(near==='seller'){openDialog();return true;}
   return near==='pad'&&deploy(pad);
  }
 
@@ -161,7 +208,7 @@ export function createVillageDrone(scene,env,progress,{notify,resetInput,playerC
   near=null;
   if(canInteract&&!flying){
    if(!progress&&Math.hypot(feet.x-pad.x,feet.z-pad.z)<2.1&&Math.abs(feet.y-base)<1.6)near='pad';
-   else if(progress&&seller&&!allowed()&&Math.hypot(feet.x-seller.x,feet.z-seller.z)<2.6&&Math.abs(feet.y-env.ground(seller.x,seller.z))<1.6)near='seller';
+   else if(seller&&Math.hypot(feet.x-seller.x,feet.z-seller.z)<2.6&&Math.abs(feet.y-env.ground(seller.x,seller.z))<1.6)near='seller';
   }
   const portableButton=progress&&allowed()&&input.touch&&!flying&&!near;
   action.onclick=portableButton?()=>useTool(feet,input.heading):interact;
@@ -169,8 +216,8 @@ export function createVillageDrone(scene,env,progress,{notify,resetInput,playerC
   flightControls.hidden=!flying||!canInteract||!input.touch;
   if(!canInteract)held.clear();
   message.textContent=flying?(input.touch?'Joystick · Arrastra para mirar':'WASD · Espacio sube · Q baja'):
-   near==='seller'?'Dron · '+DRONE_PRICE+' €':'';
-  action.textContent=flying?'E · Volver al personaje':near==='seller'?'E · Comprar dron':portableButton?'Desplegar dron':'E · Pilotar dron';
+   near==='seller'?'Parque infantil':'';
+  action.textContent=flying?'E · Volver al personaje':near==='seller'?'E · Hablar con el padre':portableButton?'Desplegar dron':'E · Pilotar dron';
   if(!flying)return null;
 
   const time=canInteract?dt:0;
@@ -225,7 +272,7 @@ export function createVillageDrone(scene,env,progress,{notify,resetInput,playerC
    velocity[axis]=0;
   }else p[axis]=next;
  }
- return {update,interact,useTool,stop,flying:()=>flying,position:()=>root.position,mapYaw:()=>yaw-Math.PI,look(dx,dy){
+ return {update,interact,useTool,stop,closeDialog,isDialogOpen:()=>!panel.hidden,flying:()=>flying,position:()=>root.position,mapYaw:()=>yaw-Math.PI,look(dx,dy){
   yaw-=dx*.0023;
   pitch=THREE.MathUtils.clamp(pitch-dy*.0019,-.85,.70);
  }};

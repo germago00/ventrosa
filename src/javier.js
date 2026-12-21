@@ -63,7 +63,8 @@ export function createJavier(scene,env,progress,door){
   const route=createVillageNavigation(env).path(plaza,door);
   return route.length?[...route,door]:acrossPlaza;
  }
- function update(dt,viewer,active){
+ let poseTime=0;
+ function update(dt,viewer,active,speaker){
   const phase=stage(),walking=phase==='javier-to-bar',running=phase==='dog-return';
   const ownerOutside=!progress||['dog-offer','dog-search','dog-return','dog-reunited','javier-to-bar'].includes(phase);
   const dogOutside=!progress||running||phase==='dog-search'||phase==='dog-reunited'||walking||progress.musOpen();
@@ -74,7 +75,14 @@ export function createJavier(scene,env,progress,door){
    if(move(person,walk[0],1.55,dt))walk.shift();
    if(!walk.length){progress.advance('javier-arrived');person.visible=false;}
   }
-  if(person.visible)rig.update(active?dt:0,walking?1.55:0,undefined,{mode:'walk',grounded:true});
+  if(person.visible){
+   const talking=speaker==='Chino';
+   poseTime+=active||talking?dt:0;
+   if(talking||distance(person.position,viewer)<21||poseTime>.10){
+    rig.update(poseTime,walking?1.55:0,undefined,{mode:'walk',grounded:true,talking});
+    poseTime=0;
+   }
+  }
   let speed=0;
   if(active&&running){
    route??=routeHome();

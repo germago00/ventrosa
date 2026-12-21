@@ -20,7 +20,7 @@ export const STORY_NIVA={x:-69,z:96,heading:2.55};
 export const WAITRESS='Lucía';
 export const MUS_RIVAL='Chino';
 
-export function createStory(scene,env,progress,{toggle,notify,equip,restoreForest,sheep,clock,repairClock,rifle,waitress,onWin,barInterior,bike,santiagoPosition,finale,javier}){
+export function createStory(scene,env,progress,{toggle,notify,equip,restoreForest,sheep,clock,repairClock,rifle,waitress,onWin,barInterior,bike,santiagoPosition,finale,javier,onSpeaker}){
  const clockPoint=clock?{x:clock.root[0]-.06,y:clock.root[1]+.22,z:clock.root[2]+clock.width/2+2.1}:null;
  const bar=env.mapData.pois.find(p=>p.id==='ref/bar-door');
  const panel=document.createElement('section');
@@ -90,13 +90,14 @@ export function createStory(scene,env,progress,{toggle,notify,equip,restoreFores
   function showLine(){
    const [speaker,message]=dialogue[index],name=document.createElement('strong'),bubble=document.createElement('p');
    name.textContent=speaker; bubble.textContent=message;
+   onSpeaker?.(speaker);
    lines.replaceChildren(name,bubble);
    next.textContent=index===dialogue.length-1?label:'Siguiente';
   }
   showLine();
   next.onclick=()=>{
    if(++index<dialogue.length){showLine();return;}
-   panel.hidden=true;toggle(false);finish?.();render();
+   panel.hidden=true;onSpeaker?.(null);toggle(false);finish?.();render();
   };
   panel.hidden=false;toggle(true);next.focus();
  }

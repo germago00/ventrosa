@@ -59,6 +59,8 @@ export function createAndo(h,ground,mapData,state){
   const [sellerX,,sellerZ]=point(12,1.8);
   mapData.interactions??={};
   mapData.interactions.droneSeller={x:sellerX,z:sellerZ};
+  const [playX,,playZ]=point(12,4.35);
+  mapData.interactions.andoChildren={x:playX,z:playZ};
 
   const triangles=THREE.ShapeUtils.triangulateShape(PARK.map(p=>new THREE.Vector2(...p)),[]);const vertices=PARK.map(p=>[p[0],state.height(...p)+.055,p[1]]);for(const t of triangles){tri('plain',...t.map(i=>vertices[i]),0x667e4e);world.createCollider(RAPIER.ColliderDesc.trimesh(new Float32Array(t.map(i=>vertices[i]).flat()),new Uint32Array([0,2,1])));}
 

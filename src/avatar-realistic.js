@@ -73,7 +73,8 @@ export function attachVisitorModel(root,bones,fallback,outfitTint,skinTint){
    const [upper,lower,foot]=['Thigh','Shin','Foot'].map(joint=>pairs.find(p=>p.source===bones[side+joint]));
    return {side,sign:i===0?-1:1,upper:upper.bone,lower:lower.bone,foot:foot.bone,
     footRest:foot.rest,sole:foot.bone.getWorldPosition(new THREE.Vector3()).y,
-    thighLength:lower.bone.position.length()*scale,shinLength:foot.bone.position.length()*scale};
+    thighLength:lower.bone.position.length()*scale,shinLength:foot.bone.position.length()*scale,
+    planted:false,contact:new THREE.Vector3()};
   });
   const arms=['right','left'].map(side=>{
    const [upper,lower,hand]=['UpperArm','Forearm','Hand'].map(joint=>pairs.find(p=>p.source===bones[side+joint]));
@@ -190,6 +191,14 @@ export function attachVisitorModel(root,bones,fallback,outfitTint,skinTint){
    if(pose.ground){
     const step=(pose.cycle+(sign===1?.5:0))%1;
     const contact=THREE.MathUtils.smoothstep(step,.015,.09)*(1-THREE.MathUtils.smoothstep(step,.17,THREE.MathUtils.lerp(.34,.26,pose.run)));
+    if(contact>.12&&pose.movement>.20){
+     const dx=leg.contact.x-ankle.x,dz=leg.contact.z-ankle.z,drift=Math.hypot(dx,dz);
+     if(!leg.planted||drift>.28){leg.contact.copy(ankle);leg.planted=true;}
+     else{
+      const weight=contact*.82;
+      ankle.x+=dx*weight;ankle.z+=dz*weight;
+     }
+    }else leg.planted=false;
     const slope=THREE.MathUtils.smoothstep(pose.movement,0,.4)*contact+(1-pose.movement);
     direction.copy(FORWARD).applyQuaternion(rootRotation).multiplyScalar(.13);
     const grade=Math.atan2(pose.ground(ankle.x+direction.x,ankle.z+direction.z)-pose.ground(ankle.x-direction.x,ankle.z-direction.z),.26);
@@ -203,7 +212,7 @@ export function attachVisitorModel(root,bones,fallback,outfitTint,skinTint){
     ankle.y+=clamp(lift,-.10,.19)*(lift>0?1:Math.max(contact,1-pose.movement));
    }
    desired.setFromEuler(footEuler).premultiply(rootRotation);
-  }
+  }else leg.planted=false;
   world.copy(ankle).sub(hipPoint);
   const distance=clamp(world.length(),.14,thighLength+shinLength-.008);
   world.normalize();

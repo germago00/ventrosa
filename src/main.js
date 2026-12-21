@@ -57,7 +57,7 @@ import {playerAppearance} from './player-appearance.js';
 const $=id=>document.getElementById(id),canvas=$('view');
 const plazaPreview=document.body.hasAttribute('data-plaza-demo');
 let improvedPlaza=true,plazaComparison,story,finale,poolBar,drone,javier;
-let poolPrompt;
+let poolPrompt,storySpeaker=null;
 const storyURL=new URL(location.href),storyId=storyAlias(storyURL.searchParams.get('historia'));
 const practice=!plazaPreview&&!storyURL.searchParams.has('review')?missionPractice(storyId,storyURL.searchParams.get('mision')):null;
 const storyStorage={getItem:key=>localStorage.getItem(key),setItem:(key,value)=>localStorage.setItem(key,value)};
@@ -216,7 +216,7 @@ async function loadData(){
 
 function playerGround(x,z){return maestro?.ground(x,z)??cal5?.ground(x,z,avatar?.position.y)??barInterior?.ground(x,z)??env.ground(x,z);}
 function roomCollider(){return maestro?.inside()?maestro.allowsCollider:cal5?.inside()?cal5.allowsCollider:barInterior?.inside()?barInterior.allowsCollider:undefined;}
-function makeAvatar(){avatarRig=createAvatar({ground:playerGround,look:visitorModel(),realistic:true,profileForLook:playerAppearance,rocketIdle:true});return avatarRig.root;}
+function makeAvatar(){avatarRig=createAvatar({ground:playerGround,look:visitorModel(),realistic:true,profileForLook:playerAppearance});return avatarRig.root;}
 
 function preparePlazaPreview(){
  const elements=[];
@@ -387,7 +387,7 @@ async function boot(){
    const rifle=activities.models.gun.clone();rifle.name='Rifle del lavadero';rifle.userData.gameplayDynamic=true;rifle.rotation.set(0,RIFLE_PICKUP.heading,.12);
    rifle.position.set(RIFLE_PICKUP.x,env.ground(RIFLE_PICKUP.x,RIFLE_PICKUP.z)+.28,RIFLE_PICKUP.z);rifle.visible=false;scene.add(rifle);
    if(progress.hasNiva())unlockStoryNiva(progress.state().niva);
-   story=createStory(scene,env,progress,{notify:toast,equip:activities.equip,restoreForest:activities.restoreForest,sheep,rifle,bike,finale,javier,santiagoPosition:villagers.santiagoPosition,waitress:barInterior.waitressPoint,barInterior,onWin:()=>unlockStoryNiva(),clock:scene.userData.clockTower,repairClock:()=>{env.storyClockStopped=false;scene.userData.clockTower?.setHour(environment.state().hour);villagers.relocateSantiago(true);},toggle:toggleStory});
+   story=createStory(scene,env,progress,{notify:toast,equip:activities.equip,restoreForest:activities.restoreForest,sheep,rifle,bike,finale,javier,santiagoPosition:villagers.santiagoPosition,waitress:barInterior.waitressPoint,barInterior,onWin:()=>unlockStoryNiva(),clock:scene.userData.clockTower,repairClock:()=>{env.storyClockStopped=false;scene.userData.clockTower?.setHour(environment.state().hour);villagers.relocateSantiago(true);},toggle:toggleStory,onSpeaker:speaker=>{storySpeaker=speaker;}});
    roomButton.hidden=true;
   }
   makeDestinations();if(progress){restoreStory();$('resume').textContent=practice?'Continuar la prueba':'Continuar Historia';}else teleport('way/985862469');
@@ -779,10 +779,14 @@ function frame(time){
  const active=running&&started;
  const flying=drone?.flying();
  const idle=!active&&!photoCamera;
- if(idle&&time-lastIdleFrame<(finale?.serving()?30:95))return;
+ if(idle&&time-lastIdleFrame<(finale?.serving()||storySpeaker?30:95))return;
  const dt=idle?Math.min(.12,(time-lastIdleFrame)/1000):Math.min(.09,Math.max(.001,rawDt));
  lastIdleFrame=time;
  if(!active){ambience.update(dt,avatar.position,{active:false});story?.update(avatar.position,false);}
+ if(storySpeaker===storyId&&!bike.riding()&&!niva.driving()){
+  syncAvatar();
+  avatarRig.update(dt,0,walkPhase,{...(barInterior.pose()||{mode:'walk',grounded:true}),talking:true});
+ }
  if(active)fps=THREE.MathUtils.lerp(fps,1/Math.max(.001,rawDt),.035);
  tuneGraphics(rawDt);
  sharedNiva.update(dt);
@@ -835,15 +839,15 @@ function frame(time){
  weatherFinish.update(dt,weather,point,active);
  sheep.update(dt,active,point,at=>ambience.bleat(at,point,yaw));
  barDog.update(dt,active&&!barInterior.inside(),avatar.position);
- javier?.update(dt,point,active);
+ javier?.update(dt,point,active,storySpeaker);
  $('dog-hint').hidden=!active||flying||indoors||bike.riding()||niva.driving()||activities.currentMode()!=='walk'||!barDog.near(avatar.position);
  bicycleTracks.update(dt,weather,active);
  winterVegetation.update(weather,point,dt);
  winterOutfit.update(dt,weather,active,indoors);
- barInterior.update(dt,avatar.position,active,bike.riding()||niva.driving(),avatar.rotation.y);
+ barInterior.update(dt,avatar.position,active,bike.riding()||niva.driving(),avatar.rotation.y,storySpeaker);
  snowFootprints.update(dt,weather,active);
  terraceVisitor.update(dt,avatar.position,{active,weather,indoors,onCup:at=>ambience.cup(at,avatar.position,yaw)});
- villagers.update(dt,avatar.position,{active,night:weather.night,bike:bike.riding()||niva.driving(),indoors});
+ villagers.update(dt,avatar.position,{active,night:weather.night,bike:bike.riding()||niva.driving(),indoors,speaker:storySpeaker});
  supplies.update(active&&!flying&&!story?.isOpen()&&!finale?.isOpen());
  updateShadows(time,false);
  if(!photoMode.render()){

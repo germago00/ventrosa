@@ -225,6 +225,9 @@ Conversión glTF por ch-bas/rocketbox-threejs, versión v0.2.0.
 https://github.com/ch-bas/rocketbox-threejs
 Licencia y créditos completos en assets/rocketbox/LICENSE-ROCKETBOX.md
 y assets/rocketbox/CREDITS.md.
+Carrera: f_run_neutral_01 y m_run_neutral_01 del repositorio original,
+adaptadas al esqueleto glTF y exportadas sin desplazamiento global.
+https://github.com/microsoft/Microsoft-Rocketbox/tree/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Animations
 Las animaciones web conservan su atribución original.
 
 V37 · Calle Valle. Referencia visual: Google Street View, septiembre de 2024,

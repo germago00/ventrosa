@@ -44,6 +44,15 @@ function decodeField(encoded,length){
 
 export function npcTargetFit(look){return MAKEHUMAN_TARGETS[look];}
 
+function shirtDetail(profile,x,y,z){
+ const amount=profile.shirtPattern;
+ if(amount==='checks')return ((Math.cos(x*56)>.25?1:0)+(Math.cos(y*56)>.25?1:0))*.20;
+ if(amount==='bands')return Math.cos(y*43)>.15?.55:0;
+ if(amount==='cardigan')return Math.abs(x)<.029&&z>.065?.83:0;
+ if(amount==='bib')return Math.abs(x)<.155&&z>.085&&y<1.38?.80:0;
+ return 0;
+}
+
 function reshapeHead(position,profile,bounds,hair,fit){
  let profiles=facePositions.get(position);
  if(!profiles){profiles=new WeakMap();facePositions.set(position,profiles);}
@@ -126,10 +135,13 @@ export function dressNpcMesh(mesh,profile,bounds,fit){
  if(name==='Outfit'){
   const top=new Color(profile.top).lerp(new Color(0xffffff),.26);
   const trousers=new Color(profile.trousers).lerp(new Color(0xffffff),.30);
+  const accent=new Color(profile.shirtAccent??profile.top).lerp(new Color(0xffffff),.23);
   const colour=new Color(),rgb=new Float32Array(position.count*3);
   const waist=bounds.isEmpty()? .85:bounds.max.y*.501;
   for(let i=0;i<position.count;i++){
-   colour.copy(trousers).lerp(top,MathUtils.smoothstep(position.getY(i),waist-.027,waist+.025));
+   const y=position.getY(i),shirt=MathUtils.smoothstep(y,waist-.027,waist+.025);
+   colour.copy(trousers).lerp(top,shirt);
+   if(profile.shirtPattern&&shirt>.1)colour.lerp(accent,shirt*shirtDetail(profile,position.getX(i),y,position.getZ(i)));
    colour.toArray(rgb,i*3);
   }
   mesh.geometry=withAttribute(geometry,'color',new BufferAttribute(rgb,3));

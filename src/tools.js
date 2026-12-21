@@ -28,7 +28,7 @@ export function createTools(socket){
   axe.visible=mode==='wood';gun.visible=mode==='hunt';saw.visible=mode==='saw';muzzle.visible=mode==='hunt'&&fireT<.065;
   const t=work?THREE.MathUtils.clamp(work.time/work.duration,0,1):0,recoil=Math.exp(-fireT*18)*Math.sin(Math.min(1,fireT/.18)*Math.PI);socket.rotation.set(0,0,0);socket.position.set(-.12,1.18,.25);pose={mode,grips:null,bodyLean:0,bodyRoll:0,aimPitch};
   if(mode==='wood'){const lift=t<.4?THREE.MathUtils.smoothstep(t,0,.4):1,hit=t<.4?0:THREE.MathUtils.smoothstep(t,.4,.60),recover=t>.65?THREE.MathUtils.smoothstep(t,.65,1):0,y=work?THREE.MathUtils.lerp(1.19+lift*.49,1.20,hit)+recover*.17:1.19,angle=work?THREE.MathUtils.lerp(-.55-lift*.28,1.60,hit)*(1-recover)-.55*recover:-.55;socket.position.set(-.035,y,.29+hit*.38);socket.rotation.set(angle,0,work?Math.sin(t*Math.PI)*.03:0);pose.grips={right:[0,-.17,0],left:[0,-.32,0]};pose.bodyLean=hit*.16*(1-recover);pose.bodyRoll=work?Math.sin(t*Math.PI)*.025:0;}
-  else if(mode==='hunt'){socket.position.set(-.22,1.38,.35-recoil*.07);socket.rotation.x=aimPitch-recoil*.12;pose.grips={right:[0,-.12,-.14],left:[0,-.02,.02]};pose.bodyLean=-.035-recoil*.025;}
+  else if(mode==='hunt'){socket.position.set(-.22,1.38,.35-recoil*.07);socket.rotation.x=aimPitch-recoil*.12;pose.grips={right:[0,-.12,-.14],left:[0,-.02,.02]};pose.bodyLean=-.035-recoil*.025;pose.recoil=fireT<.37?Math.exp(-fireT*9)*(1-Math.exp(-fireT*60)):0;}
   else if(mode==='saw'){socket.position.set(-.09,1.06,.34);socket.rotation.x=.05+(held?Math.sin(time*75)*.008:0);pose.grips={right:[0,-.05,-.32],left:[.12,.25,-.08]};pose.bodyLean=held?.08:0;}
   pose.toolPosition=socket.position.toArray();pose.toolRotation=[socket.rotation.x,socket.rotation.y,socket.rotation.z];
   socket.updateMatrixWorld(true);

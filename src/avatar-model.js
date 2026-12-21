@@ -12,7 +12,7 @@ export function humanGeometry(ids,look='man',winter=false,npc){
  const p=[],c=[],j=[],w=[],ix=[],seams=[];
  const detailed=look.endsWith('-demo');
  if(detailed)look=look.slice(0,-5);
- const female=look==='woman'||look==='neighbour',older=look==='mayor',child=look==='boy',base=looks[look]||looks.man;
+ const female=['woman','neighbour','girl'].includes(look),older=look==='mayor',child=look==='boy'||look==='girl',base=looks[look]||looks.man;
  const palette={...base,...(winter?{jacket:female?0x804d45:0x435b6c}:null)};
  if(npc)Object.assign(palette,{jacket:npc.top,pants:npc.trousers,skin:npc.skin,hair:npc.hair});
  const jacketShade=new THREE.Color(palette.jacket),pantsShade=new THREE.Color(palette.pants);

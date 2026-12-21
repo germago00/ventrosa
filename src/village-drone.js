@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {createAvatar} from './avatar.js';
 import {NPC_CAST,npcAvatar} from './npc-cast.js';
+import {createRocketResident} from './rocketbox.js';
 import {dynamicObject,mergeParts,partBox,partCylinder} from './geometry-kit.js';
 import {DRONE_PRICE} from './story-progress.mjs';
 
@@ -81,7 +82,7 @@ export function createVillageDrone(scene,env,progress,{notify,resetInput,playerC
  }
  ui.append(flightControls);
 
- const seller=progress?env.mapData.interactions?.droneSeller:null;
+ const seller=env.mapData.interactions?.droneSeller;
  let family;
  function updateFamily(feet,dt){
   if(!seller)return;
@@ -89,23 +90,29 @@ export function createVillageDrone(scene,env,progress,{notify,resetInput,playerC
   const visible=Math.hypot(feet.x-x,feet.z-z)<38;
   if(visible&&!family){
    const adult=createAvatar(npcAvatar(NPC_CAST.father));
-   const child=createAvatar(npcAvatar(NPC_CAST.child));
-   child.root.scale.setScalar(.60);
+   const child=createRocketResident('boy',createAvatar(npcAvatar(NPC_CAST.child,{rocketMotion:true})),undefined,{fallbackScale:.60});
+   const friend=createRocketResident('girl',createAvatar(npcAvatar({...NPC_CAST.child,look:'girl',top:0x9b655f},{rocketMotion:true})),undefined,{fallbackScale:.57});
    adult.root.name='Vendedor del dron';
    child.root.name='Niño jugando en Ando';
-   scene.add(dynamicObject(adult.root,adult.root.name),dynamicObject(child.root,child.root.name));
-   family={adult,child};
+   friend.root.name='Niña jugando en Ando';
+   scene.add(adult.root,child.root,friend.root);
+   family={adult,child,friend};
   }
   if(!family)return;
-  const {adult,child}=family;
-  adult.root.visible=child.root.visible=visible;
+  const {adult,child,friend}=family;
+  adult.root.visible=child.root.visible=friend.root.visible=visible;
   if(!visible)return;
-  const t=age*1.35,cx=x+.94+Math.cos(t)*.67,cz=z+.65+Math.sin(t)*.67;
+  const play=env.mapData.interactions.andoChildren??seller;
+  const t=age*1.95,cx=play.x+Math.cos(t)*1.24,cz=play.z+Math.sin(t)*1.24;
   child.root.position.set(cx,env.ground(cx,cz)+.055,cz);
   child.root.rotation.y=Math.atan2(-Math.sin(t),Math.cos(t));
+  const other=t-1.42,fx=play.x+Math.cos(other)*1.24,fz=play.z+Math.sin(other)*1.24;
+  friend.root.position.set(fx,env.ground(fx,fz)+.035,fz);
+  friend.root.rotation.y=Math.atan2(-Math.sin(other),Math.cos(other));
   adult.root.position.set(x,env.ground(x,z)+.055,z);
   adult.root.rotation.y=Math.atan2(cx-x,cz-z);
-  child.update(dt,.9,undefined,{mode:'walk',grounded:true});
+  child.update(dt,2.37,undefined,{mode:'walk',grounded:true});
+  friend.update(dt,2.37,undefined,{mode:'walk',grounded:true});
   adult.update(dt,0,undefined,{mode:'walk',headYaw:Math.sin(t)*.14,greeting:Math.sin(age*1.4)>.98});
  }
 
@@ -154,7 +161,7 @@ export function createVillageDrone(scene,env,progress,{notify,resetInput,playerC
   near=null;
   if(canInteract&&!flying){
    if(!progress&&Math.hypot(feet.x-pad.x,feet.z-pad.z)<2.1&&Math.abs(feet.y-base)<1.6)near='pad';
-   else if(seller&&!allowed()&&Math.hypot(feet.x-seller.x,feet.z-seller.z)<2.6&&Math.abs(feet.y-env.ground(seller.x,seller.z))<1.6)near='seller';
+   else if(progress&&seller&&!allowed()&&Math.hypot(feet.x-seller.x,feet.z-seller.z)<2.6&&Math.abs(feet.y-env.ground(seller.x,seller.z))<1.6)near='seller';
   }
   const portableButton=progress&&allowed()&&input.touch&&!flying&&!near;
   action.onclick=portableButton?()=>useTool(feet,input.heading):interact;

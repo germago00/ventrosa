@@ -72,7 +72,7 @@ export function createVillagers(scene,env,notify,options={}){
  if(!options.story)tour.attach(actors[0],env.mapData.pois.find(p=>p.id==='ref/santiago'));
  const button=document.createElement('button');button.id='villager-hint';button.hidden=true;button.style.cssText='position:fixed;left:18px;bottom:250px;z-index:8;padding:9px 14px;border:1px solid #7d927a;border-radius:7px;background:#f6f1df;color:#2d4c3b';document.body.append(button);let closest=null;button.onclick=()=>{if(closest)greet(closest);};
  function greet(a){if(a.guide){a.greet=2;guide.open();return;}a.greet=3.2;a.wait=4;notify(a.name+': '+(a.greeting||['¡Buenas! Disfruta del paseo.','Qué tranquilo está hoy el pueblo.','Por la fuente puedes seguir hacia el monte.','Si subes al reloj, merece la pena pararse a mirar.'][Math.max(0,actors.indexOf(a)-1)%4]));}
- function update(dt,p,{active=true,night=0,bike=false,indoors=false}={}){
+ function update(dt,p,{active=true,night=0,bike=false,indoors=false,speaker}={}){
   closest=null;for(const a of actors){a.speed=a===santiago&&active&&relocation.length?walkToTownHall(dt):0;if(a.guide)tour.tick(active?dt:0,p,indoors);const root=a.rig.root,d=Math.hypot(root.position.x-p.x,root.position.z-p.z);root.visible=!indoors&&d<70&&(a.guide||a.story||night<.8);if(!root.visible)continue;const tick=active?dt:0;a.greet=Math.max(0,a.greet-tick);a.wait-=tick;
    if(!a.guide&&!a.sit&&a.route.length>1&&a.wait<=0&&a.greet===0){const target=a.route[a.index],dx=target[0]-root.position.x,dz=target[1]-root.position.z,L=Math.hypot(dx,dz);if(L<.18){a.index=(a.index+1)%a.route.length;a.wait=3+actors.indexOf(a);}else{const step=Math.min(L,tick*.65),nx=root.position.x+dx/L*step,nz=root.position.z+dz/L*step;if(!env.blocked(nx,nz,.35)){root.position.set(nx,env.ground(nx,nz),nz);const desired=Math.atan2(dx,dz),turn=THREE.MathUtils.euclideanModulo(desired-a.heading+Math.PI,Math.PI*2)-Math.PI;a.heading+=turn*Math.min(1,tick*5);a.speed=.65;}else{a.index=(a.index+1)%a.route.length;a.wait=3;}}}
    const toward=Math.atan2(p.x-root.position.x,p.z-root.position.z),turn=Math.atan2(Math.sin(toward-a.heading),Math.cos(toward-a.heading));
@@ -80,9 +80,10 @@ export function createVillagers(scene,env,notify,options={}){
    const target=d<3.6&&a.speed<.15?THREE.MathUtils.clamp(turn,-.50,.50):0;
    a.headYaw=THREE.MathUtils.lerp(a.headYaw,target,1-Math.exp(-tick*3));
    root.rotation.y=a.heading;
-   a.poseTime+=tick;
+   const talking=speaker===a.name||a.greet>0&&a.greet<1.8;
+   a.poseTime+=talking?dt:tick;
    if(d<20||a.poseTime>.105){
-    a.rig.update(a.poseTime,a.speed,undefined,{mode:a.sit?'sit':'walk',seat:a.sit?benchPose:undefined,greeting:a.greet>1.8,grounded:true,headYaw:a.headYaw});
+    a.rig.update(a.poseTime,a.speed,undefined,{mode:a.sit?'sit':'walk',seat:a.sit?benchPose:undefined,greeting:a.greet>1.8,grounded:true,headYaw:a.headYaw,talking});
     a.poseTime=0;
    }
    if(!a.story&&d<2.4&&active&&!bike&&(!closest||d<Math.hypot(closest.rig.root.position.x-p.x,closest.rig.root.position.z-p.z)))closest=a;

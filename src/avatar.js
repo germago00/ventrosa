@@ -3,7 +3,7 @@ import {dynamicObject} from './geometry-kit.js';
 import {humanGeometry} from './avatar-model.js';
 import {LOCOMOTION} from './avatar-motion-data.js';
 import {attachVisitorModel} from './avatar-realistic.js';
-import {createRocketIdle} from './rocketbox.js';
+import {createRocketMotion} from './rocketbox.js';
 
 const TAU=Math.PI*2;
 const runMix=speed=>THREE.MathUtils.smoothstep(speed,3.35,5.25);
@@ -25,7 +25,7 @@ export function createAvatar(options={}){
  // Correct winding for the lofted surfaces without rendering double-sided skin.
  const mesh=new THREE.SkinnedMesh(geometry,material);mesh.name='human-body';mesh.castShadow=mesh.receiveShadow=true;root.add(mesh);root.updateMatrixWorld(true);const skeleton=new THREE.Skeleton(bones);mesh.bind(skeleton);mesh.frustumCulled=false;
  const visitor=options.realistic?attachVisitorModel(root,byName,mesh,options.outfitTint,options.skinTint):null;
- const rocketIdle=options.rocketIdle?createRocketIdle():null;
+ const rocket=options.realistic||options.rocketMotion?createRocketMotion(root,byName):null;
  const visualProfile=()=>options.profileForLook?.(look)??npc;
  visitor?.appearance(look,winter,visualProfile());
  const variants=new Map();
@@ -126,7 +126,8 @@ export function createAvatar(options={}){
   // rest pose while retaining a little recorded motion and quiet breathing.
   if(weights.idle>0){const relax=weights.idle*.93;for(const b of bones){const q=new THREE.Quaternion();if(b.name.endsWith('UpperArm'))q.setFromAxisAngle(new THREE.Vector3(0,0,1),b.name.startsWith('right')?-.075:.075);b.quaternion.slerp(q,relax);}byName.pelvis.position.y=THREE.MathUtils.lerp(byName.pelvis.position.y,.925,relax);byName.chest.rotation.x+=Math.sin(time*1.8)*.008*weights.idle;}
   byName.pelvis.position.x+=Math.sin(TAU*cycle)*.020*movement;
-  if(pose.mode==='walk'&&!pose.grips&&!pose.greeting&&!transitionState)rocketIdle?.apply(byName,look,dt,weights.idle);
+  const rocketPose={look,dt,pose,cycle,speed:smoothSpeed,movement,run};
+  if(pose.mode!=='sit'&&!onBike&&!transitionState)rocket?.apply(rocketPose);
   if(options.ground&&pose.mode!=='sit'&&!onBike&&pose.grounded!==false){
    const f=.28,dx=Math.sin(root.rotation.y)*f,dz=Math.cos(root.rotation.y)*f;
    const grade=Math.atan2(options.ground(root.position.x+dx,root.position.z+dz)-options.ground(root.position.x-dx,root.position.z-dz),2*f);
@@ -140,12 +141,18 @@ export function createAvatar(options={}){
    for(const label of ['right','left'])byName[label+'Forearm'].rotation.x-=.11*weights.idle;
   }
   byName.spine.rotation.x+=(pose.mode==='hunt'?-.04:0)+(pose.bodyLean||0);byName.spine.rotation.z+=pose.bodyRoll||0;byName.head.rotation.x+=(pose.aimPitch||0)*.55;byName.head.rotation.y+=pose.headYaw||0;
+  if(pose.mode==='hunt'&&pose.recoil){
+   byName.chest.rotation.x-=.10*pose.recoil;
+   byName.chest.rotation.y+=.045*pose.recoil;
+   byName.neck.rotation.x+=.037*pose.recoil;
+  }
   if(onBike){byName.pelvis.position.set(0,1.13,-.14);byName.pelvis.rotation.set(.25,0,0);byName.spine.rotation.set(.72,0,0);byName.chest.rotation.set(0,0,0);byName.neck.rotation.set(0,0,0);byName.head.rotation.set(-.75,0,0);}
   root.updateMatrixWorld(true);
   const onFoot=!onBike&&pose.mode!=='sit'&&pose.grounded!==false&&!transitionState;
   if(onBike){for(const[label,side]of [['right',-1],['left',1]])solvePedal(label,[side*.15,.515-side*.17*Math.sin(pose.pedalPhase||0),-.04+side*.17*Math.cos(pose.pedalPhase||0)]);root.updateMatrixWorld(true);}else if(pose.mode==='sit'&&pose.seat){sitPose(pose.seat);}else if(pose.mode==='sit'){byName.pelvis.position.set(0,.63,0);byName.spine.rotation.set(0,0,0);root.updateMatrixWorld(true);for(const[label,side]of [['right',-1],['left',1]])solvePedal(label,[side*.105,.10,.48]);}else if(onFoot&&!visitor?.active()){if(movement<.1)plantFeet();conformFeet(cycle,movement,run);}
   if(onBike||pose.mode==='sit'||pose.grounded===false)clearContacts();
-  if(pose.greeting){byName.rightUpperArm.rotation.set(-2.45,0,-.15);byName.rightForearm.rotation.set(-.42,0,0);byName.rightHand.rotation.z=Math.sin(time*11)*.35;}
+  if(pose.mode==='sit'&&!transitionState)rocket?.apply(rocketPose);
+  if(pose.greeting&&!onBike&&!rocket?.ready(look)){byName.rightUpperArm.rotation.set(-2.45,0,-.15);byName.rightForearm.rotation.set(-.42,0,0);byName.rightHand.rotation.z=Math.sin(time*11)*.35;}
   if(pose.grips&&!onBike){
    const sway=Math.sin(TAU*cycle)*movement,step=Math.cos(TAU*cycle*2)*movement;
    tools.position.fromArray(pose.toolPosition).add(new THREE.Vector3(sway*.025,step*.026+Math.sin(time*2.15)*.006,step*.021));

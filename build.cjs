@@ -25,7 +25,7 @@ const esbuild=require(lib('esbuild'));
  data.visitors=embedModels('visitors',['man','woman','man-winter','woman-winter','mayor','host','neighbour','npc-hair']);
  data.winterKnit='data:image/webp;base64,'+fs.readFileSync(path.join(pub,'assets/visitors/fisherman-knit.webp')).toString('base64');
  data.animals=embedModels('animals',['sheep','deer','boar','dog']);
- data.rocketbox=embedModels('rocketbox',['baker','bench','walker','ando','llano','pool','male-motion','female-motion']);
+ data.rocketbox=embedModels('rocketbox',['baker','bench','walker','ando','llano','pool','boy','girl','male-motion','female-motion']);
  data.sheepBleat=fs.readFileSync(path.join(pub,'assets/audio/sheep-bleat.ogg')).toString('base64');
  html=html.replace('<link rel="stylesheet" href="./style.css">',()=>'<style>'+fs.readFileSync(path.join(pub,'style.css'),'utf8')+'</style>');
  html=html.replace('<script src="./game.js"></script>',()=>'<script>window.VENTROSA_DATA='+JSON.stringify(data).replace(/</g,'\\u003c')+';</script><script>'+result.outputFiles[0].text.replace(/<\/script/gi,'<\\/script')+'</script>');

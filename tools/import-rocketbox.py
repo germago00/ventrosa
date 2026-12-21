@@ -18,6 +18,8 @@ cast = {
     "ando": "Female_Adult_05",
     "llano": "Male_Adult_14",
     "pool": "Female_Adult_13",
+    "boy": "Male_Child_01",
+    "girl": "Female_Child_01",
 }
 clips = {"idle", "stroll", "walk", "sit_table_idle", "talk", "listen", "wave"}
 

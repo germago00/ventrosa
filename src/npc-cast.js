@@ -55,6 +55,19 @@ const makehumanProfiles={
 };
 for(const [id,style] of Object.entries(makehumanProfiles))Object.assign(NPC_CAST[id],style);
 
+// Muted everyday clothes with distinct patterns, in the same outfit mesh.
+Object.assign(NPC_CAST.javier,{shirtPattern:'checks',shirtAccent:0x51583d});
+Object.assign(NPC_CAST.lucia,{shirtPattern:'bib',shirtAccent:0x3f3345});
+Object.assign(NPC_CAST.alvaro,{shirtPattern:'bands',shirtAccent:0x8cabb1});
+Object.assign(NPC_CAST.domingo,{shirtPattern:'cardigan',shirtAccent:0xb1916e});
+Object.assign(NPC_CAST.santiago,{shirtPattern:'cardigan',shirtAccent:0x8794a2});
+Object.assign(NPC_CAST.smoker,{shirtPattern:'bands',shirtAccent:0x87936c});
+Object.assign(NPC_CAST.pablo,{shirtPattern:'checks',shirtAccent:0xb59870});
+Object.assign(NPC_CAST.elena,{shirtPattern:'bands',shirtAccent:0xcd987e});
+Object.assign(NPC_CAST.ines,{shirtPattern:'checks',shirtAccent:0x929066});
+Object.assign(NPC_CAST.terrace,{shirtPattern:'checks',shirtAccent:0x736855});
+Object.assign(NPC_CAST.father,{shirtPattern:'bib',shirtAccent:0x4f6348});
+
 export function npcAvatar(character,options={}){
- return {...options,look:character.look,realistic:character.look!=='boy',npc:character};
+ return {...options,look:character.look,realistic:!['boy','girl'].includes(character.look),npc:character};
 }

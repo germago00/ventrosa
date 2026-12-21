@@ -89,16 +89,16 @@ export function createBarInterior(scene,env,{move,toggle,notify,musNetwork,appea
  function leave(reposition=true){if(!inside)return;closeDialog();mus.close();inside=false;document.body.classList.remove('bar-inside');seating.cancel();insideUniform.value=0;root.visible=false;exit.hidden=hint.hidden=musButton.hidden=true;for(const c of colliders)env.world.removeCollider(c,true);colliders=[];interiorHandles.clear();if(reposition)move({...outside,heading:angle,distance:5.8});}
  function stand(){seating.stand(playerPosition);}
  function interact(){if(inside&&story?.stage()==='mus'&&openMus())return true;if(inside&&seating.busy()){stand();return true;}if(!candidate)return false;if(candidate==='enter'){enter();return true;}if(candidate==='exit'){leave();return true;}if(candidate==='talk')return chat();if(typeof candidate==='object'){seating.begin(candidate,playerPosition,playerHeading);return true;}return false;}
- function update(dt,p,active,bike,heading=0){
+ function update(dt,p,active,bike,heading=0,speaker=null){
   if(outsideHost){
    const stage=story.stage(),distance=Math.hypot(p.x-waitressPoint.x,p.z-waitressPoint.z);
    outsideHost.root.visible=!inside&&distance<40&&['bar-offer','rifle','hunt','bar-return'].includes(stage);
    if(outsideHost.root.visible){
     const toward=Math.atan2(p.x-waitressPoint.x,p.z-waitressPoint.z)-angle;
-    outsideHost.update(dt,0,undefined,{mode:'walk',grounded:true,headYaw:distance<3?THREE.MathUtils.clamp(Math.atan2(Math.sin(toward),Math.cos(toward)),-.5,.5):0});
+    outsideHost.update(active||speaker===waitressName?dt:0,0,undefined,{mode:'walk',grounded:true,talking:speaker===waitressName,headYaw:distance<3?THREE.MathUtils.clamp(Math.atan2(Math.sin(toward),Math.cos(toward)),-.5,.5):0});
    }
    rival.root.visible=inside&&stage==='mus'&&!mus.isOpen();
-   if(rival.root.visible)rival.update(dt,0,undefined,{mode:'sit',seat:{blend:1,hip:.67,footHeight:.10,footForward:.32,lean:.12,handRest:'table',handHeight:.87}});
+   if(rival.root.visible)rival.update(active||speaker===rivalName?dt:0,0,undefined,{mode:'sit',talking:speaker===rivalName,seat:{blend:1,hip:.67,footHeight:.10,footForward:.32,lean:.12,handRest:'table',handHeight:.87}});
    const label=stage==='mus'?(touch?'':'J · ')+'Hablar con '+rivalName:(touch?'Jugar al mus':'J · Jugar al mus');
    if(musButton.textContent!==label)musButton.textContent=label;
   }

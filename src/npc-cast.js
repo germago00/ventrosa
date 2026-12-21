@@ -2,10 +2,10 @@
 export const NPC_CAST={
  javier:{look:'host',skin:0xc38f72,top:0x747c52,trousers:0x363b3e,hair:0x473b32,face:[1.07,.98,1.10],cut:[1,.79,.92]},
  lucia:{look:'neighbour',skin:0xd9a786,top:0x824154,trousers:0x33394c,hair:0x352119,face:[.94,1.04,.93],cut:[.94,.97,.90],height:1.04},
- raquel:{look:'woman',skin:0xe6b796,top:0x967064,trousers:0x475977,hair:0x754530,face:[1.03,.96,1.04],cut:[1.04,1.12,1.06],height:.96},
+ raquel:{look:'woman',skin:0xe6b796,top:0x967064,trousers:0x475977,hair:0x754530,face:[1.03,.96,1.04],cut:[1.04,1.12,1.06],hairDrop:.29,hairCurl:.27,height:.96},
  alvaro:{look:'man',skin:0xd4a386,top:0x57738c,trousers:0x394251,hair:0x4c3425,face:[.96,1.03,.94],cut:[.98,.87,1.09]},
  santiago:{look:'mayor',skin:0xc99c80,top:0x515e72,trousers:0x414244,hair:0x65554d,face:[1.08,.96,1.06],cut:[1,.83,1]},
- domingo:{look:'mayor',skin:0xe0b595,top:0x6a523e,trousers:0x494740,hair:0xb8b1a3,face:[.94,1.05,1.13],cut:[.95,.75,1]},
+ domingo:{look:'mayor',skin:0xd9aa8c,top:0xb3a38b,trousers:0x3e454f,hair:0x88847e,face:[1.04,.98,1.04],cut:[1.03,.96,1.02]},
  bench:{look:'mayor',skin:0xd8a886,top:0x786052,trousers:0x494743,hair:0xb7b8b0,face:[1.11,.98,1.17],cut:[.94,.73,.96],height:.94},
  neighbour:{look:'neighbour',skin:0xc99376,top:0x7d7c52,trousers:0x53463c,hair:0x867970,face:[1.05,.98,1.13],cut:[1.12,.91,1.01]},
  walker:{look:'host',skin:0xa67459,top:0x9ba2a3,trousers:0x434844,hair:0x252321,face:[.97,1.05,.93],cut:[.92,.71,.98]},
@@ -34,7 +34,7 @@ const makehumanProfiles={
  raquel:{morphs:{younger:.57,round:.42,fullCheeks:.41,narrowNose:.45}},
  alvaro:{hairstyle:'messy',morphs:{younger:.31,oval:.29,narrowChin:.40,leanCheeks:.30}},
  santiago:{morphs:{older:.63,square:.33,wideNose:.34}},
- domingo:{morphs:{older:1,oval:.33,leanCheeks:.35,wideChin:.37}},
+ domingo:{hairstyle:'messy',morphs:{older:.67,square:.51,wideChin:.49,fullCheeks:.35}},
  bench:{morphs:{older:1,square:.42,leanCheeks:.63,wideNose:.42}},
  neighbour:{hairstyle:'blunt',morphs:{older:.61,round:.37,fullCheeks:.36}},
  walker:{morphs:{oval:.49,leanCheeks:.51,wideChin:.32}},
@@ -59,7 +59,6 @@ for(const [id,style] of Object.entries(makehumanProfiles))Object.assign(NPC_CAST
 Object.assign(NPC_CAST.javier,{shirtPattern:'checks',shirtAccent:0x51583d});
 Object.assign(NPC_CAST.lucia,{shirtPattern:'bib',shirtAccent:0x3f3345});
 Object.assign(NPC_CAST.alvaro,{shirtPattern:'bands',shirtAccent:0x8cabb1});
-Object.assign(NPC_CAST.domingo,{shirtPattern:'cardigan',shirtAccent:0xb1916e});
 Object.assign(NPC_CAST.santiago,{shirtPattern:'cardigan',shirtAccent:0x8794a2});
 Object.assign(NPC_CAST.smoker,{shirtPattern:'bands',shirtAccent:0x87936c});
 Object.assign(NPC_CAST.pablo,{shirtPattern:'checks',shirtAccent:0xb59870});
@@ -74,7 +73,7 @@ const everydayClothes={
  raquel:{garment:'contrast',shirtAccent:0x4f3340},
  alvaro:{garment:'sweatshirt',shirtAccent:0x294e69},
  santiago:{garment:'jacket',shirtAccent:0x354352},
- domingo:{garment:'waistcoat',shirtAccent:0x3f3831},
+ domingo:{garment:'jacket',shirtAccent:0x273b54},
  neighbour:{garment:'cardigan',shirtAccent:0x4a5036},
  plaza:{garment:'sweatshirt',shirtAccent:0x533d65},
  terrace:{garment:'overshirt',shirtAccent:0x655240},

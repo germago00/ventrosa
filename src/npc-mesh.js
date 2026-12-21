@@ -99,7 +99,7 @@ function reshapeHead(position,profile,bounds,hair,fit){
      displaced.getY(vertex)+field[i+1]*factor,displaced.getZ(vertex)+field[i+2]*factor);
    }
   }
-  if(!hair||!profile.cut||!profile.winterMaterials){
+  if(!hair||!profile.cut||!(profile.winterMaterials||profile.hairDrop)){
    shapes[key]=displaced;
    return displaced;
   }

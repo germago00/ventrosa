@@ -6,7 +6,7 @@ import {NPC_CAST,npcAvatar} from './npc-cast.js';
 import {createRocketResident} from './rocketbox.js';
 import {createVillageNavigation} from './village-navigation.js';
 import {SHEEPFOLD_ID,sheepfoldFront} from './sheepfold.js';
-function dressBenchResident(model){
+function dressBenchModel(model){
  // Preserve the animated Rocketbox mesh and its baked cloth detail.
  model.traverse(object=>{
   if(!object.isMesh||!Array.isArray(object.material)&&object.material?.name!=='m004_body')return;
@@ -53,8 +53,8 @@ export function createVillagers(scene,env,notify,options={}){
  ];
  const actors=specs.map((s,i)=>{
   const fallback=createAvatar(npcAvatar(NPC_CAST[s.cast],{ground:cachedGround}));
-  const rocket={bench:'bench',walker:'walker',ando:'ando',llano:'llano',swimmer:'pool'}[s.cast];
-  const rig=rocket?createRocketResident(rocket,fallback,s.cast==='bench'?dressBenchResident:undefined):fallback;
+  const rocket={domingo:'bench',bench:'bench',walker:'walker',ando:'ando',llano:'llano',swimmer:'pool'}[s.cast];
+  const rig=rocket?createRocketResident(rocket,fallback,rocket==='bench'?dressBenchModel:undefined):fallback;
   const root=rig.root;
   root.name=s.name;
   const route=s.route.filter(([x,z])=>!env.blocked(x,z,.4));

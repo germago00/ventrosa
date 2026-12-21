@@ -126,7 +126,7 @@ export function createAvatar(options={}){
   // rest pose while retaining a little recorded motion and quiet breathing.
   if(weights.idle>0){const relax=weights.idle*.93;for(const b of bones){const q=new THREE.Quaternion();if(b.name.endsWith('UpperArm'))q.setFromAxisAngle(new THREE.Vector3(0,0,1),b.name.startsWith('right')?-.075:.075);b.quaternion.slerp(q,relax);}byName.pelvis.position.y=THREE.MathUtils.lerp(byName.pelvis.position.y,.925,relax);byName.chest.rotation.x+=Math.sin(time*1.8)*.008*weights.idle;}
   byName.pelvis.position.x+=Math.sin(TAU*cycle)*.020*movement;
-  const rocketPose={look,dt,pose,cycle,speed:smoothSpeed,movement,run};
+  const rocketPose={look,dt,pose,cycle,speed:smoothSpeed,movement,run,resident:Boolean(npc)};
   if(pose.mode!=='sit'&&!onBike&&!transitionState)rocket?.apply(rocketPose);
   if(options.ground&&pose.mode!=='sit'&&!onBike&&pose.grounded!==false){
    const f=.28,dx=Math.sin(root.rotation.y)*f,dz=Math.cos(root.rotation.y)*f;
@@ -167,7 +167,9 @@ export function createAvatar(options={}){
   if(transitionState){const t=transitionState;t.time+=dt;transitionAlpha=THREE.MathUtils.smoothstep(t.time/t.duration,0,1);for(let i=0;i<bones.length;i++){const target=bones[i].quaternion.clone();bones[i].position.lerpVectors(t.pose[i].p,bones[i].position,transitionAlpha);bones[i].quaternion.copy(t.pose[i].q).slerp(target,transitionAlpha);}const lift=Math.sin(Math.PI*transitionAlpha);byName.rightThigh.rotation.x-=lift*.30;byName.rightThigh.rotation.z-=lift*.22;root.position.addScaledVector(t.offset,1-transitionAlpha);root.position.y+=lift*.05;root.rotation.y+=t.yawOffset*(1-transitionAlpha);if(t.time>=t.duration){transitionState=null;transitionAlpha=1;}}
   root.updateMatrixWorld(true);lastErrors={};if(pose.grips)for(const label of ['right','left'])if(pose.grips[label])lastErrors[label]=byName[label+'Hand'].getWorldPosition(new THREE.Vector3()).distanceTo((onBike?root:tools).localToWorld(new THREE.Vector3(...pose.grips[label])));
   mesh.updateMatrixWorld(true);
-  visitor?.update({feetOnGround:onFoot,ground:options.ground,cycle,movement,run});
+  visitor?.update({feetOnGround:onFoot,ground:options.ground,cycle,movement,run,
+   alignArms:Boolean(npc)&&!onBike&&!pose.grips,
+   armDirections:!transitionState&&!onBike&&pose.mode!=='sit'&&pose.grounded!==false?rocket?.arms():null});
   if(pose.grips&&!onBike&&visitor?.active()){
    visitor.gripTool(tools,pose.grips);
    lastErrors=visitor.gripErrors(tools,pose.grips);

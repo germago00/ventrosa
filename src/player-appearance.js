@@ -8,7 +8,7 @@ const PLAYERS={
   winterMaterials:{'Techwear jacket':0xab9270,'Techwear pants':0x667184,Straps:0x645040,'Boot shafts':0x75523c},
  },
  woman:{
-  skin:0xe6b79c,hair:0x63402b,cut:[1.045,1.10,1.045],hairDrop:.21,
+  skin:0xe6b79c,hair:0x63402b,cut:[1.045,1.10,1.045],hairDrop:.21,hairCurl:1,
   morphs:{oval:.55,younger:.24,fullCheeks:.41,narrowChin:.28,narrowNose:.23},
   winterMaterials:{'Techwear jacket':0xaf6972,'Techwear pants':0x626e83,Straps:0x695057,'Boot shafts':0x704d44},
  },

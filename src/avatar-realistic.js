@@ -48,11 +48,12 @@ export function attachVisitorModel(root,bones,fallback,outfitTint,skinTint){
  const q=new THREE.Quaternion(),offset=new THREE.Vector3(),rootRotation=new THREE.Quaternion(),inverseRoot=new THREE.Quaternion();
  const hipPoint=new THREE.Vector3(),ankle=new THREE.Vector3(),knee=new THREE.Vector3(),axis=new THREE.Vector3(),pole=new THREE.Vector3();
  const world=new THREE.Vector3(),sample=new THREE.Vector3(),soleRotation=new THREE.Quaternion();
+ const armDirection=new THREE.Vector3(),armOrigin=new THREE.Vector3(),armEnd=new THREE.Vector3();
  const direction=new THREE.Vector3(),swing=new THREE.Quaternion(),desired=new THREE.Quaternion(),footEuler=new THREE.Euler(0,0,0,'YXZ');
  root.updateMatrixWorld(true);
  const inverseRest=bonePairs.map(([name])=>bones[name].getWorldQuaternion(new THREE.Quaternion()).invert());
  const hipRest=root.worldToLocal(bones.pelvis.getWorldPosition(new THREE.Vector3()));
- let active=null, faded=false, appearanceRequest=0;
+ let active=null, faded=false, appearanceRequest=0,lastPose=null;
  const variants=new Map();
 
  function create(template,look,npc){
@@ -79,6 +80,7 @@ export function attachVisitorModel(root,bones,fallback,outfitTint,skinTint){
   const arms=['right','left'].map(side=>{
    const [upper,lower,hand]=['UpperArm','Forearm','Hand'].map(joint=>pairs.find(p=>p.source===bones[side+joint]));
    return {side,upper:upper.bone,lower:lower.bone,hand:hand.bone,correction:hand.correction,
+    chain:[upper.bone,lower.bone,hand.bone],source:[upper.source,lower.source,hand.source],
     upperLength:lower.bone.position.length()*scale,lowerLength:hand.bone.position.length()*scale};
   });
   const hip=pairs[0].bone,hipPosition=hip.position.clone(),materials=[];
@@ -136,6 +138,7 @@ export function attachVisitorModel(root,bones,fallback,outfitTint,skinTint){
    active.model.visible=true;
    fallback.visible=false;
    applyFade();
+   if(lastPose)update(lastPose);
   }
   if(look.endsWith('-original')){
    if(active)active.model.visible=false;
@@ -267,6 +270,7 @@ export function attachVisitorModel(root,bones,fallback,outfitTint,skinTint){
  }
 
  function update(pose){
+  lastPose=pose;
   if(!active)return;
   const {hip,hipPosition,pairs,legs}=active;
   root.getWorldQuaternion(rootRotation);
@@ -281,6 +285,20 @@ export function attachVisitorModel(root,bones,fallback,outfitTint,skinTint){
    source.getWorldQuaternion(bone.quaternion).premultiply(q).multiply(correction);
    bone.updateMatrix();
    bone.updateWorldMatrix(false,false);
+  }
+  if(pose.alignArms){
+   let segment=0;
+   for(const {chain,source} of active.arms){
+    for(let i=0;i<2;i++,segment++){
+     const target=pose.armDirections?.[segment];
+     if(target)armDirection.copy(target).applyQuaternion(rootRotation);
+     else armDirection.setFromMatrixPosition(source[i+1].matrixWorld)
+      .sub(armOrigin.setFromMatrixPosition(source[i].matrixWorld)).normalize();
+     armOrigin.setFromMatrixPosition(chain[i].matrixWorld);
+     armEnd.copy(armOrigin).add(armDirection);
+     aim(chain[i],chain[i+1],armOrigin,armEnd);
+    }
+   }
   }
   for(const leg of legs)fitLeg(leg,pose);
   active.model.updateWorldMatrix(false,true);

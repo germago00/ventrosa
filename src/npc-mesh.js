@@ -53,6 +53,24 @@ function shirtDetail(profile,x,y,z){
  return 0;
 }
 
+function garmentDetail(garment,x,y,z,waist,head){
+ const lateral=Math.abs(x);
+ const torso=(y-waist)/(head-waist);
+ const front=z>.025;
+ const collar=front&&torso>.79&&lateral<.072;
+ const side=MathUtils.smoothstep(lateral,.14,.23);
+ switch(garment){
+  case 'apron':return front&&lateral<.17&&torso<.65?.94:0;
+  case 'waistcoat':return (1-side)*(front&&lateral<.039&&torso>.52?.15:.85);
+  case 'overshirt':return front&&lateral>.054?.52:0;
+  case 'sweatshirt':return collar||torso<.15?.75:0;
+  case 'jacket':return collar?.25:front&&lateral<.043?.11:.75;
+  case 'cardigan':return front&&lateral>.044?.81:.12;
+  case 'contrast':return Math.max(side,torso>.6?.38:0);
+  default:return 0;
+ }
+}
+
 function reshapeHead(position,profile,bounds,hair,fit){
  let profiles=facePositions.get(position);
  if(!profiles){profiles=new WeakMap();facePositions.set(position,profiles);}
@@ -99,10 +117,19 @@ function reshapeHead(position,profile,bounds,hair,fit){
   const sideCurl=MathUtils.smoothstep(Math.abs(x-centre.x),.035,.085);
   const backCurl=1-MathUtils.smoothstep(z,centre.z,bounds.max.z);
   const hairDrop=hair?(profile.hairDrop??0)*lowerCurl*Math.max(sideCurl,backCurl):0;
+  let curlX=0,curlY=0,curlZ=0;
+  if(hairDrop&&profile.hairCurl){
+   const angle=Math.atan2(x-centre.x,z-centre.z);
+   const curlWeight=Math.min(1,hairDrop/.085)*profile.hairCurl;
+   const curl=curlWeight*(.006*Math.sin(angle*15+y*98)+.004*Math.sin(angle*23-y*71));
+   curlX=Math.sin(angle)*curl;
+   curlY=curlWeight*Math.sin(angle*17+y*48)*.018;
+   curlZ=Math.cos(angle)*curl;
+  }
   displaced.setXYZ(i,
-   x*MathUtils.lerp(1,wide,weight)*MathUtils.lerp(1,hairWidth,hairWeight),
-   y+(y-centre.y)*((tall-1)*weight+(hairHeight-1)*hairWeight)-hairDrop,
-   z+(z-centre.z)*((depth-1)*weight+(hairDepth-1)*hairWeight*(1-.45*hairLength)));
+   x*MathUtils.lerp(1,wide,weight)*MathUtils.lerp(1,hairWidth,hairWeight)+curlX,
+   y+(y-centre.y)*((tall-1)*weight+(hairHeight-1)*hairWeight)-hairDrop+curlY,
+   z+(z-centre.z)*((depth-1)*weight+(hairDepth-1)*hairWeight*(1-.45*hairLength))+curlZ);
  }
  shapes[key]=displaced;
  return displaced;
@@ -137,18 +164,28 @@ export function dressNpcMesh(mesh,profile,bounds,fit){
  if(existing){mesh.geometry=existing;return;}
  const {position}=geometry.attributes;
  if(name==='Outfit'){
-  const top=new Color(profile.top).lerp(new Color(0xffffff),.26);
-  const trousers=new Color(profile.trousers).lerp(new Color(0xffffff),.30);
-  const accent=new Color(profile.shirtAccent??profile.top).lerp(new Color(0xffffff),.23);
+  const top=new Color(profile.top).lerp(new Color(0xffffff),.13);
+  const trousers=new Color(profile.trousers).lerp(new Color(0xffffff),.16);
+  const accent=new Color(profile.shirtAccent??profile.top).lerp(new Color(0xffffff),.12);
   const colour=new Color(),rgb=new Float32Array(position.count*3);
   const waist=bounds.isEmpty()? .85:bounds.max.y*.501;
   for(let i=0;i<position.count;i++){
-   const y=position.getY(i),shirt=MathUtils.smoothstep(y,waist-.027,waist+.025);
+   const x=position.getX(i),y=position.getY(i),z=position.getZ(i);
+   const shirt=MathUtils.smoothstep(y,waist-.027,waist+.025);
    colour.copy(trousers).lerp(top,shirt);
-   if(profile.shirtPattern&&shirt>.1)colour.lerp(accent,shirt*shirtDetail(profile,position.getX(i),y,position.getZ(i)));
+   if(shirt>.1){
+    const panels=garmentDetail(profile.garment,x,y,z,waist,bounds.isEmpty()?1.57:bounds.min.y);
+    colour.lerp(accent,shirt*Math.max(panels,shirtDetail(profile,x,y,z)));
+   }
    colour.toArray(rgb,i*3);
   }
   mesh.geometry=withAttribute(geometry,'color',new BufferAttribute(rgb,3));
- }else if(!bounds.isEmpty())mesh.geometry=withAttribute(geometry,'position',reshapeHead(position,profile,bounds,name==='Hair',fit));
+ }else if(!bounds.isEmpty()){
+  mesh.geometry=withAttribute(geometry,'position',reshapeHead(position,profile,bounds,name==='Hair',fit));
+  if(name==='Hair'&&profile.hairCurl){
+   mesh.geometry.deleteAttribute('normal');
+   mesh.geometry.computeVertexNormals();
+  }
+ }
  byProfile.set(profile,mesh.geometry);
 }

@@ -68,6 +68,28 @@ Object.assign(NPC_CAST.ines,{shirtPattern:'checks',shirtAccent:0x929066});
 Object.assign(NPC_CAST.terrace,{shirtPattern:'checks',shirtAccent:0x736855});
 Object.assign(NPC_CAST.father,{shirtPattern:'bib',shirtAccent:0x4f6348});
 
+const everydayClothes={
+ javier:{garment:'overshirt',shirtAccent:0x373f31},
+ lucia:{garment:'apron',shirtAccent:0x292a37},
+ raquel:{garment:'contrast',shirtAccent:0x4f3340},
+ alvaro:{garment:'sweatshirt',shirtAccent:0x294e69},
+ santiago:{garment:'jacket',shirtAccent:0x354352},
+ domingo:{garment:'waistcoat',shirtAccent:0x3f3831},
+ neighbour:{garment:'cardigan',shirtAccent:0x4a5036},
+ plaza:{garment:'sweatshirt',shirtAccent:0x533d65},
+ terrace:{garment:'overshirt',shirtAccent:0x655240},
+ smoker:{garment:'waistcoat',shirtAccent:0x374536},
+ elena:{garment:'apron',shirtAccent:0x62453a},
+ nuria:{garment:'contrast',shirtAccent:0x345368},
+ clara:{garment:'sweatshirt',shirtAccent:0x563652},
+ ines:{garment:'cardigan',shirtAccent:0x414a37},
+ pablo:{garment:'overshirt',shirtAccent:0x60462f},
+ pilar:{garment:'jacket',shirtAccent:0x384f52},
+ mateo:{garment:'contrast',shirtAccent:0x543b36},
+ father:{garment:'jacket',shirtAccent:0x3b523c},
+};
+for(const [id,clothes] of Object.entries(everydayClothes))Object.assign(NPC_CAST[id],clothes);
+
 export function npcAvatar(character,options={}){
  return {...options,look:character.look,realistic:!['boy','girl'].includes(character.look),npc:character};
 }

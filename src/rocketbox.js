@@ -105,6 +105,8 @@ const joints=[
 ];
 const isLeg=name=>/Thigh|Shin|Foot/.test(name);
 const samplesPerSecond=24;
+const armSegments=['R','L'].flatMap(side=>[['UpperArm','Forearm'],['Forearm','Hand']]
+ .map(pair=>pair.map(joint=>'Bip01_'+side+'_'+joint)));
 const rigKind=look=>/^(woman|neighbour|girl)/.test(look)?'female':'male';
 
 function prepareMotion(kind){
@@ -121,10 +123,13 @@ function prepareMotion(kind){
   const toe=rig.getObjectByName('Bip01_R_Toe0'),p=new Vector3(),q=new Quaternion();
   const hips=reference[0].bone,baseY=hips.position.y;
   const mixer=new AnimationMixer(rig),clips=new Map();
+  const armBones=kind==='male'?armSegments.map(pair=>pair.map(name=>rig.getObjectByName(name))):[];
+  const from=new Vector3(),to=new Vector3();
   for(const clip of motion.animations){
    if(!['idle','walk','stroll','run','talk','listen','wave','sit_table_idle'].includes(clip.name))continue;
    const frames=Math.max(2,Math.ceil(clip.duration*samplesPerSecond)),actions=mixer.clipAction(clip);
    const rotations=new Float32Array((frames+1)*reference.length*4),height=new Float32Array(frames+1);
+   const arms=armBones.length?new Float32Array((frames+1)*armBones.length*3):null;
    let landing=0,minToe=Infinity;
    actions.reset().setLoop(LoopOnce,1).play();actions.clampWhenFinished=true;
    for(let i=0;i<=frames;i++){
@@ -133,9 +138,13 @@ function prepareMotion(kind){
     const toeY=toe.getWorldPosition(p).y;
     if(i<frames&&toeY<minToe){minToe=toeY;landing=i/frames;}
     reference.forEach(({bone,inverse},j)=>bone.getWorldQuaternion(q).multiply(inverse).toArray(rotations,(i*reference.length+j)*4));
+    armBones.forEach(([parent,child],j)=>{
+     from.setFromMatrixPosition(parent.matrixWorld);
+     to.setFromMatrixPosition(child.matrixWorld).sub(from).normalize().toArray(arms,(i*armBones.length+j)*3);
+    });
    }
    actions.stop();
-   clips.set(clip.name,{frames,duration:clip.duration,rotations,height,landing});
+   clips.set(clip.name,{frames,duration:clip.duration,rotations,height,landing,arms});
   }
   motionProfiles.set(kind,clips);
  }).catch(error=>console.warn('Retarget Rocketbox · '+kind,error));
@@ -155,10 +164,18 @@ export function createRocketMotion(root,bones){
    .slerp(temp.fromArray(sample.rotations,(j*joints.length+joint)*4),frame-i);
  }
  const old=new Quaternion(),scratch=new Quaternion();
- function apply({look,dt,pose,cycle,speed,movement,run}){
+ const armVectors=armSegments.map(()=>new Vector3()),sampleA=new Vector3(),sampleB=new Vector3();
+ let armClip=null,lastArmClip=null,armFrame=0,lastArmFrame=0;
+ function sampleArm(clip,frame,index,out){
+  const first=Math.floor(frame),second=Math.min(first+1,clip.frames),stride=armSegments.length;
+  return out.fromArray(clip.arms,(first*stride+index)*3)
+   .lerp(sampleB.fromArray(clip.arms,(second*stride+index)*3),frame-first);
+ }
+ function apply({look,dt,pose,cycle,speed,movement,run,resident}){
   if(pose.mode==='bike'||pose.grounded===false)return null;
   const kind=rigKind(look);
   prepareMotion(kind);
+  if(resident)prepareMotion('male');
   const clips=motionProfiles.get(kind);
   if(!clips)return null;
   const sitting=pose.mode==='sit';
@@ -175,6 +192,19 @@ export function createRocketMotion(root,bones){
   const frame=phase*clip.frames,i=Math.floor(frame),t=frame-i,j=Math.min(i+1,clip.frames);
   if(lastClip!==clip){previousClip=lastClip;lastClip=clip;blendTime=0;}
   blendTime=Math.min(1,blendTime+dt/.20);
+  if(resident&&!sitting&&!pose.grips){
+   const bakerClips=motionProfiles.get('male');
+   const bakerClip=bakerClips?.get(name)??bakerClips?.get('idle');
+   if(bakerClip){
+    if(armClip!==bakerClip){lastArmClip=armClip;lastArmFrame=armFrame;armClip=bakerClip;}
+    armFrame=phase*armClip.frames;
+    for(let k=0;k<armVectors.length;k++){
+     sampleArm(armClip,armFrame,k,armVectors[k]);
+     if(lastArmClip&&blendTime<1)armVectors[k].lerp(sampleArm(lastArmClip,lastArmFrame,k,sampleA),1-blendTime);
+     armVectors[k].normalize();
+    }
+   }
+  }else armClip=lastArmClip=null;
   const weight=motionMix*(gesture?.78:sitting?.38:locomotion?.84:.68);
   root.getWorldQuaternion(body);
   for(let k=0;k<ordered.length;k++){
@@ -197,5 +227,5 @@ export function createRocketMotion(root,bones){
   }
   return null;
  }
- return {apply,ready:look=>Boolean(motionProfiles.get(rigKind(look)))};
+ return {apply,arms:()=>armClip?armVectors:null,ready:look=>Boolean(motionProfiles.get(rigKind(look)))};
 }

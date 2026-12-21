@@ -5,16 +5,29 @@ import {createAvatar} from './avatar.js';
 import {NPC_CAST,npcAvatar} from './npc-cast.js';
 import {createRocketResident} from './rocketbox.js';
 import {createVillageNavigation} from './village-navigation.js';
+import {SHEEPFOLD_ID,sheepfoldFront} from './sheepfold.js';
 // Non-blocking ambient residents; Domingo and his role are supplied by the user.
 export function createVillagers(scene,env,notify,options={}){
  const tour=createMayorTour(env,notify,GUIDE_TOPICS),guide=createMayorDialog(options.onGuide,tour),entrance=env.safePoint(env.mapData.pois.find(p=>p.id==='ref/puente-entrada'));
  const heightCache=new Map(),cachedGround=(x,z)=>{const xx=Math.round(x*12),zz=Math.round(z*12),key=xx+','+zz;if(!heightCache.has(key)){if(heightCache.size>4096)heightCache.clear();heightCache.set(key,env.ground(xx/12,zz/12));}return heightCache.get(key);};
+ const sheepfold=env.structures.find(building=>building.id===SHEEPFOLD_ID);
+ let raquelAtFold;
+ if(!options.story&&sheepfold){
+  const front=sheepfoldFront(sheepfold);
+  for(const [u,offset] of [[.28,4.6],[.40,4.6],[.23,4.2]]){
+   const x=front.a[0]+front.dx*u+front.nx*offset,z=front.a[1]+front.dz*u+front.nz*offset;
+   if(env.blocked(x,z,.4))continue;
+   raquelAtFold={name:'Raquel',cast:'raquel',heading:front.angle+Math.PI,route:[[x,z]],
+    greeting:'Buenas. Estoy echándoles un ojo a las ovejas. Si te acercas despacio, no se asustan.'};
+   break;
+  }
+ }
  const specs=[
   ...(options.story?[{name:'Santiago',cast:'santiago',heading:2.1,route:[[options.story.start.x,options.story.start.z]],story:true}]:[{name:'Domingo',cast:'domingo',guide:true,heading:.8,route:[[entrance.x,entrance.z]]}]),
   ...(options.story?[
    {name:'Álvaro',cast:'alvaro',heading:options.alvaro.heading,route:[[options.alvaro.x,options.alvaro.z]],story:true},
    {name:'Raquel',cast:'raquel',heading:1.55,route:[[options.raquel.x,options.raquel.z]],story:true},
-  ]:[]),
+  ]:raquelAtFold?[raquelAtFold]:[]),
   {name:'Vecino del banco',cast:'bench',sit:true,heading:Math.PI,route:[[-76,88]]},
   {name:'Vecina de la terraza',cast:'neighbour',heading:1.55,route:[[-61,91],[-64,94]]},
   {name:'Paseante',cast:'walker',heading:2.4,route:[[-74,101],[-76,95],[-74,90]]},
@@ -35,6 +48,7 @@ export function createVillagers(scene,env,notify,options={}){
   root.position.set(x,env.ground(x,z),z);
   root.rotation.y=s.heading;
   if(s.sit)root.position.z-=.12;
+  if(!s.sit)rig.update(0,0,undefined,{mode:'walk',grounded:true});
   if(s.guide){
    root.add(mayorLabel());
    env.mapData.pois.push({id:'ref/santiago',name:'Domingo · alcalde y guía',x,z,y:root.position.y});

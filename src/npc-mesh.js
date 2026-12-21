@@ -157,6 +157,8 @@ export function dressNpcMesh(mesh,profile,bounds,fit){
  const existing=byProfile.get(profile);
  if(name==='Outfit'){
   material.vertexColors=true;
+  // The baked colours and motifs otherwise dominate the individual garments.
+  material.map=null;
   material.color.set(0xffffff);
   material.metalness=0;
   material.roughness=.88;

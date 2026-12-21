@@ -60,9 +60,9 @@ export function createAvatar(options={}){
  function plantFeet(){if(!options.ground)return;root.updateMatrixWorld(true);let raise=0;const pt=new THREE.Vector3();for(const label of ['right','left']){const matrix=byName[label+'Foot'].matrixWorld;let bottom=Infinity;for(const v of footSole){pt.fromArray(v).applyMatrix4(matrix);bottom=Math.min(bottom,pt.y);}raise=Math.max(raise,options.ground(matrix.elements[12],matrix.elements[14])+.008-bottom);}byName.pelvis.position.y+=THREE.MathUtils.clamp(raise,0,.22);}
  const tools=new THREE.Group();tools.name='tool-socket';root.add(tools);
  const down=new THREE.Vector3(0,-1,0),v=new THREE.Vector3(),q=new THREE.Quaternion();let time=0,lastErrors={};
- function solveArm(label,target,gripQ){
+ function solveArm(label,target,gripQ,elbowOut=.8){
   const upper=byName[label+'UpperArm'],fore=byName[label+'Forearm'],hand=byName[label+'Hand'],S=upper.getWorldPosition(new THREE.Vector3()),T=target.clone(),dir=T.clone().sub(S),distance=THREE.MathUtils.clamp(dir.length(),.095,.603);dir.normalize();T.copy(S).addScaledVector(dir,distance);
-  const preferred=new THREE.Vector3(label==='right'?-.8:.8,-.50,-.25).applyQuaternion(root.getWorldQuaternion(new THREE.Quaternion())),perp=preferred.addScaledVector(dir,-preferred.dot(dir)).normalize(),a=(.31*.31-.30*.30+distance*distance)/(2*distance),h=Math.sqrt(Math.max(0,.31*.31-a*a)),elbow=S.clone().addScaledVector(dir,a).addScaledVector(perp,h);
+  const preferred=new THREE.Vector3(label==='right'?-elbowOut:elbowOut,-.50,-.25).applyQuaternion(root.getWorldQuaternion(new THREE.Quaternion())),perp=preferred.addScaledVector(dir,-preferred.dot(dir)).normalize(),a=(.31*.31-.30*.30+distance*distance)/(2*distance),h=Math.sqrt(Math.max(0,.31*.31-a*a)),elbow=S.clone().addScaledVector(dir,a).addScaledVector(perp,h);
   const upperQ=new THREE.Quaternion().setFromUnitVectors(down,elbow.clone().sub(S).normalize());upper.quaternion.copy(upper.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(upperQ));upper.updateWorldMatrix(false,true);
   const foreQ=new THREE.Quaternion().setFromUnitVectors(down,T.sub(elbow).normalize());fore.quaternion.copy(upperQ.clone().invert().multiply(foreQ));fore.updateWorldMatrix(false,true);hand.quaternion.copy(foreQ.invert().multiply(gripQ));
  }
@@ -102,10 +102,11 @@ export function createAvatar(options={}){
   byName.pelvis.position.y=THREE.MathUtils.lerp(byName.pelvis.position.y,seat.hip,weight);byName.pelvis.rotation.x-=weight*.045;const spineQ=new THREE.Quaternion().setFromEuler(new THREE.Euler(seat.lean||.04,0,0));byName.spine.quaternion.slerp(spineQ,weight);byName.chest.rotation.x+=Math.sin(time*1.45)*.006*weight;root.updateMatrixWorld(true);
   for(const[label,side]of [['right',-1],['left',1]]){const goal=new THREE.Vector3(side*.112,seat.footHeight,seat.footForward),target=feet[label].lerp(goal,weight);solvePedal(label,target.toArray());byName[label+'Foot'].quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),side*.055*weight));}
   root.updateMatrixWorld(true);const arms=THREE.MathUtils.smoothstep(weight,.12,.86),rotation=root.getWorldQuaternion(new THREE.Quaternion()),handQ=rotation.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),-1.38));
-  for(const[label,side]of [['right',-1],['left',1]]){const hand=byName[label+'Hand'].getWorldPosition(new THREE.Vector3()),target=new THREE.Vector3(side*.145,seat.handRest!=='lap'?seat.handHeight:seat.hip-.025,seat.handRest==='counter'?.57:seat.handRest==='table'?.48:.26);if(label==='right'&&seat.reach){
-   target.lerp(new THREE.Vector3(seat.reach.right,.925,seat.reach.forward),seat.reach.weight);
+  for(const[label,side]of [['right',-1],['left',1]]){const hand=byName[label+'Hand'].getWorldPosition(new THREE.Vector3()),target=new THREE.Vector3(side*.145,seat.handRest!=='lap'?seat.handHeight:seat.hip-.025,seat.handRest==='counter'?.57:seat.handRest==='table'?.48:.26);if(seat.cards&&label==='left')target.set(side*.13,seat.hip+.02,.24);
+  if(label==='right'&&seat.reach){
+   target.lerp(new THREE.Vector3(seat.reach.right,seat.reach.height??.925,seat.reach.forward),seat.reach.weight);
   }
-  target.applyMatrix4(root.matrixWorld);hand.lerp(target,arms);const orientation=byName[label+'Hand'].getWorldQuaternion(new THREE.Quaternion()).slerp(handQ,arms);solveArm(label,hand,orientation);}
+  target.applyMatrix4(root.matrixWorld);hand.lerp(target,arms);const orientation=byName[label+'Hand'].getWorldQuaternion(new THREE.Quaternion()).slerp(handQ,arms);solveArm(label,hand,orientation,seat.cards?.22:.8);}
  }
  function update(dt,speed,phase,pose={}){
   const onBike=pose.mode==='bike',k=dt>0?1-Math.exp(-dt*10):1;
@@ -126,7 +127,9 @@ export function createAvatar(options={}){
   // rest pose while retaining a little recorded motion and quiet breathing.
   if(weights.idle>0){const relax=weights.idle*.93;for(const b of bones){const q=new THREE.Quaternion();if(b.name.endsWith('UpperArm'))q.setFromAxisAngle(new THREE.Vector3(0,0,1),b.name.startsWith('right')?-.075:.075);b.quaternion.slerp(q,relax);}byName.pelvis.position.y=THREE.MathUtils.lerp(byName.pelvis.position.y,.925,relax);byName.chest.rotation.x+=Math.sin(time*1.8)*.008*weights.idle;}
   byName.pelvis.position.x+=Math.sin(TAU*cycle)*.020*movement;
-  const rocketPose={look,dt,pose,cycle,speed:smoothSpeed,movement,run,resident:Boolean(npc)};
+  const useArmMotion=Boolean(npc||options.profileForLook)&&!onBike&&!pose.grips
+   &&(Boolean(npc)||pose.mode==='walk'||pose.mode===undefined);
+  const rocketPose={look,dt,pose,cycle,speed:smoothSpeed,movement,run,resident:useArmMotion};
   if(pose.mode!=='sit'&&!onBike&&!transitionState)rocket?.apply(rocketPose);
   if(options.ground&&pose.mode!=='sit'&&!onBike&&pose.grounded!==false){
    const f=.28,dx=Math.sin(root.rotation.y)*f,dz=Math.cos(root.rotation.y)*f;
@@ -168,7 +171,7 @@ export function createAvatar(options={}){
   root.updateMatrixWorld(true);lastErrors={};if(pose.grips)for(const label of ['right','left'])if(pose.grips[label])lastErrors[label]=byName[label+'Hand'].getWorldPosition(new THREE.Vector3()).distanceTo((onBike?root:tools).localToWorld(new THREE.Vector3(...pose.grips[label])));
   mesh.updateMatrixWorld(true);
   visitor?.update({feetOnGround:onFoot,ground:options.ground,cycle,movement,run,
-   alignArms:Boolean(npc)&&!onBike&&!pose.grips,
+   alignArms:useArmMotion,
    armDirections:!transitionState&&!onBike&&pose.mode!=='sit'&&pose.grounded!==false?rocket?.arms():null});
   if(pose.grips&&!onBike&&visitor?.active()){
    visitor.gripTool(tools,pose.grips);

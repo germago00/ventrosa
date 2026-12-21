@@ -12,19 +12,24 @@ export function createTerraceTables(scene,env){
 
  function build(){
   scene.add(group);
-  const sit=(point,table,character)=>{
+  const sit=(point,table,character,cards=false)=>{
    const rig=createAvatar(npcAvatar(character));
    rig.root.position.fromArray(point);
    rig.root.rotation.y=Math.atan2(table[0]-point[0],table[2]-point[2]);
    group.add(rig.root);
-   const seat={blend:1,hip:.67,footHeight:.025,footForward:.32,lean:.10,
-    handRest:'table',handHeight:table[1]-point[1]+.05};
+   const seat={blend:1,hip:cards?.52:.67,footHeight:.025,footForward:.35,lean:cards?.19:.10,
+    handRest:cards?'lap':'table',handHeight:table[1]-point[1]+.045,cards};
    patrons.push({rig,seat});
    return rig;
   };
   const smoker=sit(plan.smoker,plan.beer,NPC_CAST.smoker);
-  const players=[NPC_CAST.elena,NPC_CAST.nuria,NPC_CAST.clara,NPC_CAST.ines];
-  plan.seats.forEach((point,i)=>sit(point,plan.cards,players[i]));
+  const players=[
+   {...NPC_CAST.elena,top:0x9b573d,trousers:0x624b3c,shirtAccent:0xde9b75},
+   {...NPC_CAST.nuria,top:0x284b69,trousers:0x39464d,shirtAccent:0x7dacc0},
+   {...NPC_CAST.clara,top:0x7c496e,trousers:0x494353,shirtAccent:0xb68ba7},
+   {...NPC_CAST.ines,top:0x6a7645,trousers:0x4a4b37,shirtAccent:0xb8bd8b},
+  ];
+  plan.seats.forEach((point,i)=>sit(point,plan.cards,players[i],true));
   const solid=parts=>new THREE.Mesh(mergeParts(parts),new THREE.MeshStandardMaterial({vertexColors:true,roughness:.7}));
   const beer=solid([
    partCylinder([0,.076,0],[.032,.145,.032],0x593519),
@@ -100,8 +105,8 @@ export function createTerraceTables(scene,env){
   const progress=(age%3)/3;
   if(!wasVisible||distance<13||poseTime>.075){
    patrons.forEach(({rig,seat},i)=>{
-    const weight=i===turn+1?Math.sin(Math.PI*Math.min(1,progress*3))*.75:0;
-    seat.reach=weight?{right:-.065,forward:.64,weight}:null;
+    const weight=i===turn+1?Math.sin(Math.PI*Math.min(1,progress*3))*.93:0;
+    seat.reach=weight?{right:-.095,forward:.48,height:seat.handHeight,weight}:null;
     rig.update(poseTime,0,0,{mode:'sit',seat,headYaw:Math.sin(age*.7+i)*.15});
    });
    poseTime=0;

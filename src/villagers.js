@@ -6,14 +6,14 @@ import {NPC_CAST,npcAvatar} from './npc-cast.js';
 import {createRocketResident} from './rocketbox.js';
 import {createVillageNavigation} from './village-navigation.js';
 import {SHEEPFOLD_ID,sheepfoldFront} from './sheepfold.js';
-function dressBenchModel(model){
+function tintResidentClothes(model,materialName,color){
  // Preserve the animated Rocketbox mesh and its baked cloth detail.
  model.traverse(object=>{
-  if(!object.isMesh||!Array.isArray(object.material)&&object.material?.name!=='m004_body')return;
+  if(!object.isMesh||!Array.isArray(object.material)&&object.material?.name!==materialName)return;
   const recolor=material=>{
-   if(material.name!=='m004_body')return material;
+   if(material.name!==materialName)return material;
    const outfit=material.clone();
-   outfit.color.setHex(0xcaaa81);
+   outfit.color.setHex(color);
    outfit.roughness=.93;
    return outfit;
   };
@@ -53,8 +53,9 @@ export function createVillagers(scene,env,notify,options={}){
  ];
  const actors=specs.map((s,i)=>{
   const fallback=createAvatar(npcAvatar(NPC_CAST[s.cast],{ground:cachedGround}));
-  const rocket={domingo:'bench',bench:'bench',walker:'walker',ando:'ando',llano:'llano',swimmer:'pool'}[s.cast];
-  const rig=rocket?createRocketResident(rocket,fallback,rocket==='bench'?dressBenchModel:undefined):fallback;
+  const rocket={domingo:'bench',bench:'llano',walker:'walker',ando:'ando',llano:'llano',swimmer:'pool'}[s.cast];
+  const clothes=s.cast==='domingo'?['m004_body',0xcaaa81]:s.cast==='bench'?['m012_body',0x789794]:null;
+  const rig=rocket?createRocketResident(rocket,fallback,clothes?model=>tintResidentClothes(model,...clothes):undefined):fallback;
   const root=rig.root;
   root.name=s.name;
   const route=s.route.filter(([x,z])=>!env.blocked(x,z,.4));

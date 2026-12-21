@@ -3,6 +3,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
 import {dressNpcMesh,npcHeadBounds,npcTargetFit} from './npc-mesh.js';
 import {createNpcHair,loadNpcHair} from './npc-hair.js';
+import {applyWinterKnit,loadWinterKnit} from './player-appearance.js';
 
 const assets=new Map();
 const residentLooks={mayor:{height:1.72},host:{height:1.83},neighbour:{height:1.63}};
@@ -40,7 +41,7 @@ function loadVisitorModel(look) {
 }
 
 export function loadVisitorModels(look) {
- return Promise.all([...['man','woman',look,...Object.keys(residentLooks)].map(loadVisitorModel),loadNpcHair()]);
+ return Promise.all([...['man','woman',look,...Object.keys(residentLooks)].map(loadVisitorModel),loadNpcHair(),loadWinterKnit()]);
 }
 
 export function attachVisitorModel(root,bones,fallback,outfitTint,skinTint){
@@ -105,6 +106,7 @@ export function attachVisitorModel(root,bones,fallback,outfitTint,skinTint){
     if(object.material.name==='Hair')originalHair=object;
     if(object.material.name==='Skin')skinMesh=object;
     dressNpcMesh(object,npc,headBounds,fit);
+    if(npc.winterMaterials&&object.material.name==='Techwear jacket')applyWinterKnit(object.material);
    }
    const {transparent,opacity,depthWrite}=object.material;
    materials.push({material:object.material,transparent,opacity,depthWrite});

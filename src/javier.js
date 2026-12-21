@@ -13,12 +13,12 @@ const onGround=(env,p)=>({x:p.x,y:env.ground(p.x,p.z),z:p.z});
 export function createJavier(scene,env,progress,door){
  const stage=()=>progress?.stage();
  const rig=createAvatar(npcAvatar(NPC_CAST.javier,{ground:env.ground}));
- const person=dynamicObject(rig.root,'Javier');
+ const person=dynamicObject(rig.root,'Chino');
  const plaza=onGround(env,env.blocked(JAVIER.x,JAVIER.z,.45)?env.safePoint(JAVIER):JAVIER);
  person.position.copy(plaza);
  person.rotation.y=-2.35;
  scene.add(person);
- const dog=createAnimalModel('dog',scene,{name:'Perro de Javier',size:1.28,coat:'shepherd'});
+ const dog=createAnimalModel('dog',scene,{name:'Perro del Chino',size:1.28,coat:'shepherd'});
  const lost=onGround(env,LOST_DOG);
  const patrol=PATROL.filter(p=>!env.blocked(p.x,p.z,.4));
  const dogHome=onGround(env,patrol[0]??plaza);

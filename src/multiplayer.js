@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {createAvatar} from './avatar.js';
+import {playerAppearance} from './player-appearance.js';
 import {ROOM_PROTOCOL,ROOM_CODE} from './room-protocol.mjs';
 
 function endpoint(value){
@@ -14,7 +15,7 @@ function endpoint(value){
 }
 
 function visitor(scene,player){
- const rig=createAvatar({look:player.look,realistic:true}),canvas=document.createElement('canvas'),ink=canvas.getContext('2d');
+ const rig=createAvatar({look:player.look,realistic:true,profileForLook:playerAppearance}),canvas=document.createElement('canvas'),ink=canvas.getContext('2d');
  canvas.width=256;canvas.height=58;
  ink.fillStyle='#173b34';ink.fillRect(0,0,256,58);ink.fillStyle='#fff9e6';ink.font='bold 27px system-ui';ink.textAlign='center';ink.textBaseline='middle';ink.fillText(player.name,128,29,235);
  const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;

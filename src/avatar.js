@@ -24,7 +24,8 @@ export function createAvatar(options={}){
  // Correct winding for the lofted surfaces without rendering double-sided skin.
  const mesh=new THREE.SkinnedMesh(geometry,material);mesh.name='human-body';mesh.castShadow=mesh.receiveShadow=true;root.add(mesh);root.updateMatrixWorld(true);const skeleton=new THREE.Skeleton(bones);mesh.bind(skeleton);mesh.frustumCulled=false;
  const visitor=options.realistic?attachVisitorModel(root,byName,mesh,options.outfitTint,options.skinTint):null;
- visitor?.appearance(look,winter,npc);
+ const visualProfile=()=>options.profileForLook?.(look)??npc;
+ visitor?.appearance(look,winter,visualProfile());
  const variants=new Map();
  function fallbackVariants(profile){if(!variants.has(profile))variants.set(profile,new Map());return variants.get(profile);}
  fallbackVariants(npc).set(look+':false',geometry);
@@ -34,7 +35,7 @@ export function createAvatar(options={}){
   const key=look+':'+winter,appearances=fallbackVariants(npc);
   if(!appearances.has(key))appearances.set(key,humanGeometry(boneIds,look,winter,npc));
   mesh.geometry=geometry=appearances.get(key);
-  visitor?.appearance(look,winter,npc);
+  visitor?.appearance(look,winter,visualProfile());
  }
  function setFade(value){material.transparent=value;material.opacity=value?.25:1;visitor?.fade(value);}
  function solePosition(side,target){

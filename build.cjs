@@ -23,6 +23,7 @@ const esbuild=require(lib('esbuild'));
   return Object.fromEntries(names.map(name=>[name,fs.readFileSync(path.join(pub,'assets',folder,name+'.glb')).toString('base64')]));
  }
  data.visitors=embedModels('visitors',['man','woman','man-winter','woman-winter','mayor','host','neighbour','npc-hair']);
+ data.winterKnit='data:image/webp;base64,'+fs.readFileSync(path.join(pub,'assets/visitors/fisherman-knit.webp')).toString('base64');
  data.animals=embedModels('animals',['sheep','deer','boar','dog']);
  data.sheepBleat=fs.readFileSync(path.join(pub,'assets/audio/sheep-bleat.ogg')).toString('base64');
  html=html.replace('<link rel="stylesheet" href="./style.css">',()=>'<style>'+fs.readFileSync(path.join(pub,'style.css'),'utf8')+'</style>');

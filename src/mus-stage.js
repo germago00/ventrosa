@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {createAvatar} from './avatar.js';
 import {NPC_CAST,npcAvatar} from './npc-cast.js';
+import {playerAppearance} from './player-appearance.js';
 import {cardImage} from './mus-cards.js';
 
 export const musChairs=({x,z})=>[
@@ -58,7 +59,7 @@ export function createMusStage(root,table,appearance){
     rig.root.traverse(object=>object.layers.enable(1));
     group.add(rig.root);rigs[i]=rig;
    }
-   rig.setAppearance(style.look,!!style.winter,profile??undefined);rig.root.visible=true;
+   rig.setAppearance(style.look,!!style.winter,profile??playerAppearance(style.look));rig.root.visible=true;
   }
   if(deal){
    time=0;animations=[];

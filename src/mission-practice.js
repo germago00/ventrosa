@@ -7,8 +7,8 @@ const missions=[
  {id:'reloj',label:'2. Un pueblo fuera de hora',stage:'clock-offer',anchor:'ref/santiago',state:{logs:STORY_TREES}},
  {id:'ovejas',label:'3. Seis ovejas y dos manos',stage:'raquel',anchor:'ref/story-raquel',state:{logs:STORY_TREES}},
  {id:'caza',label:'4. Un encargo para el bar',stage:'bar-offer',anchor:'ref/story-waitress',state:{logs:STORY_TREES,shorn}},
- {id:'perro',label:'5. El perro de Javier',stage:'dog-offer',anchor:'ref/story-javier',state:{logs:STORY_TREES,shorn,pieces:[0,1],earnings:DRONE_PRICE}},
- {id:'mus',label:'6. La apuesta de Javier',stage:'mus',anchor:'ref/bar-door',state:{logs:STORY_TREES,shorn,pieces:[0,1]}},
+ {id:'perro',label:'5. El perro del Chino',stage:'dog-offer',anchor:'ref/story-javier',state:{logs:STORY_TREES,shorn,pieces:[0,1],earnings:DRONE_PRICE}},
+ {id:'mus',label:'6. La apuesta del Chino',stage:'mus',anchor:'ref/bar-door',state:{logs:STORY_TREES,shorn,pieces:[0,1]}},
  {id:'piscina',label:'Extra. El bar de la piscina',stage:'complete',anchor:'ref/story-pool-entry',state:{logs:STORY_TREES,shorn,pieces:[0,1],poolAccepted:true,creditsSeen:true}},
  {id:'casa',label:'Extra. Comprar Casa la Cal 5',stage:'complete',anchor:'ref/cal5-interior',state:{logs:STORY_TREES,shorn,pieces:[0,1],poolAccepted:true,served:POOL_ORDERS.length,earnings:HOUSE_PRICE,creditsSeen:true}},
 ];

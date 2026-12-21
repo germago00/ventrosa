@@ -18,7 +18,7 @@ export const AXE_PICKUP={x:-20.75,z:-8.85};
 export const RIFLE_PICKUP={x:-31.15,z:144.15,heading:-.42};
 export const STORY_NIVA={x:-69,z:96,heading:2.55};
 export const WAITRESS='Lucía';
-export const MUS_RIVAL='Javier';
+export const MUS_RIVAL='Chino';
 
 export function createStory(scene,env,progress,{toggle,notify,equip,restoreForest,sheep,clock,repairClock,rifle,waitress,onWin,barInterior,bike,santiagoPosition,finale,javier}){
  const clockPoint=clock?{x:clock.root[0]-.06,y:clock.root[1]+.22,z:clock.root[2]+clock.width/2+2.1}:null;
@@ -67,12 +67,12 @@ export function createStory(scene,env,progress,{toggle,notify,equip,restoreFores
    rifle:'Recoge el rifle junto a la pared del lavadero de Casa la Cal.',
    hunt:'Sal al monte por Casa la Cal. Caza y recoge dos piezas distintas ('+pieces.length+'/2).',
    'bar-return':'Lleva las dos piezas a Lucía en la puerta del bar.',
-   'dog-offer':'Habla con Javier en la plaza del bar, junto a las casas.',
+   'dog-offer':'Habla con Chino en la plaza del bar, junto a las casas.',
    'dog-search':progress.hasDrone()?'Busca al perro por las afueras. Puedes ir a pie o desplegar el dron con 5.':'Busca al perro por las afueras. Si quieres buscar desde el aire, en el parque infantil venden un dron por 300 €.',
    'dog-return':'El perro corre hacia su dueño. Vuelve a la plaza del bar.',
-   'dog-reunited':'Habla con Javier en la plaza del bar.',
-   'javier-to-bar':'Javier va al bar. Ve a la mesa del mus cuando llegue.',
-   mus:'Busca a Javier en la mesa del fondo. Gánale al mus a 25 piedras para llevarte el Lada.',
+   'dog-reunited':'Habla con Chino en la plaza del bar.',
+   'javier-to-bar':'Chino va al bar. Ve a la mesa del mus cuando llegue.',
+   mus:'Busca a Chino en la mesa del fondo. Gánale al mus a 25 piedras para llevarte el Lada.',
    complete:ownsHouse?'Pasea, vende caza a Lucía o lleva leña a Santiago.':served===POOL_ORDERS.length?'Compra Casa la Cal 5 en la puerta.':poolAccepted?'Sirve cinco bebidas en el bar de la piscina ('+served+'/5).':'Habla con Santiago en la plaza del Ayuntamiento.',
   }[stage];
   const heading=alias+' · Misión '+mission+' · Historia '+percent+' % · '+euros+' €';
@@ -170,12 +170,12 @@ export function createStory(scene,env,progress,{toggle,notify,equip,restoreFores
    else if(stage==='bar-return')talk('El bar abre',[
     [alias,'Te traigo las dos piezas. ¿Dónde te las dejo?'],
     [WAITRESS,'Dámelas aquí, que las meto en la nevera. Gracias por el viaje.'],
-    [WAITRESS,'El bar ya está abierto. Aquí solemos echar una partida de mus, pero Javier llegará más tarde. Ha perdido a su perro y está buscándolo. Si quieres hablar con él, lo he visto en la plaza, por el lado de las casas.'],
+    [WAITRESS,'El bar ya está abierto. Aquí solemos echar una partida de mus, pero Chino llegará más tarde. Ha perdido a su perro y está buscándolo. Si quieres hablar con él, lo he visto en la plaza, por el lado de las casas.'],
    ],'Entregar la carne',()=>{advance('deliver-game');equip('walk');notify('Bar de la Revilla abierto.');});
    else if(stage==='rifle')talk(WAITRESS,[[WAITRESS,'El rifle está junto al lavadero de Casa la Cal.']], 'Seguir');
    else trade();
   }else if(nearby==='javier'){
-   if(stage==='dog-offer')talk('El perro de Javier',[
+   if(stage==='dog-offer')talk('El perro del Chino',[
     [alias,'Lucía me ha dicho que estás buscando a tu perro. ¿Te echo una mano?'],
     [MUS_RIVAL,'Sí, gracias. Creo que está por las afueras.'],
     [MUS_RIVAL,progress.hasDrone()?'Con el dron quizá lo veas mejor desde arriba.':'Igual desde arriba se le ve mejor. El padre que está con su hijo en el parque infantil, enfrente del frontón, vende un dron.'],
@@ -242,7 +242,7 @@ export function createStory(scene,env,progress,{toggle,notify,equip,restoreFores
  function challenge(){
   if(progress.stage()!=='mus'||!panel.hidden)return false;
   const {alias}=progress.state();
-  talk('La apuesta de Javier',[
+  talk('La apuesta del Chino',[
    [MUS_RIVAL,'Bueno, ¿sigue en pie lo del mus?'],
    [alias,'Claro. ¿Cómo jugamos?'],
    [MUS_RIVAL,'Una partida, tú y yo. Cuatro reyes, cuatro ases y a veinticinco piedras. Si me ganas, es tuyo. Si pierdes, siempre puedes pedir la revancha.'],
@@ -278,7 +278,7 @@ export function createStory(scene,env,progress,{toggle,notify,equip,restoreFores
    if(nearby===null&&!progress.barOpen()&&near(bar))nearby='bar';
   }
   action.hidden=!nearby;
-  const label=typeof nearby==='number'?'Esquilar oveja '+nearby:({axe:'Recoger el hacha',clock:'Arreglar el reloj',raquel:'Hablar con Raquel',alvaro:'Hablar con Álvaro',rifle:'Recoger el rifle',waitress:stage==='bar-return'?'Entregar la carne':'Hablar con Lucía',javier:'Hablar con Javier',dog:'Llamar al perro',bar:'Bar cerrado',pool:'Atender la barra',santiago:stage==='return'?'Entregar la madera':'Hablar con Santiago'})[nearby]??'';
+  const label=typeof nearby==='number'?'Esquilar oveja '+nearby:({axe:'Recoger el hacha',clock:'Arreglar el reloj',raquel:'Hablar con Raquel',alvaro:'Hablar con Álvaro',rifle:'Recoger el rifle',waitress:stage==='bar-return'?'Entregar la carne':'Hablar con Lucía',javier:'Hablar con Chino',dog:'Llamar al perro',bar:'Bar cerrado',pool:'Atender la barra',santiago:stage==='return'?'Entregar la madera':'Hablar con Santiago'})[nearby]??'';
   if(action.textContent!==label)action.textContent=label;
  }
  return {update,interact,challenge,trade,next:()=>next.click(),isOpen:()=>!panel.hidden};

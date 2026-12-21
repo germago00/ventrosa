@@ -4,7 +4,9 @@ Run: python tools/import-makehuman.py SOURCE_FOLDER
 
 Requires Pillow. SOURCE_FOLDER contains base.obj, the .target files referenced
 by TARGETS (from the revision in docs/assets/visitors/LICENSE.txt), and the
-Hair 01 CC0 archive saved as hair01.zip. Generated files are checked in, so
+Hair 01 CC0 archive saved as hair01.zip. If shirts01.zip is also present, the
+script extracts a repeatable knit sample from its Fisherman Sweater texture.
+Generated files are checked in, so
 building or playing Ventrosa requires neither Python nor those downloads.
 """
 
@@ -123,7 +125,7 @@ def targets(base, faces):
                 target[int(i)] = tuple(map(float, delta))
         sources[key] = target
     result = {}
-    for key in ("man", "woman", "host", "mayor", "neighbour"):
+    for key in ("man", "woman", "host", "mayor", "neighbour", "man-winter", "woman-winter"):
         array, primitives = glb_arrays(AVATARS / (key + ".glb"))
         positions = array(primitives["Skin"]["attributes"]["POSITION"])
         select = lambda name: {i for i, in array(primitives[name]["indices"])}
@@ -258,3 +260,12 @@ data = targets(base, faces)
 )
 with zipfile.ZipFile(SOURCES / "hair01.zip") as archive:
     (AVATARS / "npc-hair.glb").write_bytes(export_hair(archive, base))
+
+shirts = SOURCES / "shirts01.zip"
+if shirts.is_file():
+    with zipfile.ZipFile(shirts) as archive:
+        image = Image.open(io.BytesIO(archive.read("clothes/toigo_fisherman_sweater/shirt-knit.png"))).convert("L")
+    width, height = image.size
+    swatch = image.crop((round(width * .172), round(height * .615), round(width * .408), round(height * .947)))
+    swatch = ImageOps.autocontrast(swatch, cutoff=2).resize((256, 256), Image.Resampling.LANCZOS)
+    swatch.point(lambda value: 138 + round(value * .45)).save(AVATARS / "fisherman-knit.webp", quality=84)

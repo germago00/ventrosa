@@ -25,3 +25,7 @@ https://static.makehumancommunity.org/assets/assetpacks/hair01.html
 
 The GLB assets and morph data are loaded separately from the movement rig.
 Design reference: Visage by Ready Player Me (https://github.com/readyplayerme/visage).
+
+fisherman-knit.webp is adapted from the diffuse texture of Fisherman Sweater
+by Margaret Toigo, Shirts 01 collection (CC0 1.0).
+https://static.makehumancommunity.org/assets/assetpacks/shirts01.html

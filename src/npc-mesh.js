@@ -72,15 +72,17 @@ function reshapeHead(position,profile,bounds,hair,fit){
      displaced.getY(vertex)+field[i+1]*factor,displaced.getZ(vertex)+field[i+2]*factor);
    }
   }
-  shapes[key]=displaced;
-  return displaced;
+  if(!hair||!profile.cut||!profile.winterMaterials){
+   shapes[key]=displaced;
+   return displaced;
+  }
  }
  const centre=bounds.getCenter(new Vector3());
  const height=bounds.max.y-bounds.min.y;
- const [wide,tall,depth]=profile.face;
- const [hairWidth,hairHeight,hairDepth]=hair?profile.cut:[1,1,1];
+ const [wide,tall,depth]=fit&&profile.morphs?[1,1,1]:profile.face??[1,1,1];
+ const [hairWidth,hairHeight,hairDepth]=(hair&&profile.cut)||[1,1,1];
  for(let i=0;i<position.count;i++){
-  const x=position.getX(i),y=position.getY(i),z=position.getZ(i);
+  const x=displaced.getX(i),y=displaced.getY(i),z=displaced.getZ(i);
   const weight=MathUtils.smoothstep(y,bounds.max.y-height*1.39,bounds.max.y-height*.78);
   const hairWeight=hair?MathUtils.smoothstep(y,centre.y-height*.22,bounds.max.y):0;
   const hairLength=hair?MathUtils.smoothstep(z,bounds.min.z,bounds.max.z):0;
@@ -97,12 +99,19 @@ export function dressNpcMesh(mesh,profile,bounds,fit){
  const {material,geometry}=mesh;
  const name=material.name;
  if(name==='Hair'||name==='Eyebrows'){
-  material.color.setHex(profile.hair).lerp(new Color(0xffffff),name==='Hair'?.27:.42);
+  const tint=new Color(profile.hair).lerp(new Color(0xffffff),name==='Hair'?.27:.42);
+  material.color.copy(tint);
  }else if(name==='Skin'||name==='Skin details'){
   // Keep the detail overlay matched to the underlying skin when both are present.
   material.color.setHex(profile.skin).lerp(new Color(0xffffff),.29);
  }
- if(!faceMaterials.has(name)&&name!=='Outfit')return;
+ const winterTone=profile.winterMaterials?.[name];
+ if(winterTone!==undefined){
+  material.color.setHex(winterTone).lerp(new Color(0xffffff),.42);
+  material.metalness=0;
+  material.roughness=.92;
+ }
+ if(!faceMaterials.has(name)&&!(name==='Outfit'&&profile.top!==undefined))return;
  let byProfile=variants.get(geometry);
  if(!byProfile){byProfile=new WeakMap();variants.set(geometry,byProfile);}
  const existing=byProfile.get(profile);

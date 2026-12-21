@@ -52,6 +52,7 @@ import { makeWorld } from './world.js';
 import { createActivities } from './activities.js';
 import { advanceGait,createAvatar } from './avatar.js';
 import { loadVisitorModels } from './avatar-realistic.js';
+import {playerAppearance} from './player-appearance.js';
 
 const $=id=>document.getElementById(id),canvas=$('view');
 const plazaPreview=document.body.hasAttribute('data-plaza-demo');
@@ -215,7 +216,7 @@ async function loadData(){
 
 function playerGround(x,z){return maestro?.ground(x,z)??cal5?.ground(x,z,avatar?.position.y)??barInterior?.ground(x,z)??env.ground(x,z);}
 function roomCollider(){return maestro?.inside()?maestro.allowsCollider:cal5?.inside()?cal5.allowsCollider:barInterior?.inside()?barInterior.allowsCollider:undefined;}
-function makeAvatar(){avatarRig=createAvatar({ground:playerGround,look:visitorModel(),realistic:true});return avatarRig.root;}
+function makeAvatar(){avatarRig=createAvatar({ground:playerGround,look:visitorModel(),realistic:true,profileForLook:playerAppearance});return avatarRig.root;}
 
 function preparePlazaPreview(){
  const elements=[];
@@ -372,7 +373,7 @@ async function boot(){
    const destinations=[['ref/story-pool','Bar de la piscina · mostrador',POOL_COUNTER]];
    if(progress){
     destinations.push(['ref/drone-seller','Vendedor del dron · parque de Ando',env.mapData.interactions?.droneSeller]);
-    env.mapData.pois.push({id:'ref/story-javier',name:'Javier · plaza del bar',...javier.position});
+    env.mapData.pois.push({id:'ref/story-javier',name:'Chino · plaza del bar',...javier.position});
    }else destinations.push(['ref/drone','Dron · iglesia',DRONE_PAD]);
    for(const [id,name,point] of destinations){
     if(!point)continue;
@@ -540,8 +541,8 @@ function interact(fromTouch=false){
   return;
  }
  if(!bike.riding()&&!barInterior.inside()&&(cal5.interact()||cal5.inside()))return;
- if(!progress&&!bike.riding()&&!barInterior.inside()&&javier?.nearOwner(feet)){toast('Javier · ¡Buenas! Estoy dando una vuelta con el perro.');return;}
- if((!progress||progress.musOpen())&&!bike.riding()&&!barInterior.inside()&&javier?.nearDog(feet)){toast('El perro de Javier mueve la cola.');return;}
+ if(!progress&&!bike.riding()&&!barInterior.inside()&&javier?.nearOwner(feet)){toast('Chino · ¡Buenas! Estoy dando una vuelta con el perro.');return;}
+ if((!progress||progress.musOpen())&&!bike.riding()&&!barInterior.inside()&&javier?.nearDog(feet)){toast('El perro del Chino mueve la cola.');return;}
  const car=!bike.riding()&&!barInterior.inside()&&!bike.near(feet)&&nearbyCar(feet);
  if(car){
   if(car.driver()){toast('El Niva está ocupado.');return;}

@@ -5,7 +5,7 @@ import {dynamicObject} from './geometry-kit.js';
 const approach={x:158.5,z:-6.8};
 const counter={x:160.5,z:-5.55};
 const routeHeading=Math.atan2(counter.x-approach.x,counter.z-approach.z);
-const customers={Elena:NPC_CAST.elena,Javier:NPC_CAST.javier,Nuria:NPC_CAST.nuria,Pablo:NPC_CAST.pablo,Clara:NPC_CAST.clara};
+const customers={Elena:NPC_CAST.elena,Chino:NPC_CAST.javier,Nuria:NPC_CAST.nuria,Pablo:NPC_CAST.pablo,Clara:NPC_CAST.clara};
 
 export function createPoolCustomers(scene,env){
  let rig,current=null,walk=1;

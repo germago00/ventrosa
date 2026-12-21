@@ -374,6 +374,14 @@ body:has(#story-finale[data-mode=pool]:not([hidden])) :is(.hud,.location,.compas
  content:""; position:absolute; inset:0; background:#fff0a7;
  clip-path:polygon(50% 4%, 96% 60%, 66% 60%, 66% 96%, 34% 96%, 34% 60%, 4% 60%);
 }
+#baker-hint {
+ position:fixed; z-index:9; bottom:10rem; left:50%; transform:translateX(-50%);
+ padding:.55rem .85rem; border:1px solid #879884; border-radius:.45rem;
+ background:#f7f3e5; color:#244f40;
+}
+.story-overlay #baker-hint { display:none; }
+#baker-dialog h2 { font-size:clamp(2rem,7vw,3rem); margin:.15em 0; }
+#baker-dialog .primary { min-width:0; }
 @media (prefers-reduced-motion:reduce) {
  .finale-roll { overflow:auto; }
  .finale-roll dl,.finale-order { animation:none; }

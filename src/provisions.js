@@ -1,8 +1,13 @@
 export function loadProvisions(saved={}){
  const count=v=>Math.max(0,Math.min(999999,Math.floor(Number(v)||0)));
- return{wood:count(saved.wood),game:count(saved.game),raw:count(saved.raw??count(saved.game)*2),cooked:count(saved.cooked),eaten:count(saved.eaten),bikeWood:Math.min(12,count(saved.bikeWood)),stackWood:count(saved.stackWood),stew:count(saved.stew),cured:count(saved.cured)};
+ return{wood:count(saved.wood),game:count(saved.game),raw:count(saved.raw??count(saved.game)*2),cooked:count(saved.cooked),eaten:count(saved.eaten),bikeWood:Math.min(12,count(saved.bikeWood)),stackWood:count(saved.stackWood),stew:count(saved.stew),cured:count(saved.cured),bread:count(saved.bread)};
 }
 export function useProvision(inventory,recipe,{near=false,lit=false,nearBike=false,nearStock=false}={}){
+ if(recipe==='eat-bread'){
+  if(!inventory.bread)return {ok:false,message:'No tienes pan en la mochila.'};
+  inventory.bread--;inventory.eaten++;
+  return {ok:true,seconds:45,message:'Pan comido · 45 segundos de vigor.'};
+ }
  if(['bike-load','bike-unload','stack-store','stack-take'].includes(recipe)){
   const bike=recipe.startsWith('bike'),load=recipe==='bike-load'||recipe==='stack-store',key=bike?'bikeWood':'stackWood';if(!(bike?nearBike:nearStock))return{ok:false,message:bike?'Acércate a la bici y detente.':'Acércate al leñero junto a la fuente.'};const qty=Math.min(bike?3:5,load?inventory.wood:inventory[key],load&&bike?12-inventory.bikeWood:999999-(load?inventory[key]:inventory.wood));if(qty<=0)return{ok:false,message:load&&bike&&inventory.bikeWood===12?'Las alforjas están llenas (12 leñas).':'No hay leña disponible para ese traslado.'};inventory.wood+=load?-qty:qty;inventory[key]+=load?qty:-qty;return{ok:true,message:qty+' leñas '+(load?'guardadas en ':'recuperadas de ')+(bike?'las alforjas.':'el leñero.')};
  }

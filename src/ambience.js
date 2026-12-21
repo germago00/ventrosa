@@ -149,13 +149,12 @@ export function createAmbience(env,embeddedBleat,playerCollider){
   }
 
   if(birdTime<=0){birdTime=6+Math.random()*9;if(!inside&&(weather.day??1)>.5&&(weather.rain||0)<.5){tone(2100+Math.random()*900,.018,.15,true);setTimeout(()=>tone(2550,.010,.12,true),180);}}
-  const mark=Math.floor((weather.hour??13)*2),audible=near(p,clock,230)**1.45*(inside?.24:1);
-  if(lastMark!==null&&(mark-lastMark+48)%48===1&&audible>.08&&clock){
-   const strikes=mark%2?1:Math.floor(mark/2)%12||12;
+  const mark=Math.floor(weather.hour??13),audible=near(p,clock,230)**1.45*(inside?.24:1);
+  if(weather.cycle&&!env.storyClockStopped&&lastMark&&lastMark.clockSet===weather.clockSet&&(mark-lastMark.hour+24)%24===1&&audible>.08&&clock){
    const bell={...clock,y:clock.y+8.1},volume=.17*audible*(roomOcclusion(bell,p)?.45:1);
-   for(let strike=0;strike<strikes;strike++)playSample(soundscape.chime,volume,balance(clock,p,yaw),mark%2?1.09:1,strike*.82);
+   playSample(soundscape.chime,volume,balance(clock,p,yaw));
   }
-  lastMark=mark;
+  lastMark=weather.cycle&&!env.storyClockStopped?{hour:mark,clockSet:weather.clockSet}:null;
  }
  return{unlock,update,shot,bleat,cup};
 }

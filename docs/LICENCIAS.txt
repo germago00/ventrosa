@@ -218,6 +218,13 @@ con Ara 3D Gen (3d-gen-TU, revisión 3d78dcad462feeeb64db7fe667a7c34105a10a45).
 https://www.makehumancommunity.org/about/license.html
 https://github.com/TuriaArt/3d-gen-TU
 Avisos completos en assets/visitors/LICENSE.txt y licencias/ara3dgen-MIT.txt.
+
+MICROSOFT ROCKETBOX
+Avatares y animaciones: Copyright (c) 2020 Microsoft, licencia MIT.
+Conversión glTF por ch-bas/rocketbox-threejs, versión v0.2.0.
+https://github.com/ch-bas/rocketbox-threejs
+Licencia y créditos completos en assets/rocketbox/LICENSE-ROCKETBOX.md
+y assets/rocketbox/CREDITS.md.
 Las animaciones web conservan su atribución original.
 
 V37 · Calle Valle. Referencia visual: Google Street View, septiembre de 2024,

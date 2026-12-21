@@ -55,6 +55,7 @@ function wheelGeometry(radius){
 
 export function buildVehicle({pickup=false,van=false,color=0xab2828}={}){
  const root=new THREE.Group(),paint=[],details=[],windows=[],lamps=[];
+ let driverDoor=null;
  const wheelX=pickup?.94:.772,front=pickup?1.43:1.13,rear=pickup?-1.49:-1.13,radius=pickup?.40:.345,w=pickup?.92:.83;
  const nose=pickup?2.23:1.77,tail=pickup?-2.25:-1.78;
  const hood=pickup?1.19:1.10,roof=pickup?1.83:1.70,belt=pickup?1.18:1.08;
@@ -67,6 +68,15 @@ export function buildVehicle({pickup=false,van=false,color=0xab2828}={}){
   for(const z of [rear,front])details.push(arch(side*(w+.025),radius-.04,z,radius+.025,plastic));
   for(const [za,zb,ta,tb] of [[backFoot+.06,pickup?-.11:-.50,backTop+.07,pickup?-.12:-.51],[pickup?-.055:-.44,frontFoot-.07,pickup?-.058:-.44,frontTop-.055]]){
    const pts=[[x,belt-.025,za],[x,belt-.025,zb],[xx,roof-.08,tb],[xx,roof-.08,ta]];
+   if(van&&side===1&&za===-.055){
+    driverDoor=new THREE.Group();
+    driverDoor.position.set(x,0,zb);
+    const pane=pts.map(([px,py,pz])=>[px-x,py,pz-zb]);
+    driverDoor.add(mesh([quad(...pane,0x43575c)],glassMaterial));
+    driverDoor.add(mesh([roundedPanel([0,.98,(za-zb)/2],[.045,.38,zb-za],color,.018)],paintMaterial));
+    root.add(driverDoor);
+    continue;
+   }
    windows.push(quad(...pts,0x43575c));
    const strip=pts.map((p,i)=>[p[0]+side*.002,p[1]-(i>1?.075:0),p[2]]);
    windows.push(quad(strip[3],strip[2],pts[2],pts[3],0x758789));
@@ -120,5 +130,5 @@ export function buildVehicle({pickup=false,van=false,color=0xab2828}={}){
  for(const x of [-wheelX,wheelX])for(const z of [rear,front]){
   const steering=new THREE.Group(),wheel=new THREE.Mesh(wheelGeo,detailMaterial);steering.position.set(x,radius,z);wheel.castShadow=true;steering.add(wheel);root.add(steering);wheels.push({steering,wheel,front:z>0,radius});
  }
- return {root,wheels};
+ return {root,wheels,driverDoor};
 }

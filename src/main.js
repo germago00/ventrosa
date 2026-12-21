@@ -216,7 +216,7 @@ async function loadData(){
 
 function playerGround(x,z){return maestro?.ground(x,z)??cal5?.ground(x,z,avatar?.position.y)??barInterior?.ground(x,z)??env.ground(x,z);}
 function roomCollider(){return maestro?.inside()?maestro.allowsCollider:cal5?.inside()?cal5.allowsCollider:barInterior?.inside()?barInterior.allowsCollider:undefined;}
-function makeAvatar(){avatarRig=createAvatar({ground:playerGround,look:visitorModel(),realistic:true,profileForLook:playerAppearance});return avatarRig.root;}
+function makeAvatar(){avatarRig=createAvatar({ground:playerGround,look:visitorModel(),realistic:true,profileForLook:playerAppearance,rocketIdle:true});return avatarRig.root;}
 
 function preparePlazaPreview(){
  const elements=[];
@@ -311,7 +311,6 @@ async function boot(){
   niva=sharedNiva=createNiva(scene,env,collider);
   cars=[sharedNiva,...PARKED_PICKUPS.map(spec=>createNiva(scene,env,collider,spec))];
   if(progress){sharedNiva.hide();const poiIndex=env.mapData.pois.findIndex(p=>p.id==='ref/niva');if(poiIndex>=0)env.mapData.pois.splice(poiIndex,1);}
-  baker=createBaker(scene,env);
   nivaCamera=createNivaCamera(env,camera,collider);
   villagers=createVillagers(scene,env,toast,{story:progress?{start:SANTIAGO,destination:TOWN_HALL,approach:TOWN_HALL_APPROACH,livesAtTownHall:progress.clockFixed()}:null,raquel:RAQUEL,alvaro:ALVARO,onGuide:open=>{if(open){guideWasRunning=running;running=false;keys.clear();document.exitPointerLock?.();}else{running=guideWasRunning&&started;if(running)canvas.focus();}}});
   supplies=createSupplies(scene,env,bike,{story:!!progress,inventory:activities.inventory,context:supplyContext,recipe:activities.recipe,notify:toast,toggle:open=>{if(open){suppliesWasRunning=running;running=false;keys.clear();document.exitPointerLock?.();}else{running=suppliesWasRunning&&started;if(running)canvas.focus();}}});
@@ -355,6 +354,7 @@ async function boot(){
    running=!open&&started;keys.clear();touch?.reset();dragging=mouseHeld=false;clearScope();activities.cancel();
    if(open)document.exitPointerLock?.();else canvas.focus();
   };
+  baker=createBaker(scene,env,{giveBread:activities.giveBread,notify:toast,toggle:toggleStory});
   if(!plazaPreview){
    poolBar=createPoolBarStage(scene,env);
    finale=createStoryFinale(progress,toggleStory,poolBar);
@@ -535,6 +535,7 @@ function interact(fromTouch=false){
   if(!progress&&nearPool(feet)&&finale?.pool())return;
  }
  if(progress&&!bike.riding()&&!barInterior.inside()&&!cal5.inside()&&!maestro.inside()&&story.interact())return;
+ if(!bike.riding()&&!barInterior.inside()&&!cal5.inside()&&!maestro.inside()&&baker.interact())return;
  if(!bike.riding()&&!barInterior.inside()&&!cal5.inside()&&(maestro.interact(feet)||maestro.inside()))return;
  if(!bike.riding()&&!barInterior.inside()&&!cal5.inside()&&env.churchGates.some(gate=>gate.toggle(feet))){
   activities.cancel();keys.delete('KeyE');
@@ -820,7 +821,8 @@ function frame(time){
  const detailed=quality==='alta'||quality==='auto'&&graphicsLevel>.64;
  distanceDetails.update(dt,renderCamera.position,detailed);
  environment.update(dt,renderCamera,point,active);
- baker.update(env.atmosphere);
+ if(flying&&active)ambience.update(dt,point,{yaw:drone.mapYaw(),weather:env.atmosphere,fire:activities.fireState(),sound:activities.audioEnabled()});
+ baker.update(env.atmosphere,dt,avatar.position,onFoot&&!flying);
  const weather=env.atmosphere;
  seasonDetails.update(dt,weather,point,active);
  landmarkLight.update(dt,weather,point);
@@ -915,6 +917,10 @@ canvas.addEventListener('wheel',e=>{if(running){e.preventDefault();distance=THRE
 document.addEventListener('pointerlockchange',()=>{if(started&&!document.pointerLockElement&&running&&$('map-panel').hidden&&$('credits').hidden&&!environmentUI?.isOpen())pause();});
 
 addEventListener('keydown',e=>{
+ if(baker?.isOpen()){
+  if(e.code==='Escape'||e.code==='KeyE'&&!e.repeat){e.preventDefault();baker.close();}
+  return;
+ }
  if(finale?.isOpen()){if(e.code==='Escape'){e.preventDefault();finale.hide();}return;}
  if(story?.isOpen()){if(e.code==='KeyE'&&!e.repeat){e.preventDefault();story.next();}return;}
  if(e.target.matches?.('input,textarea,select'))return;

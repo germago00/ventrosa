@@ -3,6 +3,7 @@ import {mayorLabel,createMayorDialog,GUIDE_TOPICS} from './mayor-guide.js';
 import * as THREE from 'three';
 import {createAvatar} from './avatar.js';
 import {NPC_CAST,npcAvatar} from './npc-cast.js';
+import {createRocketResident} from './rocketbox.js';
 import {createVillageNavigation} from './village-navigation.js';
 // Non-blocking ambient residents; Domingo and his role are supplied by the user.
 export function createVillagers(scene,env,notify,options={}){
@@ -23,7 +24,9 @@ export function createVillagers(scene,env,notify,options={}){
   {name:'Vecino',cast:'plaza',heading:3.2,route:[[-68,96],[-64,99],[-60,96]]},
  ];
  const actors=specs.map((s,i)=>{
-  const rig=createAvatar(npcAvatar(NPC_CAST[s.cast],{ground:cachedGround}));
+  const fallback=createAvatar(npcAvatar(NPC_CAST[s.cast],{ground:cachedGround}));
+  const rocket={bench:'bench',walker:'walker',ando:'ando',llano:'llano',swimmer:'pool'}[s.cast];
+  const rig=rocket?createRocketResident(rocket,fallback):fallback;
   const root=rig.root;
   root.name=s.name;
   const route=s.route.filter(([x,z])=>!env.blocked(x,z,.4));

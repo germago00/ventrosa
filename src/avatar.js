@@ -3,6 +3,7 @@ import {dynamicObject} from './geometry-kit.js';
 import {humanGeometry} from './avatar-model.js';
 import {LOCOMOTION} from './avatar-motion-data.js';
 import {attachVisitorModel} from './avatar-realistic.js';
+import {createRocketIdle} from './rocketbox.js';
 
 const TAU=Math.PI*2;
 const runMix=speed=>THREE.MathUtils.smoothstep(speed,3.35,5.25);
@@ -24,6 +25,7 @@ export function createAvatar(options={}){
  // Correct winding for the lofted surfaces without rendering double-sided skin.
  const mesh=new THREE.SkinnedMesh(geometry,material);mesh.name='human-body';mesh.castShadow=mesh.receiveShadow=true;root.add(mesh);root.updateMatrixWorld(true);const skeleton=new THREE.Skeleton(bones);mesh.bind(skeleton);mesh.frustumCulled=false;
  const visitor=options.realistic?attachVisitorModel(root,byName,mesh,options.outfitTint,options.skinTint):null;
+ const rocketIdle=options.rocketIdle?createRocketIdle():null;
  const visualProfile=()=>options.profileForLook?.(look)??npc;
  visitor?.appearance(look,winter,visualProfile());
  const variants=new Map();
@@ -124,6 +126,7 @@ export function createAvatar(options={}){
   // rest pose while retaining a little recorded motion and quiet breathing.
   if(weights.idle>0){const relax=weights.idle*.93;for(const b of bones){const q=new THREE.Quaternion();if(b.name.endsWith('UpperArm'))q.setFromAxisAngle(new THREE.Vector3(0,0,1),b.name.startsWith('right')?-.075:.075);b.quaternion.slerp(q,relax);}byName.pelvis.position.y=THREE.MathUtils.lerp(byName.pelvis.position.y,.925,relax);byName.chest.rotation.x+=Math.sin(time*1.8)*.008*weights.idle;}
   byName.pelvis.position.x+=Math.sin(TAU*cycle)*.020*movement;
+  if(pose.mode==='walk'&&!pose.grips&&!pose.greeting&&!transitionState)rocketIdle?.apply(byName,look,dt,weights.idle);
   if(options.ground&&pose.mode!=='sit'&&!onBike&&pose.grounded!==false){
    const f=.28,dx=Math.sin(root.rotation.y)*f,dz=Math.cos(root.rotation.y)*f;
    const grade=Math.atan2(options.ground(root.position.x+dx,root.position.z+dz)-options.ground(root.position.x-dx,root.position.z-dz),2*f);

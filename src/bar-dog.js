@@ -14,14 +14,14 @@ export function createBarDog(scene,env){
  root.position.set(x,env.ground(x,z)+.025,z);
  root.rotation.y=1.1;
  let goal=0,wait=2.7,mode='sniff',speed=0,look=0,greet=0;
- function update(dt,active,viewer){
-  const distance=Math.hypot(viewer.x-root.position.x,viewer.z-root.position.z),vertical=Math.abs(viewer.y-root.position.y);
+ function update(dt,active,player,viewer=player){
+  const distance=Math.hypot(viewer.x-root.position.x,viewer.z-root.position.z);
   root.visible=distance<80;
   if(!root.visible)return;
-  const time=active?dt:0,near=distance<2.3&&vertical<2.3;greet=Math.max(0,greet-time);
+  const time=active?dt:0,near=Math.hypot(player.x-root.position.x,player.z-root.position.z)<2.3&&Math.abs(player.y-root.position.y)<2.3;greet=Math.max(0,greet-time);
   let heading=root.rotation.y;
   if(near||greet>0){
-   heading=Math.atan2(viewer.x-root.position.x,viewer.z-root.position.z);
+   heading=Math.atan2(player.x-root.position.x,player.z-root.position.z);
    look=1.2;
    speed=0;
   }else if(wait>0){wait-=time;speed=0;}

@@ -69,7 +69,7 @@ export function createBaker(scene,env,{giveBread,notify,toggle}){
  prompt.onclick=()=>{if(!prompt.hidden)interact();};
  const point=new THREE.Vector3(),tangent=new THREE.Vector3(),length=path.getLength();
  const doorPoint=new THREE.Vector3(),stand=new THREE.Vector3();
- function update(weather,dt,player,canInteract){
+ function update(weather,dt,player,canInteract,viewer=player,observing=false){
   const hour=weather.hour;
   root.visible=hour>=ARRIVAL&&hour<END;
   const previous=phase;
@@ -92,8 +92,8 @@ export function createBaker(scene,env,{giveBread,notify,toggle}){
   root.rotation.set(-Math.atan2((lf+rf-lr-rr)/2,2.92),yaw,Math.atan2((rr+rf-lr-lf)/2,1.88),'YXZ');
   for(const {wheel,radius} of wheels)wheel.rotation.x=(phase==='saliendo'?2-fraction:fraction)*length/radius;
   if(phase!=='repartiendo')return;
-  const distance=Math.hypot(player.x-point.x,player.z-point.z);
-  if(canInteract)delivery=Math.min(3,delivery+dt);
+  const distance=Math.hypot(viewer.x-point.x,viewer.z-point.z);
+  if(canInteract||observing)delivery=Math.min(3,delivery+dt);
   root.updateMatrixWorld(true);
   doorPoint.set(.86,0,.24).applyMatrix4(root.matrixWorld);
   stand.set(2.07,0,.28).applyMatrix4(root.matrixWorld);
@@ -104,7 +104,7 @@ export function createBaker(scene,env,{giveBread,notify,toggle}){
   const p=baker.root.position;
   p.y=env.ground(p.x,p.z)+.49*(1-step);
   const approachHeading=yaw+Math.PI/2;
-  const facing=step<1||distance>8?approachHeading:Math.atan2(player.x-p.x,player.z-p.z);
+  const facing=step<1||Math.hypot(player.x-p.x,player.z-p.z)>8?approachHeading:Math.atan2(player.x-p.x,player.z-p.z);
   const headTurn=facing-baker.root.rotation.y;
   if(step<1)baker.root.rotation.y=approachHeading;
   else baker.root.rotation.y+=Math.atan2(Math.sin(headTurn),Math.cos(headTurn))*Math.min(1,dt*5);

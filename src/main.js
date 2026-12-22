@@ -829,11 +829,13 @@ function frame(time){
  if(poolPrompt)poolPrompt.hidden=!(onFoot&&!flying&&nearPool(avatar.position));
  const renderCamera=poolView||droneView||photoCamera||camera;
  const point=droneView||photoCamera?renderCamera.position:body.translation();
+ const residentViewer=droneView?point:avatar.position;
+ const playerInVehicle=bike.riding()||niva.driving();
  const detailed=quality==='alta'||quality==='auto'&&graphicsLevel>.64;
  distanceDetails.update(dt,renderCamera.position,detailed);
  environment.update(dt,renderCamera,point,active);
  if(flying&&active)ambience.update(dt,point,{yaw:drone.mapYaw(),weather:env.atmosphere,fire:activities.fireState(),sound:activities.audioEnabled()});
- baker.update(env.atmosphere,dt,avatar.position,onFoot&&!flying);
+ baker.update(env.atmosphere,dt,avatar.position,onFoot&&!flying,residentViewer,active&&Boolean(droneView));
  const weather=env.atmosphere;
  seasonDetails.update(dt,weather,point,active);
  landmarkLight.update(dt,weather,point);
@@ -845,16 +847,16 @@ function frame(time){
  contactShade.update(avatar.position,playerGround,bike.riding());
  weatherFinish.update(dt,weather,point,active);
  sheep.update(dt,active,point,at=>ambience.bleat(at,point,yaw));
- barDog.update(dt,active&&!barInterior.inside(),avatar.position);
+ barDog.update(dt,active&&!barInterior.inside(),avatar.position,residentViewer);
  javier?.update(dt,point,active,storySpeaker);
  $('dog-hint').hidden=!active||flying||indoors||bike.riding()||niva.driving()||activities.currentMode()!=='walk'||!barDog.near(avatar.position);
  bicycleTracks.update(dt,weather,active);
  winterVegetation.update(weather,point,dt);
  winterOutfit.update(dt,weather,active,indoors);
- barInterior.update(dt,avatar.position,active,bike.riding()||niva.driving(),avatar.rotation.y,storySpeaker);
+ barInterior.update(dt,avatar.position,active,playerInVehicle||flying,avatar.rotation.y,storySpeaker,residentViewer);
  snowFootprints.update(dt,weather,active);
- terraceVisitor.update(dt,avatar.position,{active,weather,indoors,onCup:at=>ambience.cup(at,avatar.position,yaw)});
- villagers.update(dt,avatar.position,{active,night:weather.night,bike:bike.riding()||niva.driving(),indoors,speaker:storySpeaker});
+ terraceVisitor.update(dt,avatar.position,{active,weather,indoors,viewer:residentViewer,onCup:at=>ambience.cup(at,avatar.position,yaw)});
+ villagers.update(dt,avatar.position,{active,night:weather.night,bike:playerInVehicle||flying,indoors,speaker:storySpeaker,viewer:residentViewer});
  supplies.update(active&&!flying&&!story?.isOpen()&&!finale?.isOpen());
  updateShadows(time,false);
  if(!photoMode.render()){

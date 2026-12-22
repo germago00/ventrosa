@@ -24,9 +24,9 @@ export function createTerraceVisitor(scene,env){
   direction.subVectors(route[i+1],route[i]);if(reverse)direction.negate();
   return look(direction);
  }
- function update(dt,player,{active,weather,indoors,onCup}){
-  tables.update(dt,player,{active,indoors});
-  const visible=!indoors&&weather.night<.65&&weather.rain<.5&&weather.snowCover<.45&&Math.hypot(player.x-chair.x,player.z-chair.z)<33;
+ function update(dt,player,{active,weather,indoors,onCup,viewer=player}){
+  tables.update(dt,viewer,{active,indoors});
+  const visible=!indoors&&weather.night<.65&&weather.rain<.5&&weather.snowCover<.45&&Math.hypot(viewer.x-chair.x,viewer.z-chair.z)<33;
   if(!visible){actor.visible=false;return;}
   if(active)elapsed+=dt;
   const time=elapsed%(20+walkTime*2),phase=time<4?'inside':time<4+walkTime?'out':time<18+walkTime?'seat':time<18+walkTime*2?'back':'inside';

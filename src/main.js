@@ -939,7 +939,13 @@ addEventListener('keydown',e=>{
   return;
  }
  if(finale?.isOpen()){if(e.code==='Escape'){e.preventDefault();finale.hide();}return;}
- if(story?.isOpen()){if(e.code==='KeyE'&&!e.repeat){e.preventDefault();story.next();}return;}
+ if(story?.isOpen()){
+  if(['KeyE','ArrowLeft','ArrowRight'].includes(e.code)){
+   e.preventDefault();
+   if(!e.repeat){if(e.code==='KeyE')story.next();else story.page(e.code==='ArrowLeft'?-1:1);}
+  }
+  return;
+ }
  if(e.target.matches?.('input,textarea,select'))return;
  if(drone?.flying()&&running){
   if(e.code==='Escape'||e.code==='KeyE'){e.preventDefault();drone.stop();return;}

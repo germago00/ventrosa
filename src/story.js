@@ -25,8 +25,9 @@ export function createStory(scene,env,progress,{toggle,notify,equip,restoreFores
  const bar=env.mapData.pois.find(p=>p.id==='ref/bar-door');
  const panel=document.createElement('section');
  panel.className='panel-scrim';panel.id='story-dialog';panel.hidden=true;
- panel.innerHTML='<div class="environment-card" role="dialog" aria-modal="true" aria-labelledby="story-title"><h2 id="story-title"></h2><div id="story-lines"></div><div class="story-choices"></div><button class="primary" type="button"></button></div>';
+ panel.innerHTML='<div class="environment-card" role="dialog" aria-modal="true" aria-labelledby="story-title"><h2 id="story-title"></h2><div id="story-lines"></div><div class="story-choices"></div><div class="story-navigation"><button class="secondary" type="button" data-previous aria-label="Bocadillo anterior" title="Bocadillo anterior">←</button><button class="primary" type="button"></button><button class="secondary" type="button" data-forward aria-label="Bocadillo siguiente" title="Bocadillo siguiente">→</button></div></div>';
  const title=panel.querySelector('h2'),lines=panel.querySelector('#story-lines'),choices=panel.querySelector('.story-choices'),next=panel.querySelector('.primary');
+ const back=panel.querySelector('[data-previous]'),forward=panel.querySelector('[data-forward]');
  lines.setAttribute('aria-live','polite');
  const hud=document.createElement('aside');
  hud.id='story-hud';hud.hidden=true;
@@ -92,11 +93,22 @@ export function createStory(scene,env,progress,{toggle,notify,equip,restoreFores
    name.textContent=speaker; bubble.textContent=message;
    onSpeaker?.(speaker);
    lines.replaceChildren(name,bubble);
-   next.textContent=index===dialogue.length-1?label:'Siguiente';
+   back.disabled=index===0;
+   forward.disabled=index===dialogue.length-1;
+   next.textContent=forward.disabled?label:'Siguiente';
+   if((back.disabled&&document.activeElement===back)||(forward.disabled&&document.activeElement===forward))next.focus();
   }
+  function move(step){
+   const target=index+step;
+   if(target<0||target>=dialogue.length)return;
+   index=target;
+   showLine();
+  }
+  back.onclick=()=>move(-1);
+  forward.onclick=()=>move(1);
   showLine();
   next.onclick=()=>{
-   if(++index<dialogue.length){showLine();return;}
+   if(!forward.disabled){move(1);return;}
    panel.hidden=true;onSpeaker?.(null);toggle(false);finish?.();render();
   };
   panel.hidden=false;toggle(true);next.focus();
@@ -282,5 +294,5 @@ export function createStory(scene,env,progress,{toggle,notify,equip,restoreFores
   const label=typeof nearby==='number'?'Esquilar oveja '+nearby:({axe:'Recoger el hacha',clock:'Arreglar el reloj',raquel:'Hablar con Raquel',alvaro:'Hablar con Álvaro',rifle:'Recoger el rifle',waitress:stage==='bar-return'?'Entregar la carne':'Hablar con Lucía',javier:'Hablar con Chino',dog:'Llamar al perro',bar:'Bar cerrado',pool:'Atender la barra',santiago:stage==='return'?'Entregar la madera':'Hablar con Santiago'})[nearby]??'';
   if(action.textContent!==label)action.textContent=label;
  }
- return {update,interact,challenge,trade,next:()=>next.click(),isOpen:()=>!panel.hidden};
+ return {update,interact,challenge,trade,next:()=>next.click(),page:step=>(step<0?back:forward).click(),isOpen:()=>!panel.hidden};
 }

@@ -49,6 +49,7 @@ export function attachVisitorModel(root,bones,fallback,outfitTint,skinTint){
  const hipPoint=new THREE.Vector3(),ankle=new THREE.Vector3(),knee=new THREE.Vector3(),axis=new THREE.Vector3(),pole=new THREE.Vector3();
  const world=new THREE.Vector3(),sample=new THREE.Vector3(),soleRotation=new THREE.Quaternion();
  const armDirection=new THREE.Vector3(),armOrigin=new THREE.Vector3(),armEnd=new THREE.Vector3();
+ const wristBefore=new THREE.Quaternion(),wristAfter=new THREE.Quaternion();
  const direction=new THREE.Vector3(),swing=new THREE.Quaternion(),desired=new THREE.Quaternion(),footEuler=new THREE.Euler(0,0,0,'YXZ');
  root.updateMatrixWorld(true);
  const inverseRest=bonePairs.map(([name])=>bones[name].getWorldQuaternion(new THREE.Quaternion()).invert());
@@ -292,7 +293,8 @@ export function attachVisitorModel(root,bones,fallback,outfitTint,skinTint){
   }
   if(pose.alignArms){
    let segment=0;
-   for(const {chain,source} of active.arms){
+   for(const {chain,source,hand} of active.arms){
+    hand.getWorldQuaternion(wristBefore);
     for(let i=0;i<2;i++,segment++){
      const target=pose.armDirections?.[segment];
      if(target)armDirection.copy(target).applyQuaternion(rootRotation);
@@ -302,6 +304,11 @@ export function attachVisitorModel(root,bones,fallback,outfitTint,skinTint){
      armEnd.copy(armOrigin).add(armDirection);
      aim(chain[i],chain[i+1],armOrigin,armEnd);
     }
+    // Correct the wrist in world space after moving both arm segments.
+    // Keep part of the forearm turn so the hand still follows the elbow.
+    hand.getWorldQuaternion(wristAfter).slerp(wristBefore,.68);
+    hand.quaternion.copy(hand.parent.getWorldQuaternion(q).invert().multiply(wristAfter));
+    hand.updateWorldMatrix(false,true);
    }
   }
   for(const leg of legs)fitLeg(leg,pose);

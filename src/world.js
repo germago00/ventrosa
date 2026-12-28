@@ -8,6 +8,7 @@ import {addRiverDetails,createRiverWater,finishRiverBed} from './river-visual.js
 import {addAsphaltWear} from './asphalt-wear.js';
 import {finishTerrain,finishSurface,foliageMaterial,leafCrownGeometry,addGroundPlants} from './visual-finish.js';
 import {cutIndex} from './cut-index.js';
+import {makeRevillaGround} from './revilla-ground.js';
 import {isLlanoPaving,municipalJoints} from './survey-surfaces.js';
 import {makeRuralState,CLOCK_LINK} from './rural-details.js';
 import {ROUTE_FACADES} from './route-facades.js';
@@ -136,14 +137,15 @@ export async function makeWorld(scene,terrainData,buildingData,mapData,orthoText
 
  const andoState=makeAndoState(baseGround),riverState=makeRiverState(andoState.ground,mapData);
  const structures=placePlacitaHouses(applyRevillaProfiles(buildingData.buildings,baseGround),baseGround);
- const revillaSquare=mapData.plazas.find(p=>p.name==='Plaza de La Revilla').ring;
+ const revillaPlaza=mapData.plazas.find(p=>p.name==='Plaza de La Revilla'),revillaSquare=revillaPlaza.ring;
  const streetAllowed=(x,z)=>!andoState.contains(x,z)&&!inside(x,z,revillaSquare)&&!inside(x,z,COURT_RING);
  const grading=makeStreetSurfaces(andoState.ground,mapData,structures,streetAllowed);
  const graded=(x,z)=>riverState.replaces(x,z)?riverState.ground(x,z):grading.ground(x,z);
  const frontage=makeFrontonGround(graded,courtY);
- const ruralState=makeRuralState((x,z)=>poolGround(frontage,x,z),mapData),surfaceGround=ruralState.ground;
+ const ruralState=makeRuralState((x,z)=>poolGround(frontage,x,z),mapData);
+ const revillaGround=makeRevillaGround(revillaPlaza,structures,ruralState.ground),surfaceGround=revillaGround.surrounding;
  let entranceState=null;
- const ground=(x,z)=>entranceState?entranceState.ground(x,z):groundBeforeEntries(x,z);
+ const ground=(x,z)=>revillaGround.height(x,z)??(entranceState?entranceState.ground(x,z):groundBeforeEntries(x,z));
  const terrainColliders=new Set(),bridgeDecks=[];
  for(let j=0;j<town.rows;j++)for(let i=0;i<town.cols;i++){
   const x=town.x0+i*town.step,z=town.z0+j*town.step;
@@ -188,12 +190,14 @@ export async function makeWorld(scene,terrainData,buildingData,mapData,orthoText
   return triangleY(u-i,v-j,[h[k],h[k+2],h[k+stride],h[k+stride+2]]);
  };
  andoState.surfaceGround=groundBeforeEntries;
- andoState.entryProtection=(x,z)=>riverState.replaces(x,z)||andoState.contains(x,z)||inside(x,z,COURT_RING)||inside(x,z,POOL_CUT);
+ andoState.revillaGround=revillaGround;
+ andoState.entryProtection=(x,z)=>riverState.replaces(x,z)||andoState.contains(x,z)||inside(x,z,COURT_RING)||inside(x,z,POOL_CUT)||revillaGround.height(x,z)!==null;
  andoState.detailCell=detailCell;
 
  // Compose exact cuts; original terrain outside these three small areas survives.
 
- const surfaceCuts=[...grading.cuts,...ruralState.cuts],nearbyCuts=cutIndex(surfaceCuts);
+ const revillaCuts=cutIndex(revillaGround.cuts);
+ const surfaceCuts=[...grading.cuts,...ruralState.cuts,...revillaGround.cuts],nearbyCuts=cutIndex(surfaceCuts);
  function cutTerrain(triangle){const park=andoState.cutTerrainTriangle(triangle),parts=park??[triangle],result=[];let changed=park!==null;for(const part of parts){const court=subtractConvex(part,COURT_RING);if(court!==null)changed=true;for(const courtPart of court??[part]){const pool=subtractConvex(courtPart,POOL_CUT);if(pool!==null)changed=true;for(const fragment of pool??[courtPart]){const cut=riverState.cutTerrainTriangle(fragment);if(cut!==null){changed=true;result.push(...cut);}else result.push(fragment);}}}let walked=result;for(const ring of nearbyCuts(triangle)){const next=[];for(const tri of walked){const cut=subtractConvex(tri,ring);if(cut!==null){changed=true;next.push(...cut);}else next.push(tri);}walked=next;}if(entranceState){let fragments=walked;for(const entry of entranceState.candidates(triangle)){if(!entry.cut)continue;const next=[];for(const tri of fragments){const cut=subtractConvex(tri,entry.ring);if(cut!==null){changed=true;next.push(...cut);}else next.push(tri);}fragments=next;}return changed?fragments:null;}return changed?walked:null;}
 
  for(const p of [{id:'ref/sheepfold',name:'Redil de ovejas',x:54.98,z:-232.48},{id:'ref/wood-entry',name:'Leña del camino al bar',x:WOOD_SITES[1].x,z:WOOD_SITES[1].z},{id:'ref/forest',name:'Árboles para talar',x:CUTTABLE_TREES[0].x,z:CUTTABLE_TREES[0].z},{id:POOL_BAR.id,name:POOL_BAR.name,x:POOL_BAR.x,z:POOL_BAR.z}])if(!mapData.pois.some(v=>v.id===p.id))mapData.pois.push({...p,y:ground(p.x,p.z)});
@@ -480,6 +484,7 @@ export async function makeWorld(scene,terrainData,buildingData,mapData,orthoText
    if(!entry.cut)continue;
    pieces=pieces.flatMap(t=>subtractConvex(t,entry.ring)??[t]);
   }
+  for(const ring of revillaCuts(points))pieces=pieces.flatMap(t=>subtractConvex(t,ring)??[t]);
   const [a,c,d]=points,den=(c[0]-a[0])*(d[2]-a[2])-(d[0]-a[0])*(c[2]-a[2]);
   if(Math.abs(den)<1e-8)return;
   for(const t of pieces){
@@ -555,7 +560,51 @@ export async function makeWorld(scene,terrainData,buildingData,mapData,orthoText
  for(const plaza of mapData.plazas){
 
   if(plaza.name==='Plaza del Ayuntamiento'){const b=batch();for(const t of groundPatch(plaza.ring,ground,.065))triangle(b,...t,new THREE.Color(0xc8cdcd));for(const t of municipalJoints(plaza.ring,ground))triangle(b,...t,new THREE.Color(0x797a70));meshBatch(scene,b,new THREE.MeshStandardMaterial({map:surfaceTexture('concrete'),vertexColors:true,roughness:1,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1})).castShadow=false;}else{
-  const b=batch(),tris=THREE.ShapeUtils.triangulateShape(plaza.ring.map(p=>new THREE.Vector2(...p)),[]);for(const t of tris)triangle(b,...t.map(i=>[plaza.ring[i][0],plaza.height+.10,plaza.ring[i][1]]),new THREE.Color(0xc8bfa8));meshBatch(scene,b,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,side:THREE.DoubleSide})).castShadow=false;
+  if(plaza!==revillaPlaza)continue;
+  const lower=batch(),upper=batch(),risers=batch(),positions=[],indices=[],vertices=new Map();
+  function collide(points){
+   for(const p of points){
+    const key=p.map(n=>Math.round(n*100000)).join(',');
+    if(!vertices.has(key)){vertices.set(key,positions.length/3);positions.push(...p);}
+    indices.push(vertices.get(key));
+   }
+  }
+  function surface(batchData,points,color){
+   const [a,b,c]=points,up=(b[2]-a[2])*(c[0]-a[0])-(b[0]-a[0])*(c[2]-a[2]);
+   if(Math.abs(up)<1e-8)return;
+   const face=up>0?points:[a,c,b];
+   triangle(batchData,...face,color);
+   collide(face);
+  }
+  for(const points of revillaGround.lower)surface(lower,points,new THREE.Color(0xa6a090));
+  if(revillaGround.terrace){
+   const {corners,point,bounds:{left,right,front}}=revillaGround.terrace;
+   const stone=new THREE.Color(0xbdb6a4),edge=new THREE.Color(0x9a8f7a);
+   for(const indices of [[0,1,2],[0,2,3]])surface(upper,indices.map(i=>corners[i]),stone);
+   const sides=[[[left,0],[left,front]],[[left,front],[right,front]],[[right,front],[right,0]],[[right,0],[left,0]]];
+   for(const [[a,b],[c,d]] of sides){
+    const count=Math.ceil(Math.hypot(c-a,d-b)/.45);
+    for(let i=0;i<count;i++){
+     const top=[i/count,(i+1)/count].map(t=>point(THREE.MathUtils.lerp(a,c,t),THREE.MathUtils.lerp(b,d,t)));
+     const bottom=top.map(([x,,z])=>[x,b===front&&d===front?revillaGround.floor:groundBeforeEntries(x,z),z]);
+     for(const points of [[top[0],bottom[0],top[1]],[top[1],bottom[0],bottom[1]]]){
+      const distance=Math.hypot(top[1][0]-top[0][0],top[1][2]-top[0][2]);
+      const uv=points.map(([x,y,z])=>[Math.hypot(x-top[0][0],z-top[0][2])/(distance||1)*.52,y]);
+      triangle(risers,...points,edge,uv);
+      collide(points);
+     }
+    }
+   }
+  }
+  for(const [data,key,name] of [[lower,'broomConcrete','Plaza baja'],[upper,'ashlar','Terraza'],[risers,'ashlar','Escalón']]){
+   const material=new THREE.MeshStandardMaterial({map:surfaceTexture(key),vertexColors:true,roughness:1,side:THREE.DoubleSide});
+   material.userData.snowKind='street';
+   const mesh=meshBatch(scene,data,material);
+   mesh.name=name+' · Plaza de La Revilla';mesh.castShadow=false;
+  }
+  const plazaCollider=world.createCollider(RAPIER.ColliderDesc.trimesh(
+   new Float32Array(positions),new Uint32Array(indices),RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES));
+  terrainColliders.add(plazaCollider.handle);
   }
 
  }

@@ -2,7 +2,7 @@ import {SEASONS,seasonState,updateSeasonTint} from './seasons.js';
 import {createSnowfall,snowStaticScene,FROST_LEVEL} from './winter.js';
 import * as THREE from 'three';
 export const DAY_PRESETS={morning:{label:'Mañana',hour:9},midday:{label:'Mediodía',hour:13.5},afternoon:{label:'Tarde',hour:18},night:{label:'Noche',hour:23}};
-export const WEATHER={clear:{label:'Despejado',cloud:.08,fog:.0016,rain:0,wind:1.0},cloudy:{label:'Nublado',cloud:.83,fog:.0032,rain:0,wind:1.6},rain:{label:'Lluvia',cloud:1,fog:.0044,rain:1,wind:3.3},fog:{label:'Niebla',cloud:.75,fog:.014,rain:0,wind:.35},snow:{label:'Nieve',cloud:.89,fog:.006,rain:0,snow:1,wind:.65}};
+export const WEATHER={clear:{label:'Despejado',cloud:.08,fog:.0016,rain:0,wind:1.0},cloudy:{label:'Nublado',cloud:.83,fog:.0032,rain:0,wind:1.6},rain:{label:'Lluvia',cloud:1,fog:.0044,rain:1,wind:3.3},fog:{label:'Niebla',cloud:.92,fog:.032,rain:0,wind:.35},snow:{label:'Nieve',cloud:.89,fog:.006,rain:0,snow:1,wind:.65}};
 const clamp=THREE.MathUtils.clamp;
 export function environmentAt(hour=13.5,weather='clear'){
  hour=((Number(hour)||0)%24+24)%24;const w=WEATHER[weather]||WEATHER.clear,phase=(hour-7)/13*Math.PI,alt=Math.sin(phase),day=THREE.MathUtils.smoothstep(alt,-.10,.42),warm=day*(1-THREE.MathUtils.smoothstep(alt,.15,.65)),sunStrength=Math.max(0,alt)*3.0*(1-w.cloud*.79);

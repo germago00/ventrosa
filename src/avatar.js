@@ -55,13 +55,13 @@ export function createAvatar(options={}){
  // cannot contaminate AnimationMixer's cached properties on the visible rig.
  const motionRoot=new THREE.Group(),motionBones={};for(const b of bones){const copy=new THREE.Bone();copy.name=b.name;copy.position.copy(b.position);copy.quaternion.copy(b.quaternion);motionBones[b.name]=copy;(motionBones[b.parent.name]||motionRoot).add(copy);}
  const mixer=new THREE.AnimationMixer(motionRoot),actions={};for(const data of LOCOMOTION){const tracks=Object.entries(data.rotations).map(([name,values])=>new THREE.QuaternionKeyframeTrack(name+'.quaternion',data.times,values));tracks.push(new THREE.VectorKeyframeTrack('pelvis.position',data.times,data.positions));const action=mixer.clipAction(new THREE.AnimationClip(data.name,data.duration,tracks));action.play();actions[data.name]=action;}
- let smoothSpeed=0,gaitPhase=0,weights={idle:1,walk:0,run:0},transitionState=null,transitionAlpha=1;
+ let smoothSpeed=0,gaitPhase=0,airTime=0,weights={idle:1,walk:0,run:0},transitionState=null,transitionAlpha=1;
  actions.walk.paused=actions.run.paused=true;
  const feet={right:{anchor:new THREE.Vector3(),planted:false},left:{anchor:new THREE.Vector3(),planted:false}};
  const footSole=[[-.07,-.099,-.075],[.07,-.099,-.075],[-.07,-.099,.18],[.07,-.099,.18]];
  function clearContacts(){feet.right.planted=feet.left.planted=false;}
  function transition(from,kind,fromYaw=root.rotation.y){clearContacts();transitionState={kind,time:0,duration:kind==='mount'?.46:.38,offset:from.clone().sub(root.position),yawOffset:THREE.MathUtils.euclideanModulo(fromYaw-root.rotation.y+Math.PI,Math.PI*2)-Math.PI,pose:bones.map(b=>({p:b.position.clone(),q:b.quaternion.clone()}))};transitionAlpha=0;}
- function resetTransition(){transitionState=null;transitionAlpha=1;smoothSpeed=0;gaitPhase=0;clearContacts();}
+ function resetTransition(){transitionState=null;transitionAlpha=1;smoothSpeed=0;gaitPhase=0;airTime=0;clearContacts();}
  function plantFeet(){if(!options.ground)return;root.updateMatrixWorld(true);let raise=0;const pt=new THREE.Vector3();for(const label of ['right','left']){const matrix=byName[label+'Foot'].matrixWorld;let bottom=Infinity;for(const v of footSole){pt.fromArray(v).applyMatrix4(matrix);bottom=Math.min(bottom,pt.y);}raise=Math.max(raise,options.ground(matrix.elements[12],matrix.elements[14])+.008-bottom);}byName.pelvis.position.y+=THREE.MathUtils.clamp(raise,0,.22);}
  const tools=new THREE.Group();tools.name='tool-socket';root.add(tools);
  const down=new THREE.Vector3(0,-1,0),v=new THREE.Vector3(),q=new THREE.Quaternion();let time=0,lastErrors={};
@@ -134,7 +134,9 @@ export function createAvatar(options={}){
   byName.pelvis.position.x+=Math.sin(TAU*cycle)*.020*movement;
   const useArmMotion=Boolean(npc||options.profileForLook)&&!onBike&&!pose.grips
    &&(Boolean(npc)||pose.mode==='walk'||pose.mode===undefined);
-  const rocketPose={look,dt,pose,cycle,speed:smoothSpeed,movement,run,resident:useArmMotion};
+  airTime=pose.grounded===false?airTime+dt:0;
+  const animateGrounded=airTime<.10;
+  const rocketPose={look,dt,pose:{...pose,grounded:animateGrounded},cycle,speed:smoothSpeed,movement,freeArms:useArmMotion};
   if(pose.mode!=='sit'&&!onBike&&!transitionState)rocket?.apply(rocketPose);
   if(options.ground&&pose.mode!=='sit'&&!onBike&&pose.grounded!==false){
    const f=.28,dx=Math.sin(root.rotation.y)*f,dz=Math.cos(root.rotation.y)*f;
@@ -143,7 +145,7 @@ export function createAvatar(options={}){
    byName.head.rotation.x-=THREE.MathUtils.clamp(grade,-.40,.42)*movement*.18;
   }
   byName.head.rotation.x-=byName.chest.rotation.x*.26*movement;
-  if(pose.mode==='walk'&&!pose.grips&&!pose.greeting){
+  if(pose.mode==='walk'&&!pose.grips&&!pose.greeting&&!rocket?.ready(look)){
    const trail=look.startsWith('woman')?.034:.064;
    byName.leftUpperArm.rotation.z+=trail*weights.idle;byName.rightUpperArm.rotation.z-=trail*weights.idle;
    for(const label of ['right','left'])byName[label+'Forearm'].rotation.x-=.11*weights.idle;
@@ -177,7 +179,7 @@ export function createAvatar(options={}){
   mesh.updateMatrixWorld(true);
   visitor?.update({feetOnGround:onFoot,ground:options.ground,cycle,movement,run,
    alignArms:useArmMotion,
-   armDirections:!transitionState&&!onBike&&pose.mode!=='sit'&&pose.grounded!==false?rocket?.arms():null});
+   armDirections:!transitionState&&!onBike&&pose.mode!=='sit'&&animateGrounded?rocket?.arms():null});
   if(pose.grips&&!onBike&&visitor?.active()){
    visitor.gripTool(tools,pose.grips);
    lastErrors=visitor.gripErrors(tools,pose.grips);

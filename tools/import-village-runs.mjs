@@ -24,7 +24,11 @@ function skeleton(json){
 const mannequin=skeleton(readGlb(join(source,'KinemIQ_Mannequin.glb')).json);
 const sourceHipHeight=mannequin.find(o=>o.name==='pelvis').getWorldPosition(new Vector3()).y;
 const loader=new GLTFLoader();
-const clips=await Promise.all([['run','Run_jog_forwards'],['sprint','Run_sprint']].map(async ([name,file])=>{
+const sources=[
+ ['relaxed','Idle_relaxed'],['natural_walk','Walk_forwards'],
+ ['run','Run_jog_forwards'],['sprint','Run_sprint'],
+];
+const clips=await Promise.all(sources.map(async ([name,file])=>{
  const {file:glb}=readGlb(join(source,'GLB',file+'.glb'));
  const animation=await loader.parseAsync(glb.buffer.slice(glb.byteOffset,glb.byteOffset+glb.byteLength),'');
  return {name,rig:animation.scene,clip:animation.animations[0]};
@@ -70,13 +74,14 @@ for(const kind of ['male','female']){
    const base=rest.getWorldQuaternion(new Quaternion()).invert().multiply(bone.getWorldQuaternion(new Quaternion()));
    const child=childName&&rig.getObjectByName(childName);
    const targetChild=child&&bone.children.find(o=>o.name.endsWith('_'+names.find(x=>x[1]===childName)?.[0]));
-   return {index,bone,moving,child,targetChild,base,output:[],world:new Quaternion()};
+   return {index,bone,moving,child,targetChild,base,targetName,output:[],world:new Quaternion()};
   }).sort((a,b)=>a.index-b.index);
   const pelvis=bindings[0],height=pelvis.bone.position.y;
   const mixer=new AnimationMixer(rig),action=mixer.clipAction(clip);
   action.setLoop(LoopOnce,1).play();action.clampWhenFinished=true;
-  const count=Math.ceil(clip.duration*30),times=[],heights=[];
+  const count=Math.ceil(clip.duration*(name==='relaxed'?20:30)),times=[],heights=[];
   const q=new Quaternion(),swing=new Quaternion(),p=new Vector3(),from=new Vector3(),to=new Vector3();
+  const armSwing={L:new Quaternion(),R:new Quaternion()};
   for(let i=0;i<=count;i++){
    const time=i===count?0:i/count*clip.duration;
    times.push(i/count*clip.duration);
@@ -85,12 +90,33 @@ for(const kind of ['male','female']){
    heights.push(0,height+displacement*.78,0);
    pelvis.bone.position.set(0,heights.at(-2),0);
    for(const entry of bindings){
-    const {bone,moving,base,child,targetChild,output,world}=entry;
+    const {bone,moving,base,child,targetChild,output,world,targetName}=entry;
     moving.getWorldQuaternion(world).multiply(base);
     if(targetChild){
      from.copy(targetChild.position).normalize().applyQuaternion(world);
      to.setFromMatrixPosition(child.matrixWorld).sub(p.setFromMatrixPosition(moving.matrixWorld)).normalize();
+     const arm=/^([LR])_(UpperArm|Forearm)$/.exec(targetName);
+     if(arm){
+      const side=arm[1],sign=side==='L'?1:-1,upper=arm[2]==='UpperArm';
+      const running=name==='run'||name==='sprint';
+      // Fit the capture to street clothes and a narrower shoulder silhouette.
+      // Let the elbow drive the forearm, then carry that correction to the hand.
+      if(upper){
+       to.x=sign*Math.max(.065,Math.abs(to.x)*(running?.57:.40));
+       if(!running&&name==='relaxed')to.z*=.53;
+      }else{
+       to.x*=running?.54:.58;
+       if(name==='relaxed')to.z*=.52;
+       armSwing[side].setFromUnitVectors(
+        p.setFromMatrixPosition(child.matrixWorld).sub(from.setFromMatrixPosition(moving.matrixWorld)).normalize(),
+        to.normalize());
+       from.copy(targetChild.position).normalize().applyQuaternion(world);
+      }
+      to.normalize();
+     }
      world.premultiply(swing.setFromUnitVectors(from,to));
+    }else if(targetName.endsWith('_Hand')){
+     world.premultiply(armSwing[targetName[0]]);
     }
     bone.parent.getWorldQuaternion(q).invert().multiply(world).normalize();
     bone.quaternion.copy(q);

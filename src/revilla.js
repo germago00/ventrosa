@@ -1,4 +1,3 @@
-import {layApron} from './access-surfaces.js';
 import {createTreeFinish} from './tree-finish.js';
 import {leafCrownGeometry} from './visual-finish.js';
 import * as THREE from 'three';
@@ -84,13 +83,15 @@ export function applyRevillaProfiles(original,ground){
 
 }
 
+export function revillaEdges(house,structures,all=false){const edges=[];for(let i=0;i<house.ring.length;i++){const a=house.ring[i],b=house.ring[(i+1)%house.ring.length],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);if(len<1.5)continue;let nx=-dz/len,nz=dx/len;const mx=(a[0]+b[0])/2,mz=(a[1]+b[1])/2;if(inside(mx+nx*.05,mz+nz*.05,house.ring)){nx=-nx;nz=-nz;}const facing=nx*house.reference.front[0]+nz*house.reference.front[1];if(facing<.72&&!all)continue;if(structures.some(v=>v!==house&&Math.hypot(v.x-mx,v.z-mz)<35&&inside(mx+nx*.4,mz+nz*.4,v.ring)))continue;edges.push({a,b,dx,dz,len,nx,nz,mx,mz,angle:Math.atan2(nx,nz),facing});}return edges.sort((a,b)=>b.facing-a.facing||b.len-a.len);}
+
 export function createRevilla(h,ground,structures,mapData){
 
  const{box,plane,beam,lightAt,quad,tri,meshInto,materials,makeMat,counts,registerEntry,refineOpening,nearOnly,windowLevel,doorLevel}=h;
 
  counts.referenceHouses=0;counts.fountains=0;counts.barbecues=0;
 
- function pickEdges(house,all=false){const edges=[];for(let i=0;i<house.ring.length;i++){const a=house.ring[i],b=house.ring[(i+1)%house.ring.length],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);if(len<1.5)continue;let nx=-dz/len,nz=dx/len;const mx=(a[0]+b[0])/2,mz=(a[1]+b[1])/2;if(inside(mx+nx*.05,mz+nz*.05,house.ring)){nx=-nx;nz=-nz;}const facing=nx*house.reference.front[0]+nz*house.reference.front[1];if(facing<.72&&!all)continue;if(structures.some(v=>v!==house&&Math.hypot(v.x-mx,v.z-mz)<35&&inside(mx+nx*.4,mz+nz*.4,v.ring)))continue;edges.push({a,b,dx,dz,len,nx,nz,mx,mz,angle:Math.atan2(nx,nz),facing});}return edges.sort((a,b)=>b.facing-a.facing||b.len-a.len);}
+ const pickEdges=(house,all=false)=>revillaEdges(house,structures,all);
 
  function at(edge,t,y,depth=.055){return [edge.a[0]+edge.dx*t+edge.nx*depth,y,edge.a[1]+edge.dz*t+edge.nz*depth];}
 
@@ -450,15 +451,9 @@ export function createRevilla(h,ground,structures,mapData){
 
  function paving(ring){const points=ring.map(p=>new THREE.Vector2(...p)),indices=THREE.ShapeUtils.triangulateShape(points,[]);function part(a,b,c,level=0){const ab=Math.hypot(a[0]-b[0],a[1]-b[1]),bc=Math.hypot(b[0]-c[0],b[1]-c[1]),ca=Math.hypot(c[0]-a[0],c[1]-a[1]);if(Math.max(ab,bc,ca)>3&&level<6){const mid=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2],ab=mid(a,b),bc=mid(b,c),ca=mid(c,a);for(const t of [[a,ab,ca],[ab,b,bc],[ca,bc,c],[ab,bc,ca]])part(...t,level+1);return;}const pos=p=>[p[0],ground(...p)+.055,p[1]];tri('stone',pos(a),pos(b),pos(c),0xc8bea4,[a,b,c].map(p=>[p[0]/2,p[1]/2]));}for(const t of indices)part(...t.map(i=>ring[i]));}
 
- function terrace(){const bar=structures.find(h=>h.reference?.type==='bar-red');if(!bar)return;const e=pickEdges(bar)[0];if(!e)return;const co=Math.cos(e.angle),si=Math.sin(e.angle),point=(u,v,h=0)=>{const x=e.mx+co*u+e.nx*v,z=e.mz-si*u+e.nz*v;return[x,ground(x,z)+.11+h,z];};
-
-  // Terrace follows the facade and opens towards the square, leaving a walkway.
-
-  const u0=-3.1,u1=9,v0=.18,v1=5.4;
-
-  for(let u=u0;u<u1;u+=1.5)for(let v=v0;v<v1;v+=1.3){const uu=Math.min(u1,u+1.5),vv=Math.min(v1,v+1.3);quad('ashlar',point(u,v),point(uu,v),point(uu,vv),point(u,vv),0xd1c7ad,[[u/2,v/2],[uu/2,v/2],[uu/2,vv/2],[u/2,vv/2]]);}
-
-  for(const [a,b]of [[point(u0,v1,.04),point(u1,v1,.04)],[point(u1,v0,.04),point(u1,v1,.04)]])beam(a,b,.14,.20,0xada58e);
+ function terrace(){
+  const square=h.revillaGround;if(!square?.terrace)return;
+  const {edge:e,point}=square.terrace;
 
   const chair=(u,v,turn,occupied=false)=>{const a=point(u,v),ang=e.angle+turn,back=occupied?-.20:.20;box('plain',a[0],a[1]+.45,a[2],.44,.06,.44,0x527564,ang,true);const dx=Math.sin(ang)*back,dz=Math.cos(ang)*back;box('plain',a[0]+dx,a[1]+.69,a[2]+dz,.44,.43,.045,0x527564,ang,true);for(const s of [-1,1]){const tx=Math.cos(ang)*s*.16,tz=-Math.sin(ang)*s*.16;beam([a[0]+tx,a[1]+.04,a[2]+tz],[a[0]+tx,a[1]+.44,a[2]+tz],.035,.035,0x425a4c);}};
 
@@ -474,9 +469,7 @@ export function createRevilla(h,ground,structures,mapData){
    seats:[point(2.75,2.0),point(4.25,2.0),point(3.5,1.27),point(3.5,2.73)],
    angle:e.angle,
   };
-  const portal=point(e.len*.28,0),outside=point(e.len*.28,1.45);
-  const height=Math.max(outside[1]-.025,Math.min(outside[1]+.23,bar.base+.065));
-  counts.barApproach=layApron(h,[portal[0],portal[2]],1.35,1.50,e.angle,height,ground);
+  counts.barApproach={street:point(e.len*.28,1.45),threshold:point(e.len*.28,0)[1]};
   mapData.interactions.terraceVisit={
    route:[[e.len*.28,.40],[e.len*.28,.94],[-3.04,.94],[-3.12,1.35],[-2.65,1.7]].map(([u,v])=>point(u,v)),
    heading:e.angle+Math.PI/2

@@ -12,7 +12,7 @@ function asset(id){
   const embedded=window.VENTROSA_DATA?.rocketbox?.[id];
   const request=embedded
    ?loader.parseAsync(Uint8Array.from(atob(embedded),c=>c.charCodeAt(0)).buffer,'')
-   :loader.loadAsync('./assets/rocketbox/'+id+'.glb'+(id.endsWith('-motion')?'?v=83':''));
+   :loader.loadAsync('./assets/rocketbox/'+id+'.glb'+(id.endsWith('-motion')?'?v=84':''));
   files.set(id,request.catch(error=>{console.warn('Rocketbox · '+id,error);return null;}));
  }
  return files.get(id);
@@ -56,7 +56,7 @@ export function createRocketResident(id,fallback,decorate,{fallbackScale=1}={}){
     const action=mixer.clipAction(new AnimationClip(source.name,source.duration,tracks));
     return [source.name,action];
    }));
-   clip=actions.get('idle');
+   clip=actions.get('relaxed')??actions.get('idle');
    clip.setEffectiveWeight(1).play();
    clip.time=(root.id*.317)%clip.getClip().duration;
    blending.set(clip,1);
@@ -72,7 +72,7 @@ export function createRocketResident(id,fallback,decorate,{fallbackScale=1}={}){
    return;
   }
   const next=pose.clip??(pose.mode==='sit'?'sit_table_idle':pose.greeting&&speed<.25?'wave':
-   pose.talking&&speed<.25?'talk':speed>.12?(speed>4.5?'sprint':speed>2.25?'run':speed<1.10?'stroll':'walk'):'idle');
+   pose.talking&&speed<.25?'talk':speed>.12?(speed>4.5?'sprint':speed>2.25?'run':speed<1.10?'stroll':'natural_walk'):'relaxed');
   const action=actions.get(next)??actions.get('idle');
   if(action!==clip){
    if(!blending.has(action)){
@@ -110,7 +110,7 @@ const joints=[
   .map(([joint,bone])=>[side+joint,side[0].toUpperCase()+'_'+bone])),
 ];
 const isLeg=name=>/Thigh|Shin|Foot/.test(name);
-const gaitPace={stroll:.8,walk:1.5,run:3.1,sprint:5.7};
+const gaitPace={stroll:.8,natural_walk:1.55,run:3.1,sprint:5.7};
 const isGait=name=>Object.hasOwn(gaitPace,name);
 const samplesPerSecond=24;
 const armSegments=['R','L'].flatMap(side=>[['UpperArm','Forearm'],['Forearm','Hand']]
@@ -134,7 +134,7 @@ function prepareMotion(kind){
   const armBones=armSegments.map(pair=>pair.map(name=>rig.getObjectByName(name)));
   const from=new Vector3(),to=new Vector3();
   for(const clip of motion.animations){
-   if(!['idle','walk','stroll','run','sprint','talk','listen','wave','sit_table_idle'].includes(clip.name))continue;
+   if(!['idle','relaxed','natural_walk','stroll','run','sprint','talk','listen','wave','sit_table_idle'].includes(clip.name))continue;
    const frames=Math.max(2,Math.ceil(clip.duration*samplesPerSecond)),actions=mixer.clipAction(clip);
    const rotations=new Float32Array((frames+1)*reference.length*4),height=new Float32Array(frames+1);
    const arms=new Float32Array((frames+1)*armBones.length*3);
@@ -154,7 +154,7 @@ function prepareMotion(kind){
     });
    }
    actions.stop();
-   clips.set(clip.name,{frames,duration:clip.duration,rotations,height,landing,arms});
+   clips.set(clip.name,{name:clip.name,frames,duration:clip.duration,rotations,height,landing,arms});
   }
   motionProfiles.set(kind,clips);
  }).catch(error=>console.warn('Retarget Rocketbox · '+kind,error));
@@ -167,7 +167,7 @@ export function createRocketMotion(root,bones){
   parent:joints.findIndex(([other])=>bones[other]===bones[name].parent)}));
  const posedWorld=ordered.map(()=>new Quaternion());
  const q=new Quaternion(),next=new Quaternion(),world=new Quaternion(),body=new Quaternion();
- let elapsed=root.id*.317,previous='',gestureTime=0,motionMix=0,lastClip=null,previousClip=null,previousFrame=0,blendTime=1;
+ let elapsed=root.id*.317,previous='',gestureTime=0,motionMix=0,lastClip=null,previousClip=null,previousFrame=0,lastFrame=0,blendTime=1;
  function read(sample,frame,joint,out,temp){
   const i=Math.floor(frame),j=Math.min(i+1,sample.frames);
   return out.fromArray(sample.rotations,(i*joints.length+joint)*4)
@@ -175,17 +175,17 @@ export function createRocketMotion(root,bones){
  }
  const old=new Quaternion(),scratch=new Quaternion();
  const armVectors=armSegments.map(()=>new Vector3()),sampleA=new Vector3(),sampleB=new Vector3();
- let armClip=null,lastArmClip=null,armFrame=0,lastArmFrame=0;
+ let useArms=false;
  function sampleArm(clip,frame,index,out){
   const first=Math.floor(frame),second=Math.min(first+1,clip.frames),stride=armSegments.length;
   return out.fromArray(clip.arms,(first*stride+index)*3)
    .lerp(sampleB.fromArray(clip.arms,(second*stride+index)*3),frame-first);
  }
- function apply({look,dt,pose,cycle,speed,movement,run,resident}){
-  if(pose.mode==='bike'||pose.grounded===false)return null;
+ function apply({look,dt,pose,cycle,speed,movement,freeArms}){
+  useArms=false;
+  if(pose.mode==='bike'||pose.grounded===false)return;
   const kind=rigKind(look);
   prepareMotion(kind);
-  if(resident)prepareMotion('male');
   const clips=motionProfiles.get(kind);
   if(!clips)return null;
   const sitting=pose.mode==='sit';
@@ -193,29 +193,30 @@ export function createRocketMotion(root,bones){
   if(gesture!==previous){gestureTime=0;previous=gesture;}
   gestureTime+=dt;elapsed+=dt;
   const locomotion=!sitting&&movement>.11;
-  const name=sitting?(gesture==='talk'?'talk':'sit_table_idle'):
-   locomotion?(speed>4.65?'sprint':speed>2.9?'run':speed<1.25?'stroll':'walk'):gesture||'idle';
+  const previousGait=lastClip?.name;
+  const sprintSpeed=previousGait==='sprint'?4.48:4.85;
+  const runSpeed=previousGait==='run'||previousGait==='sprint'?3.25:3.60;
+  const walkSpeed=previousGait==='natural_walk'?1.06:1.28;
+  const gait=speed>sprintSpeed?'sprint':speed>runSpeed?'run':speed>walkSpeed?'natural_walk':'stroll';
+  const name=sitting?(gesture==='talk'?'talk':'sit_table_idle'):locomotion?gait:gesture||'relaxed';
   const clip=clips.get(name)??clips.get('idle');
   if(!clip)return null;
   motionMix=Math.min(1,motionMix+dt*5);
-  const now=gesture?gestureTime:elapsed;
+  const now=gesture&&name===gesture?gestureTime:elapsed;
   const phase=locomotion?(cycle+clip.landing)%1:name==='wave'?Math.min(.99,now/clip.duration):now/clip.duration%1;
   const frame=phase*clip.frames,i=Math.floor(frame),t=frame-i,j=Math.min(i+1,clip.frames);
-  if(lastClip!==clip){previousClip=lastClip;lastClip=clip;blendTime=0;}
+  if(lastClip!==clip){previousClip=lastClip;previousFrame=lastFrame;lastClip=clip;blendTime=0;}
   blendTime=Math.min(1,blendTime+dt/.20);
-  if(resident&&!sitting&&!pose.grips){
-   const armClips=isGait(name)?clips:motionProfiles.get('male');
-   const armMotion=armClips?.get(name)??armClips?.get('idle');
-   if(armMotion){
-    if(armClip!==armMotion){lastArmClip=armClip;lastArmFrame=armFrame;armClip=armMotion;}
-    armFrame=phase*armClip.frames;
-    for(let k=0;k<armVectors.length;k++){
-     sampleArm(armClip,armFrame,k,armVectors[k]);
-     if(lastArmClip&&blendTime<1)armVectors[k].lerp(sampleArm(lastArmClip,lastArmFrame,k,sampleA),1-blendTime);
-     armVectors[k].normalize();
-    }
+  const previousSample=previousClip&&(isGait(previousClip.name)&&locomotion
+   ?(cycle+previousClip.landing)%1*previousClip.frames:previousFrame);
+  if(freeArms&&!sitting){
+   useArms=true;
+   for(let index=0;index<armVectors.length;index++){
+    sampleArm(clip,frame,index,armVectors[index]);
+    if(previousClip&&blendTime<1)armVectors[index].lerp(sampleArm(previousClip,previousSample,index,sampleA),1-blendTime);
+    armVectors[index].normalize();
    }
-  }else armClip=lastArmClip=null;
+  }
   const weight=motionMix*(locomotion?.94:gesture?.78:sitting?.38:.68);
   root.getWorldQuaternion(body);
   for(let k=0;k<ordered.length;k++){
@@ -224,19 +225,20 @@ export function createRocketMotion(root,bones){
    const keepHands=(pose.grips||pose.seat?.reach)&&/Arm|Forearm|Hand/.test(name);
    if(!keepFeet&&!keepHands){
     read(clip,frame,k,q,next);
-    if(previousClip&&blendTime<1)q.slerp(read(previousClip,Math.min(previousFrame,previousClip.frames),k,old,scratch),1-blendTime);
+    if(previousClip&&blendTime<1)q.slerp(read(previousClip,previousSample,k,old,scratch),1-blendTime);
     world.copy(body).multiply(q).multiply(reference[k]);
     q.copy(parentWorld).invert().multiply(world);
     bone.quaternion.slerp(q,weight);
    }
    posedWorld[k].copy(parentWorld).multiply(bone.quaternion);
   }
-  if(blendTime>=1||!previousClip){previousFrame=frame;previousClip=null;}
+  lastFrame=frame;
+  if(blendTime>=1)previousClip=null;
   if(locomotion){
    bones.pelvis.position.y=MathUtils.lerp(bones.pelvis.position.y,.92+MathUtils.lerp(clip.height[i],clip.height[j],t),weight*.78);
    return cycle;
   }
   return null;
  }
- return {apply,arms:()=>armClip?armVectors:null,ready:look=>Boolean(motionProfiles.get(rigKind(look)))};
+ return {apply,arms:()=>useArms?armVectors:null,ready:look=>Boolean(motionProfiles.get(rigKind(look)))};
 }

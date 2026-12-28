@@ -6,9 +6,11 @@ import {attachVisitorModel} from './avatar-realistic.js';
 import {createRocketMotion} from './rocketbox.js';
 
 const TAU=Math.PI*2;
-const runMix=speed=>THREE.MathUtils.smoothstep(speed,3.35,5.25);
+const runMix=speed=>THREE.MathUtils.smoothstep(speed,2.95,4.35);
 export function advanceGait(phase,distance,speed){
- return (phase+distance*TAU/THREE.MathUtils.lerp(2.28,3.20,runMix(speed)))%TAU;
+ const walkingStride=THREE.MathUtils.lerp(1.05,2.25,THREE.MathUtils.smoothstep(speed,.65,3));
+ const runningStride=THREE.MathUtils.lerp(2.25,3.48,THREE.MathUtils.smoothstep(speed,3,5.7));
+ return (phase+distance*TAU/THREE.MathUtils.lerp(walkingStride,runningStride,runMix(speed)))%TAU;
 }
 
 // Continuous weighted visitor, retargeted locomotion, tool and pedal IK.
@@ -39,7 +41,10 @@ export function createAvatar(options={}){
   mesh.geometry=geometry=appearances.get(key);
   visitor?.appearance(look,winter,visualProfile());
  }
- function setFade(value){material.transparent=value;material.opacity=value?.25:1;visitor?.fade(value);}
+ function setFade(value){
+  if(material.alphaHash!==value){material.alphaHash=value;material.opacity=value?.38:1;material.needsUpdate=true;}
+  visitor?.fade(value);
+ }
  function solePosition(side,target){
   if(!visitor?.solePosition(side,target))target.set(0,-.099,.05).applyMatrix4(byName[side+'Foot'].matrixWorld);
   return target;
@@ -152,7 +157,7 @@ export function createAvatar(options={}){
   if(onBike){byName.pelvis.position.set(0,1.13,-.14);byName.pelvis.rotation.set(.25,0,0);byName.spine.rotation.set(.72,0,0);byName.chest.rotation.set(0,0,0);byName.neck.rotation.set(0,0,0);byName.head.rotation.set(-.75,0,0);}
   root.updateMatrixWorld(true);
   const onFoot=!onBike&&pose.mode!=='sit'&&pose.grounded!==false&&!transitionState;
-  if(onBike){for(const[label,side]of [['right',-1],['left',1]])solvePedal(label,[side*.15,.515-side*.17*Math.sin(pose.pedalPhase||0),-.04+side*.17*Math.cos(pose.pedalPhase||0)]);root.updateMatrixWorld(true);}else if(pose.mode==='sit'&&pose.seat){sitPose(pose.seat);}else if(pose.mode==='sit'){byName.pelvis.position.set(0,.63,0);byName.spine.rotation.set(0,0,0);root.updateMatrixWorld(true);for(const[label,side]of [['right',-1],['left',1]])solvePedal(label,[side*.105,.10,.48]);}else if(onFoot&&!visitor?.active()){if(movement<.1)plantFeet();conformFeet(cycle,movement,run);}
+  if(onBike){for(const[label,side]of [['right',-1],['left',1]])solvePedal(label,[side*.15,.53-side*.17*Math.sin(pose.pedalPhase||0),-.04+side*.17*Math.cos(pose.pedalPhase||0)]);root.updateMatrixWorld(true);}else if(pose.mode==='sit'&&pose.seat){sitPose(pose.seat);}else if(pose.mode==='sit'){byName.pelvis.position.set(0,.63,0);byName.spine.rotation.set(0,0,0);root.updateMatrixWorld(true);for(const[label,side]of [['right',-1],['left',1]])solvePedal(label,[side*.105,.10,.48]);}else if(onFoot&&!visitor?.active()){if(movement<.1)plantFeet();conformFeet(cycle,movement,run);}
   if(onBike||pose.mode==='sit'||pose.grounded===false)clearContacts();
   if(pose.mode==='sit'&&!transitionState)rocket?.apply(rocketPose);
   if(pose.greeting&&!onBike&&!rocket?.ready(look)){byName.rightUpperArm.rotation.set(-2.45,0,-.15);byName.rightForearm.rotation.set(-.42,0,0);byName.rightHand.rotation.z=Math.sin(time*11)*.35;}
@@ -178,5 +183,5 @@ export function createAvatar(options={}){
    lastErrors=visitor.gripErrors(tools,pose.grips);
   }
  }
- return{root,mesh,material,skeleton,bones:byName,tools,update,transition,resetTransition,setAppearance,setFade,dispose,solePosition,look:()=>look,state:()=>({look,winter,realistic:visitor?.active()??false,facing:root.rotation.y,gripErrors:{...lastErrors},toolWorld:tools.getWorldPosition(new THREE.Vector3()).toArray(),height:1.80,vertices:geometry.attributes.position.count,triangles:geometry.index.count/3,locomotion:{...weights,speed:smoothSpeed},transition:transitionState?.kind||null,transitionAlpha,animationSource:"Three.js Soldier / Mixamo · retargeted clips",bones:bones.length,skinnedMeshes:1,armTargets:['rightHand','leftHand'],hands:{right:byName.rightHand.getWorldPosition(new THREE.Vector3()).toArray(),left:byName.leftHand.getWorldPosition(new THREE.Vector3()).toArray()}})};
+ return{root,mesh,material,skeleton,bones:byName,tools,update,transition,resetTransition,setAppearance,setFade,dispose,solePosition,look:()=>look,state:()=>({look,winter,realistic:visitor?.active()??false,facing:root.rotation.y,gripErrors:{...lastErrors},toolWorld:tools.getWorldPosition(new THREE.Vector3()).toArray(),height:1.80,vertices:geometry.attributes.position.count,triangles:geometry.index.count/3,locomotion:{...weights,speed:smoothSpeed},transition:transitionState?.kind||null,transitionAlpha,animationSource:"Rocketbox · Quaternius / KinemIQ",bones:bones.length,skinnedMeshes:1,armTargets:['rightHand','leftHand'],hands:{right:byName.rightHand.getWorldPosition(new THREE.Vector3()).toArray(),left:byName.leftHand.getWorldPosition(new THREE.Vector3()).toArray()}})};
 }

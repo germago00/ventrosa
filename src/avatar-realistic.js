@@ -111,14 +111,15 @@ export function attachVisitorModel(root,bones,fallback,outfitTint,skinTint){
     dressNpcMesh(object,npc,headBounds,fit);
     if(npc.winterMaterials&&object.material.name==='Techwear jacket')applyWinterKnit(object.material);
    }
-   const {transparent,opacity,depthWrite}=object.material;
-   materials.push({material:object.material,transparent,opacity,depthWrite});
+   const {transparent,opacity,alphaTest,alphaHash}=object.material;
+   materials.push({material:object.material,transparent,opacity,alphaTest,alphaHash});
   });
   if(npc?.hairstyle){
    const hair=createNpcHair(model,skinMesh,npc,fit);
    if(hair){
     if(originalHair)originalHair.visible=false;
-    materials.push({material:hair.material,transparent:false,opacity:1,depthWrite:true});
+    const {material}=hair;
+    materials.push({material,transparent:material.transparent,opacity:material.opacity,alphaTest:material.alphaTest,alphaHash:material.alphaHash});
    }
   }
   root.add(model);
@@ -152,10 +153,13 @@ export function attachVisitorModel(root,bones,fallback,outfitTint,skinTint){
   }
  }
  function applyFade(){
-  for(const {material,transparent,opacity,depthWrite} of active?.materials??[]){
-   material.transparent=faded||transparent;
-   material.opacity=faded?opacity*.25:opacity;
-   material.depthWrite=!faded&&depthWrite;
+  for(const {material,transparent,opacity,alphaTest,alphaHash} of active?.materials??[]){
+   // Keep opaque pieces in the depth buffer and preserve alpha-cutout hair.
+   const fadeAmount=faded?.38:1;
+   const hash=alphaHash||(faded&&!transparent);
+   if(material.alphaHash!==hash){material.alphaHash=hash;material.needsUpdate=true;}
+   material.opacity=opacity*fadeAmount;
+   material.alphaTest=alphaTest*fadeAmount;
   }
  }
  function fade(value){
@@ -190,15 +194,15 @@ export function attachVisitorModel(root,bones,fallback,outfitTint,skinTint){
    footEuler.setFromQuaternion(soleRotation);
    footEuler.y=clamp(footEuler.y,-.105,.105)+sign*.075;
    footEuler.z=clamp(footEuler.z,-.12,.12);
-   footEuler.x=clamp(footEuler.x,-.54,.66);
+   footEuler.x=clamp(footEuler.x,-.54-pose.run*.43,.66+pose.run*.50);
    if(pose.ground){
     const step=(pose.cycle+(sign===1?.5:0))%1;
-    const contact=THREE.MathUtils.smoothstep(step,.015,.09)*(1-THREE.MathUtils.smoothstep(step,.17,THREE.MathUtils.lerp(.34,.26,pose.run)));
+    const contact=THREE.MathUtils.smoothstep(step,.015,.09)*(1-THREE.MathUtils.smoothstep(step,.17,THREE.MathUtils.lerp(.34,.26,pose.run)))*(1-.83*pose.run);
     if(contact>.12&&pose.movement>.20){
      const dx=leg.contact.x-ankle.x,dz=leg.contact.z-ankle.z,drift=Math.hypot(dx,dz);
      if(!leg.planted||drift>.28){leg.contact.copy(ankle);leg.planted=true;}
      else{
-      const weight=contact*.82;
+      const weight=contact*.68;
       ankle.x+=dx*weight;ankle.z+=dz*weight;
      }
     }else leg.planted=false;

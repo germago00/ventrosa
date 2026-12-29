@@ -6,7 +6,12 @@ export function furnishCal5({box,y,ceiling,half,frontWall,upperBack,core,arrival
   const id='p1-pared-'+wallIndex++,normal=axis==='x'?'z':'x';
   const center=(start+end)/2,span=end-start;
   editable(id,'Pared',axis==='x'?center:at,y+wallHeight/2,axis==='x'?at:center,
-   axis==='x'?span:.12,axis==='x'?.12:span,(dx,dz)=>{
+   axis==='x'?span:.12,axis==='x'?.12:span,(dx,dz,length)=>{
+    if(length!==null){
+     const leftLimit=Math.min(...doors.map(([c,w])=>c-w/2-.055),center-.175);
+     const rightLimit=Math.max(...doors.map(([c,w])=>c+w/2+.055),center+.175);
+     start=Math.min(center-length/2,leftLimit);end=Math.max(center+length/2,rightLimit);
+    }
     const panel=(a,b,h=wallHeight,base=0)=>axis==='x'
      ?item((a+b)/2,base+h/2,at,b-a,h,.12,tint.plaster)
      :item(at,base+h/2,(a+b)/2,.12,h,b-a,tint.plaster);

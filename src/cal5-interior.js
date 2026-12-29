@@ -24,10 +24,10 @@ export function createCal5Interior(scene,env,{move,toggle,notify,story,buyHouse}
  const parts=[],solids=[],handles=new Set(),boxes=[],plan=createCal5Plan();
  let drawGroup=null,boxIndex=0;
  function editable(id,label,x,y,z,w,d,draw,axis,bounds){
-  const [dx,dz]=plan.register(id,label,x,y,z,w,d,axis,bounds);
+  const [dx,dz,rotation,length]=plan.register(id,label,x,y,z,w,d,axis,bounds);
   const old=drawGroup;
-  drawGroup={dx,dz};
-  try{draw(dx,dz);}finally{drawGroup=old;}
+  drawGroup={dx,dz,rotation,x,z};
+  try{draw(dx,dz,length);}finally{drawGroup=old;}
  }
  const stairMesh={positions:[],faces:[],indices:new Map()};
  const wallRotation={x:0,y:Math.sin(angle/2),z:0,w:Math.cos(angle/2)};
@@ -35,15 +35,19 @@ export function createCal5Interior(scene,env,{move,toggle,notify,story,buyHouse}
  function box(x,y,z,w,h,d,color,solid=true){
   if(w<=0||h<=0||d<=0)return;
   const id='pieza-'+boxIndex++;
-  if(drawGroup){x+=drawGroup.dx;z+=drawGroup.dz;}
-  else if(plan.enabled&&solid&&h>.22&&h<3.2&&!(w>.75&&d>.75&&h<.40)){
-   const [dx,dz]=plan.register(id,h>=2?'Pared':'Mueble o pieza',x,y,z,w,d);
-   x+=dx;z+=dz;
+  let rotation=0;
+  if(drawGroup){
+   const group=drawGroup,rx=x-group.x,rz=z-group.z;
+   rotation=group.rotation;
+   x=group.x+rx*Math.cos(rotation)+rz*Math.sin(rotation)+group.dx;
+   z=group.z-rx*Math.sin(rotation)+rz*Math.cos(rotation)+group.dz;
+  }else if(plan.enabled&&solid&&h>.22&&h<3.2&&!(w>.75&&d>.75&&h<.40)){
+   const [dx,dz,turn,length]=plan.register(id,h>=2?'Pared':'Mueble o pieza',x,y,z,w,d);
+   x+=dx;z+=dz;rotation=turn;
+   if(length!==null){if(w>=d)w=length;else d=length;}
   }
-  parts.push(partBox([x,y,z],[w,h,d],color));
-  if(solid){const pos=point(x,y,z);
-   boxes.push({pos,w,h,d});
-  }
+  parts.push(partBox([x,y,z],[w,h,d],color,[0,rotation,0]));
+  if(solid){const pos=point(x,y,z);boxes.push({pos,w,h,d,rotation});}
  }
  function slab(y,x1,x2,z1,z2,color){
   if(x2>x1&&z2>z1)box((x1+x2)/2,y-.085,(z1+z2)/2,x2-x1,.17,z2-z1,color);
@@ -294,7 +298,7 @@ export function createCal5Interior(scene,env,{move,toggle,notify,story,buyHouse}
  const input=dialog.querySelector('input'),status=dialog.querySelector('[role=status]');
  function enter(){
   inside=true;enabled.value=1;root.visible=true;
-  for(const {pos,w,h,d} of boxes){const c=env.world.createCollider(env.RAPIER.ColliderDesc.cuboid(w/2,h/2,d/2).setTranslation(pos.x,pos.y,pos.z).setRotation(wallRotation));solids.push(c);handles.add(c.handle);}
+  for(const {pos,w,h,d,rotation} of boxes){const c=env.world.createCollider(env.RAPIER.ColliderDesc.cuboid(w/2,h/2,d/2).setTranslation(pos.x,pos.y,pos.z).setRotation(rotation?{x:0,y:Math.sin((angle+rotation)/2),z:0,w:Math.cos((angle+rotation)/2)}:wallRotation));solids.push(c);handles.add(c.handle);}
   const incline=env.RAPIER.ColliderDesc.trimesh(new Float32Array(stairMesh.positions),
    new Uint32Array(stairMesh.faces),env.RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES);
   const stairs=env.world.createCollider(incline);

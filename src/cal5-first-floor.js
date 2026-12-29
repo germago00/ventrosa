@@ -23,7 +23,7 @@ export function furnishCal5({box,y,ceiling,half,frontWall,upperBack,core,arrival
     const shift=axis==='x'?edit?.dx:edit?.dz;
     const position=target.id===edit?.host&&Number.isFinite(edit.offset)?midpoint+edit.offset:
      center+(Number.isFinite(shift)?shift:0);
-    assignments.get(target.id).push({doorId,width,position,home:id,wasCentered:center});
+    assignments.get(target.id).push({doorId,width,position,home:id,homeOffset:center-(start+end)/2});
    }
   }
   for(const {id,axis,at,start,end} of walls){
@@ -69,8 +69,13 @@ export function furnishCal5({box,y,ceiling,half,frontWall,upperBack,core,arrival
  wx(-10.25,-half,right);
  wz(right,-10.25,back);
 
- const upperWall=z=>box((left+right)/2,(y+ceiling)/2,z,right-left,ceiling-y,.12,tint.plaster);
- upperWall(upperLane.z1);upperWall(upperLane.z2);
+ const upperWall=(id,z)=>{
+  const x=(left+right)/2,midY=(y+ceiling)/2;
+  editable(id,'Pared',x,midY,z,right-left,.12,(dx,dz,length)=>
+   box(x,midY,z,length??right-left,ceiling-y,.12,tint.plaster));
+ };
+ upperWall('p1-tabique-escalera-norte',upperLane.z1);
+ upperWall('p1-tabique-escalera-sur',upperLane.z2);
  // The living room extends up to the bath; the passage follows the
  // outside edge of the stair enclosure and turns at the rear rooms.
  wz(2.42,-14.05,-10.65,[-11.55,.88],[-13.06,.88]);
@@ -110,6 +115,7 @@ export function furnishCal5({box,y,ceiling,half,frontWall,upperBack,core,arrival
   for(const u of [-.46,.46])item(x+u,.42,z,.17,.19,.70,tone,false);
   });
  }
+ function fixture(id,x,z,w,d,draw){editable(id,"Mueble o pieza",x,y+.6,z,w,d,draw);}
  function sink(x,z,w){
   item(x,.77,z,w,.16,.44,0xe9e5d9);
   item(x,.39,z,.14,.72,.17,0xdedbcf);
@@ -126,26 +132,34 @@ export function furnishCal5({box,y,ceiling,half,frontWall,upperBack,core,arrival
  for(const h of [.30,.72,1.14,1.56,1.98])item(3.43,h,-1.32,.42,.055,1.22,tint.wood);
  for(const z of [-1.94,-.70])item(3.43,1.02,z,.42,2.04,.054,tint.trim);
  chair(3.12,-6.60,0x84634f,1);chair(3.12,-9.31,0x84634f,-1);
- item(3.47,.30,-11.50,.54,.53,1.31,0xe7e2d5);
- item(3.47,.574,-11.50,.43,.025,1.08,0xbcc9c5,false);
- sink(2.99,-10.99,.48);
- sink(-2.90,-10.57,.48);
- item(-3.33,.24,-11.46,.37,.45,.52,0xe8e5db);
- item(-3.33,.53,-11.68,.38,.43,.18,0xe6e1d7);
+ fixture('p1-banera',3.47,-11.50,.54,1.31,()=>{
+  item(3.47,.30,-11.50,.54,.53,1.31,0xe7e2d5);
+  item(3.47,.574,-11.50,.43,.025,1.08,0xbcc9c5,false);
+ });
+ fixture('p1-lavabo-bano',2.99,-10.99,.48,.44,()=>sink(2.99,-10.99,.48));
+ fixture('p1-lavabo-aseo',-2.90,-10.57,.48,.44,()=>sink(-2.90,-10.57,.48));
+ fixture('p1-retrete',-3.33,-11.46,.37,.52,()=>item(-3.33,.24,-11.46,.37,.45,.52,0xe8e5db));
+ fixture('p1-cisterna',-3.33,-11.68,.38,.18,()=>item(-3.33,.53,-11.68,.38,.43,.18,0xe6e1d7));
  const kitchenItem=(x,h,z,...params)=>item(x*.78,h,z-6.12,...params);
- kitchenItem(1.37,.44,-12.49,2.36,.86,.54,0xba9a60);
- kitchenItem(1.37,.90,-12.49,2.40,.074,.58,0xdfc488);
- kitchenItem(.53,.947,-12.48,.46,.025,.40,0x8e9694,false);
- kitchenItem(.55,1.04,-12.69,.035,.17,.041,0x8d9594,false);
- kitchenItem(1.66,.948,-12.49,.61,.025,.36,0x363532,false);
- for(const x of [1.50,1.81])for(const z of [-12.61,-12.41])kitchenItem(x,.965,z,.115,.014,.115,0x282825,false);
- kitchenItem(3.25,.40,-11.90,.65,.76,.57,0x242522);
- kitchenItem(3.25,1.60,-11.99,.19,1.72,.19,0x242522);
- kitchenItem(2.94,.83,-10.99,.59,1.66,.55,0xd8dcd7);
- kitchenItem(2.93,1.04,-10.70,.37,.035,.041,0x858889,false);
+ fixture('p1-encimera',1.37*.78,-18.61,2.4,.58,()=>{
+  kitchenItem(1.37,.44,-12.49,2.36,.86,.54,0xba9a60);
+  kitchenItem(1.37,.90,-12.49,2.40,.074,.58,0xdfc488);
+  kitchenItem(.53,.947,-12.48,.46,.025,.40,0x8e9694,false);
+  kitchenItem(.55,1.04,-12.69,.035,.17,.041,0x8d9594,false);
+  kitchenItem(1.66,.948,-12.49,.61,.025,.36,0x363532,false);
+  for(const x of [1.50,1.81])for(const z of [-12.61,-12.41])kitchenItem(x,.965,z,.115,.014,.115,0x282825,false);
+ });
+ fixture('p1-chimenea',3.25*.78,-18.02,.65,.57,()=>{
+  kitchenItem(3.25,.40,-11.90,.65,.76,.57,0x242522);
+  kitchenItem(3.25,1.60,-11.99,.19,1.72,.19,0x242522);
+ });
+ fixture('p1-frigorifico',2.94*.78,-17.11,.59,.55,()=>{
+  kitchenItem(2.94,.83,-10.99,.59,1.66,.55,0xd8dcd7);
+  kitchenItem(2.93,1.04,-10.70,.37,.035,.041,0x858889,false);
+ });
  for(const z of [-12.64,-13.21,-13.78])for(const h of [.26,.77,1.28,1.79])
   item(3.48,h,z,.42,.06,.52,tint.wood);
  bed(-2.75,-17.57,1.35,0x957664);
- wardrobe(-.38,-14.63,.65,.43);
+ fixture('p1-armario',-.38,-14.63,.65,.43,()=>wardrobe(-.38,-14.63,.65,.43));
  for(const [x,z] of [[-1.8,-1.7],[1.8,-1.7],[-2.8,-4.3],[1.1,-17.4],[-1.8,-17.4],[-1.2,-11.7]])addLight(x,y+2.32,z);
 }

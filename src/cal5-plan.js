@@ -1,9 +1,10 @@
+import {defaultCal5Edits} from './cal5-default-plan.js';
 import {showCal5Plan} from './cal5-plan-ui.js';
 export function createCal5Plan(){
  const enabled=['localhost','127.0.0.1','[::1]'].includes(location.hostname);
- const key='ventrosa.cal5.plano.v1',items=new Map(),floors=[];
- let edits={};
- if(enabled)try{edits=JSON.parse(localStorage.getItem(key))||{};}catch{}
+ const key='ventrosa.cal5.plano.v2',items=new Map(),floors=[];
+ let edits=defaultCal5Edits;
+ if(enabled)try{edits=JSON.parse(localStorage.getItem(key))||defaultCal5Edits;}catch{}
  function register(id,label,x,y,z,w,d,axis='both',bounds){
   const saved=edits[id],value=(name)=>Number.isFinite(saved?.[name])?Math.max(-25,Math.min(25,saved[name])):0;
   let dx=axis==='z'?0:value('dx'),dz=axis==='x'?0:value('dz');
@@ -19,5 +20,5 @@ export function createCal5Plan(){
   if(!enabled)return;
   showCal5Plan(items,edits,key,floors);
  }
- return {enabled,register,open,floors,edits,added:enabled?Object.entries(edits).filter(([id,o])=>id.startsWith('nueva-')&&o?.added).slice(0,100):[]};
+ return {enabled,register,open,floors,edits,added:Object.entries(edits).filter(([id,o])=>id.startsWith('nueva-')&&o?.added).slice(0,100)};
 }

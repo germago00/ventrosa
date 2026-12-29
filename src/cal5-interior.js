@@ -43,7 +43,7 @@ export function createCal5Interior(scene,env,{move,toggle,notify,story,buyHouse}
    if(group.wall&&group.width!==null){if(w>=d)d=group.width;else w=group.width;}
    x=group.x+rx*Math.cos(rotation)+rz*Math.sin(rotation)+group.dx;
    z=group.z-rx*Math.sin(rotation)+rz*Math.cos(rotation)+group.dz;
-  }else if(plan.enabled&&solid&&h>.22&&h<3.2&&!(w>.75&&d>.75&&h<.40)){
+  }else if(solid&&h>.22&&h<3.2&&!(w>.75&&d>.75&&h<.40)){
    const [dx,dz,turn,length,width,removed]=plan.register(id,h>=2?'Pared':'Mueble o pieza',x,y,z,w,d);
    x+=dx;z+=dz;rotation=turn;
    if(removed)return;

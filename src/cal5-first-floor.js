@@ -3,7 +3,7 @@ export function furnishCal5({box,y,ceiling,half,frontWall,upperBack,core,arrival
  const item=(x,h,z,w,height,d,color,solid=true)=>box(x,y+h,z,w,height,d,color,solid);
  let wallIndex=0;
  function wall(axis,at,start,end,...doors){
-  const id='p1-pared-'+wallIndex++,normal=axis==='x'?'z':'x';
+  const id='p1-pared-'+wallIndex++;
   const center=(start+end)/2,span=end-start;
   editable(id,'Pared',axis==='x'?center:at,y+wallHeight/2,axis==='x'?at:center,
    axis==='x'?span:.12,axis==='x'?.12:span,(dx,dz,length)=>{
@@ -33,7 +33,7 @@ export function furnishCal5({box,y,ceiling,half,frontWall,upperBack,core,arrival
      cursor=b;
     }
     panel(cursor,end);
-   },normal);
+   });
  }
  const wx=(...args)=>wall('x',...args),wz=(...args)=>wall('z',...args);
  const bedrooms=-3.85,rearRooms=-14.05,upperDoor=(upperLane.z1+upperLane.z2)/2;

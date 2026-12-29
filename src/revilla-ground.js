@@ -92,7 +92,7 @@ export function makeRevillaGround(plaza,structures,streetHeight){
  const installed=new Set(),perimeter=[];
  const rampWidth=1.20,landingLength=1.10;
  const accesses=[
-  {point:[-73.9,79.18],lowAtStart:true,fenced:true},
+  {point:[-73.9,79.18],lowAtStart:true,fenced:true,barEndRise:.24},
   {point:[-60.05,101.57],lowAtStart:false,fenced:false},
  ];
  for(const [a,b] of outlineSegments){
@@ -113,7 +113,9 @@ export function makeRevillaGround(plaza,structures,streetHeight){
   };
   perimeter.push([a,segmentPoint(a,b,start/length)],[segmentPoint(a,b,(start+span)/length),b]);
   const alongSlope=span-landingLength;
-  const endInner=streetHeight(...at(span,0)),endOuter=streetHeight(...at(span,rampWidth));
+  const barEnd=access.barEndRise===undefined?null:floor+access.barEndRise;
+  const endInner=barEnd??streetHeight(...at(span,0));
+  const endOuter=barEnd??streetHeight(...at(span,rampWidth));
   const point=(distance,offset)=>{
    const [x,z]=at(distance,offset),v=MathUtils.clamp((distance-landingLength)/alongSlope,0,1);
    const u=offset/rampWidth;
@@ -137,7 +139,24 @@ export function makeRevillaGround(plaza,structures,streetHeight){
    {from:landingLength,to:span,offset:0,side:-1},
    {from:0,to:span,offset:rampWidth,side:1},
   ].map(curb=>({...curb,fenced:access.fenced&&curb.side<0}));
-  ramps.push({decks,curbs,point,outward,upperEnd});
+  ramps.push({
+   decks,curbs,point,outward,upperEnd,
+   join:barEnd===null?null:{height:barEnd,along:[direction*dx/length,direction*dz/length]},
+  });
+ }
+ const raisedJunctions=ramps.filter(ramp=>ramp.join);
+ function blendJunction(x,z,y){
+  for(const {upperEnd:[inner],outward,join} of raisedJunctions){
+   const dx=x-inner[0],dz=z-inner[2];
+   const forward=dx*join.along[0]+dz*join.along[1];
+   const across=dx*outward[0]+dz*outward[1];
+   const side=Math.max(-across,across-rampWidth,0);
+   if(forward<-.72||forward>3.20||side>1.10)continue;
+   const alongWeight=forward<0?MathUtils.smoothstep(forward,-.72,-.34):
+    1-MathUtils.smoothstep(forward,.30,3.20);
+   return MathUtils.lerp(y,join.height,alongWeight*(1-MathUtils.smoothstep(side,.10,1.10)));
+  }
+  return y;
  }
  const borderPoints=perimeter.flat();
  const gradeWidth=1.75,minX=Math.min(...borderPoints.map(([x])=>x))-gradeWidth,
@@ -145,7 +164,7 @@ export function makeRevillaGround(plaza,structures,streetHeight){
   minZ=Math.min(...borderPoints.map(([,z])=>z))-gradeWidth,
   maxZ=Math.max(...borderPoints.map(([,z])=>z))+gradeWidth;
  function grade(x,z,y){
-  if(x<minX||x>maxX||z<minZ||z>maxZ)return y;
+  if(x<minX||x>maxX||z<minZ||z>maxZ)return blendJunction(x,z,y);
   let distance=Infinity;
   for(const [[ax,az],[bx,bz]] of perimeter){
    const dx=bx-ax,dz=bz-az,length2=dx*dx+dz*dz;
@@ -160,7 +179,7 @@ export function makeRevillaGround(plaza,structures,streetHeight){
    const fromExit=Math.hypot(x-a[0]-t*dx,z-a[2]-t*dz);
    blend=Math.max(blend,1-MathUtils.smoothstep(fromExit,.68,1.30));
   }
-  return MathUtils.lerp(MathUtils.clamp(y,floor-.13,floor+.14),y,blend);
+  return blendJunction(x,z,MathUtils.lerp(MathUtils.clamp(y,floor-.13,floor+.14),y,blend));
  }
  function height(x,z){
   if(terrace){

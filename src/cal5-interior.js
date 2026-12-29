@@ -35,7 +35,7 @@ export function createCal5Interior(scene,env,{move,toggle,notify,story,buyHouse}
   if(x2>x1&&z2>z1)box((x1+x2)/2,y-.085,(z1+z2)/2,x2-x1,.17,z2-z1,color);
  }
  const core={left:-1.44,right:1.55,back:hallEnd-4.12,front:hallEnd,width:.98};
- const {left,right,back,front,width}=core,upperBack=-16.72;
+ const {left,right,back,front,width}=core,upperBack=-19.20;
  const arrivalZ=back+width/2;
  const arrival=[right-width,right,back,back+width];
  const upperLane={x1:left,x2:right,z1:front-width,z2:front,axis:'x',direction:-1,count:15};
@@ -137,9 +137,18 @@ export function createCal5Interior(scene,env,{move,toggle,notify,story,buyHouse}
  const woodDoorRight=half-.085;
  wallAlongX(front,left,right-width);
  frame(front,right-width,right);
- frame(front,right,woodDoorRight);
+ const woodDoorWidth=.88,woodDoorLeft=woodDoorRight-woodDoorWidth;
+ wallAlongX(front,right,woodDoorLeft);
+ frame(front,woodDoorLeft,woodDoorRight);
+ wallAlongX(front,woodDoorRight,half);
  wallAlongZ(right,back,front);
  wallAlongX(back,left,right,partitionHeight,tint.brick);
+ const coreVoidFront=front-2.09,coreVoidBack=back+width;
+ box((left+width+right)/2,partitionHeight/2,(coreVoidFront+coreVoidBack)/2,
+  right-left-width,partitionHeight,coreVoidFront-coreVoidBack,tint.plaster);
+ // This closes the side of the first flight along its approach.
+ const entryWallX=right-width;
+ wallAlongZ(entryWallX,front-1.11,front);
  // The passage sits halfway along the shared wall. Outside, the two doors
  // still line up with the facade, with the wide door closing the store.
  wallAlongZ(left,woodEnd,openingBack,partitionHeight,tint.brick);
@@ -252,7 +261,7 @@ export function createCal5Interior(scene,env,{move,toggle,notify,story,buyHouse}
        if(calX>${left.toFixed(3)}&&calZ>${(woodEnd-.06).toFixed(3)}&&calY<${(partitionHeight+.03).toFixed(3)})discard;
        if(calZ>${(upperBack-.06).toFixed(3)}&&calY<7.63)discard;
       }
-      if(calY>3.80&&calY<4.83&&calZ<-16.59&&calZ>-18.90&&(abs(calX+1.86)<.46||abs(calX-1.88)<.46))discard;
+      if(calY>3.80&&calY<4.83&&calZ<-19.09&&calZ>-21.1&&(abs(calX+1.86)<.46||abs(calX-1.88)<.46))discard;
       if(calX<-3.64&&calX>-7.25&&abs(calZ+4.06)<.60&&calY>2.81&&calY<4.93)discard;
       if(abs(calZ)<.27&&(${windows.map(window=>`(abs(calX-(${window.x.toFixed(5)}))<${(window.width-.025).toFixed(3)}&&abs(calY-${window.y.toFixed(3)})<${(window.height-.025).toFixed(3)})`).join('||')}))discard;
      }`);

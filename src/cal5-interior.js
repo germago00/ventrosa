@@ -1,3 +1,4 @@
+import {createCal5Plan} from './cal5-plan.js';
 import {furnishCal5} from './cal5-first-floor.js';
 import * as THREE from 'three';
 import {dynamicObject,mergeParts,partBox} from './geometry-kit.js';
@@ -20,12 +21,25 @@ export function createCal5Interior(scene,env,{move,toggle,notify,story,buyHouse}
  const windows=[4.20,6.25].flatMap((y,index)=>[-doorX,doorX].map(x=>({x,y,width:index?.44:.51,height:index?.32:.85})));
  const root=dynamicObject(new THREE.Group(),'Casa la Cal 5 · interior');
  root.position.copy(origin);root.rotation.y=angle;root.visible=false;scene.add(root);
- const parts=[],solids=[],handles=new Set(),boxes=[];
+ const parts=[],solids=[],handles=new Set(),boxes=[],plan=createCal5Plan();
+ let drawGroup=null,boxIndex=0;
+ function editable(id,label,x,y,z,w,d,draw,axis,bounds){
+  const [dx,dz]=plan.register(id,label,x,y,z,w,d,axis,bounds);
+  const old=drawGroup;
+  drawGroup={dx,dz};
+  try{draw(dx,dz);}finally{drawGroup=old;}
+ }
  const stairMesh={positions:[],faces:[],indices:new Map()};
  const wallRotation={x:0,y:Math.sin(angle/2),z:0,w:Math.cos(angle/2)};
  const tint={plaster:0xe9dfca,wood:0x9d784f,trim:0x5e4936,stone:0xb4a38c,rail:0x493d32,brick:0xb49b82};
  function box(x,y,z,w,h,d,color,solid=true){
   if(w<=0||h<=0||d<=0)return;
+  const id='pieza-'+boxIndex++;
+  if(drawGroup){x+=drawGroup.dx;z+=drawGroup.dz;}
+  else if(plan.enabled&&solid&&h>.22&&h<3.2&&!(w>.75&&d>.75&&h<.40)){
+   const [dx,dz]=plan.register(id,h>=2?'Pared':'Mueble o pieza',x,y,z,w,d);
+   x+=dx;z+=dz;
+  }
   parts.push(partBox([x,y,z],[w,h,d],color));
   if(solid){const pos=point(x,y,z);
    boxes.push({pos,w,h,d});
@@ -124,7 +138,10 @@ export function createCal5Interior(scene,env,{move,toggle,notify,story,buyHouse}
  }
  buildFlights(flights,0,levels[1],corners);
  buildFlights([upperLane],levels[1],levels[2]);
- const partition=.12,openingDepth=1.18,storeDoorCenter=(woodEnd+back-.98)/2;
+ const partition=.12,openingDepth=1.18,storeDoorBase=(woodEnd+back-.98)/2;
+ const [,storeDoorShift]=plan.register('pb-puerta-almacen','Puerta',left,1.04,storeDoorBase,.20,openingDepth,'z',
+  [woodEnd+openingDepth/2-storeDoorBase,back-openingDepth/2-storeDoorBase]);
+ const storeDoorCenter=storeDoorBase+storeDoorShift;
  const openingBack=storeDoorCenter-openingDepth/2,openingFront=storeDoorCenter+openingDepth/2;
  const wallAlongZ=(x,a,b,h=partitionHeight,color=tint.plaster)=>box(x,h/2,(a+b)/2,partition,h,b-a,color);
  const wallAlongX=(z,a,b,h=partitionHeight,color=tint.plaster)=>box((a+b)/2,h/2,z,b-a,h,partition,color);
@@ -137,10 +154,14 @@ export function createCal5Interior(scene,env,{move,toggle,notify,story,buyHouse}
  const woodDoorRight=half-.085;
  wallAlongX(front,left,right-width);
  frame(front,right-width,right);
- const woodDoorWidth=.88,woodDoorLeft=woodDoorRight-woodDoorWidth;
+ const woodDoorWidth=.88,woodDoorCenter=woodDoorRight-woodDoorWidth/2;
+ const [woodDoorShift]=plan.register('pb-puerta-lenero','Puerta',woodDoorCenter,1.04,front,woodDoorWidth,.20,'x',
+  [right+woodDoorWidth/2-woodDoorCenter,half-woodDoorWidth/2-woodDoorCenter]);
+ const woodDoorLeft=woodDoorCenter+woodDoorShift-woodDoorWidth/2;
+ const woodDoorEnd=woodDoorLeft+woodDoorWidth;
  wallAlongX(front,right,woodDoorLeft);
- frame(front,woodDoorLeft,woodDoorRight);
- wallAlongX(front,woodDoorRight,half);
+ frame(front,woodDoorLeft,woodDoorEnd);
+ wallAlongX(front,woodDoorEnd,half);
  wallAlongZ(right,back,front);
  wallAlongX(back,left,right,partitionHeight,tint.brick);
  const coreVoidFront=front-2.09,coreVoidBack=back+width;
@@ -218,10 +239,11 @@ export function createCal5Interior(scene,env,{move,toggle,notify,story,buyHouse}
    }
   }
  }
- furnishCal5({box,y:partitionHeight,ceiling:levels[2],half,frontWall,upperBack,core,arrivalZ,upperLane,doorX,tint,addLight(x,y,z){
+ furnishCal5({box,y:partitionHeight,ceiling:levels[2],half,frontWall,upperBack,core,arrivalZ,upperLane,doorX,tint,editable,registerDoor:plan.register,addLight(x,y,z){
   const light=new THREE.PointLight(0xffe2b9,10,5.3,1.8);
   light.position.set(x,y,z);root.add(light);
  }});
+ if(new URLSearchParams(location.search).has('editor-cal5'))plan.open();
  const mesh=new THREE.Mesh(mergeParts(parts),new THREE.MeshStandardMaterial({vertexColors:true,roughness:.88}));
  mesh.receiveShadow=true;root.add(mesh);
  const light=new THREE.HemisphereLight(0xffe7c7,0x8c7764,.62);root.add(light);

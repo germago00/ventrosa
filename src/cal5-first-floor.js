@@ -1,21 +1,34 @@
-export function furnishCal5({box,y,ceiling,half,frontWall,upperBack,core,arrivalZ,upperLane,doorX,tint,addLight}){
+export function furnishCal5({box,y,ceiling,half,frontWall,upperBack,core,arrivalZ,upperLane,doorX,tint,editable,registerDoor,addLight}){
  const {left,right,front,back}=core,wallHeight=ceiling-y-.17;
  const item=(x,h,z,w,height,d,color,solid=true)=>box(x,y+h,z,w,height,d,color,solid);
+ let wallIndex=0;
  function wall(axis,at,start,end,...doors){
-  const panel=(a,b,h=wallHeight,base=0)=>axis==='x'
-   ?item((a+b)/2,base+h/2,at,b-a,h,.12,tint.plaster)
-   :item(at,base+h/2,(a+b)/2,.12,h,b-a,tint.plaster);
-  let cursor=start;
-  for(const [center,span] of doors.sort((a,b)=>a[0]-b[0])){
-   const a=center-span/2,b=center+span/2;
-   panel(cursor,a);panel(a,b,wallHeight-2.08,2.08);
-   for(const jamb of [a,b]){
-    if(axis==='x')item(jamb,1.04,at,.055,2.08,.15,tint.trim,false);
-    else item(at,1.04,jamb,.15,2.08,.055,tint.trim,false);
-   }
-   cursor=b;
-  }
-  panel(cursor,end);
+  const id='p1-pared-'+wallIndex++,normal=axis==='x'?'z':'x';
+  const center=(start+end)/2,span=end-start;
+  editable(id,'Pared',axis==='x'?center:at,y+wallHeight/2,axis==='x'?at:center,
+   axis==='x'?span:.12,axis==='x'?.12:span,(dx,dz)=>{
+    const panel=(a,b,h=wallHeight,base=0)=>axis==='x'
+     ?item((a+b)/2,base+h/2,at,b-a,h,.12,tint.plaster)
+     :item(at,base+h/2,(a+b)/2,.12,h,b-a,tint.plaster);
+    let cursor=start;
+    const ordered=doors.sort((a,b)=>a[0]-b[0]);
+    for(const [index,[center,width]] of ordered.entries()){
+     const min=index?(ordered[index-1][0]+center)/2:start;
+     const max=index+1<ordered.length?(ordered[index+1][0]+center)/2:end;
+     const [moveX,moveZ]=registerDoor(id+'-puerta-'+index,'Puerta',
+      (axis==='x'?center:at)+dx,y+1.04,(axis==='x'?at:center)+dz,
+      axis==='x'?width:.20,axis==='x'?.20:width,axis,
+      [Math.min(0,min+width/2-center),Math.max(0,max-width/2-center)]);
+     const c=center+(axis==='x'?moveX:moveZ),a=c-width/2,b=c+width/2;
+     panel(cursor,a);panel(a,b,wallHeight-2.08,2.08);
+     for(const jamb of [a,b]){
+      if(axis==='x')item(jamb,1.04,at,.055,2.08,.15,tint.trim,false);
+      else item(at,1.04,jamb,.15,2.08,.055,tint.trim,false);
+     }
+     cursor=b;
+    }
+    panel(cursor,end);
+   },normal);
  }
  const wx=(...args)=>wall('x',...args),wz=(...args)=>wall('z',...args);
  const bedrooms=-3.85,rearRooms=-14.05,upperDoor=(upperLane.z1+upperLane.z2)/2;
@@ -45,6 +58,7 @@ export function furnishCal5({box,y,ceiling,half,frontWall,upperBack,core,arrival
 
 
  function bed(x,z,w,tone,turn=false){
+  editable('cama-'+x,'Cama',x,y+.3,z,turn?1.92:w,turn?w:1.92,()=>{
   const piece=(h,offset,span,height,depth,color,solid=true)=>{
    if(turn)item(x+offset,h,z,depth,height,span,color,solid);
    else item(x,h,z+offset,span,height,depth,color,solid);
@@ -54,15 +68,18 @@ export function furnishCal5({box,y,ceiling,half,frontWall,upperBack,core,arrival
   piece(.533,.25,w-.06,.04,1.31,tone,false);
   piece(.563,-.62,w*.82,.10,.36,0xf2e5d6,false);
   piece(.49,-.93,w,.89,.10,tint.trim);
+  });
  }
  function wardrobe(x,z,w,d){
   item(x,.95,z,w,1.90,d,0x89704e);
   item(x,.99,z+d/2+.02,.035,.16,.04,tint.trim,false);
  }
  function chair(x,z,tone,face){
+  editable('sillon-'+z,'Sillón',x,y+.3,z,1.10,.77,()=>{
   item(x,.24,z,1.10,.44,.77,tone);
   item(x,.53,z+face*.30,1.08,.44,.18,tone,false);
   for(const u of [-.46,.46])item(x+u,.42,z,.17,.19,.70,tone,false);
+  });
  }
  function sink(x,z,w){
   item(x,.77,z,w,.16,.44,0xe9e5d9);

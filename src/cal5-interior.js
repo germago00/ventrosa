@@ -1,9 +1,10 @@
+import {furnishCal5} from './cal5-first-floor.js';
 import * as THREE from 'three';
 import {dynamicObject,mergeParts,partBox} from './geometry-kit.js';
 import {revillaEdges} from './revilla.js';
 
-const accessDigest='55d909165e0d90fb99380888566279e78a8a1c0bba276bce0739b4299aa74dcd';
-const levels=[0,2.52,5.04], ceiling=7.06;
+const accessDigest='4595228d4c7b0f3051129453e125b575481d7d5d4d9353ac7e7ced6261568485';
+const levels=[0,2.84,5.48], ceiling=7.58;
 const half=3.78,frontWall=-.13;
 const hallDepth=5.46,woodDepth=18.84*2/3,storeDepth=26.12*2/3;
 const hallEnd=frontWall-hallDepth,woodEnd=hallEnd-woodDepth,rearWall=frontWall-storeDepth;
@@ -33,8 +34,8 @@ export function createCal5Interior(scene,env,{move,toggle,notify,story,buyHouse}
  function slab(y,x1,x2,z1,z2,color){
   if(x2>x1&&z2>z1)box((x1+x2)/2,y-.085,(z1+z2)/2,x2-x1,.17,z2-z1,color);
  }
- const core={left:-.14,right:2.59,back:hallEnd-4.9,front:hallEnd,width:.96};
- const {left,right,back,front,width}=core,upperBack=back-1.06;
+ const core={left:-.14,right:2.59,back:hallEnd-4.12,front:hallEnd,width:.96};
+ const {left,right,back,front,width}=core,upperBack=-12.85;
  const landing=[right-width,right,front-width,front];
  // Enter at the front right. The first flight runs left across the front,
  // then the route turns around three landings before reaching the next floor.
@@ -90,10 +91,10 @@ export function createCal5Interior(scene,env,{move,toggle,notify,story,buyHouse}
   slab(y,left,right,upperBack,back,tint.wood);
   slab(y,left,right,front,frontWall,tint.wood);
   stairLanding(y,landing);
-  railZ(left,back,front,y);
-  railZ(right,back,front-width,y);
-  railX(left,right,back,y);
-  railX(left,right-width,front,y);
+  if(y!==partitionHeight)railZ(left,back,front,y);
+  if(y!==partitionHeight)railZ(right,back,front-width,y);
+  if(y!==partitionHeight)railX(left,right,back,y);
+  if(y!==partitionHeight)railX(left,right-width,front,y);
  }
  const stepCount=flights.reduce((count,flight)=>count+flight.count,0);
  const corners=[
@@ -170,11 +171,31 @@ export function createCal5Interior(scene,env,{move,toggle,notify,story,buyHouse}
  const height=ceiling+.12;
  for(const x of [-half,half]){
   box(x,partitionHeight/2,(frontWall+rearWall)/2,.17,partitionHeight,frontWall-rearWall,tint.plaster);
-  box(x,(height+partitionHeight)/2,(frontWall+upperBack)/2,.17,height-partitionHeight,frontWall-upperBack,tint.plaster);
+  if(x>0)box(x,(height+partitionHeight)/2,(frontWall+upperBack)/2,.17,height-partitionHeight,frontWall-upperBack,tint.plaster);
+  else{
+   for(const [a,b] of [[upperBack,-4.70],[-3.42,frontWall]])
+    box(x,(height+partitionHeight)/2,(a+b)/2,.17,height-partitionHeight,b-a,tint.plaster);
+   box(x,(height+partitionHeight+2.10)/2,-4.06,.17,height-partitionHeight-2.10,1.28,tint.plaster);
+   slab(partitionHeight,-half-.80,-half+.10,-5.11,-3.01,tint.stone);
+   railZ(-half-.77,-5.11,-3.01,partitionHeight);
+   for(const z of [-5.11,-3.01])railX(-half-.77,-half+.09,z,partitionHeight);
+  }
  }
  box((left-half)/2,partitionHeight/2,rearWall,left+half,partitionHeight,.18,tint.plaster);
  box(half,partitionHeight/2,(woodEnd+rearWall)/2,.17,partitionHeight,rearWall-woodEnd,tint.plaster);
- box(0,(height+partitionHeight)/2,upperBack,half*2,height-partitionHeight,.18,tint.plaster);
+ const rearWindowX=[-1.86,1.88];
+ box(0,(height+levels[2])/2,upperBack,half*2,height-levels[2],.18,tint.plaster);
+ const rearPanel=(a,b,low,high)=>box((a+b)/2,(low+high)/2,upperBack,b-a,high-low,.18,tint.plaster);
+ let rearCursor=-half;
+ for(const x of rearWindowX){
+  rearPanel(rearCursor,x-.49,partitionHeight,levels[2]);
+  rearPanel(x-.49,x+.49,partitionHeight,3.78);
+  rearPanel(x-.49,x+.49,4.85,levels[2]);
+  box(x,3.78,upperBack,1.02,.065,.30,tint.wood,false);
+  for(const u of [-.49,0,.49])box(x+u,4.32,upperBack,.04,1.08,.08,tint.trim,false);
+  rearCursor=x+.49;
+ }
+ rearPanel(rearCursor,half,partitionHeight,levels[2]);
  const rows=[[0,3.35],[3.35,5.95],[5.95,ceiling+.12]];
  for(const [index,[low,high]] of rows.entries()){
   const openings=windows.filter(window=>window.y>low&&window.y<high);
@@ -198,6 +219,10 @@ export function createCal5Interior(scene,env,{move,toggle,notify,story,buyHouse}
    }
   }
  }
+ furnishCal5({box,y:partitionHeight,ceiling:levels[2],half,frontWall,upperBack,core,doorX,tint,addLight(x,y,z){
+  const light=new THREE.PointLight(0xffe2b9,10,5.3,1.8);
+  light.position.set(x,y,z);root.add(light);
+ }});
  const mesh=new THREE.Mesh(mergeParts(parts),new THREE.MeshStandardMaterial({vertexColors:true,roughness:.88}));
  mesh.receiveShadow=true;root.add(mesh);
  const light=new THREE.HemisphereLight(0xffe7c7,0x8c7764,.62);root.add(light);
@@ -227,8 +252,10 @@ export function createCal5Interior(scene,env,{move,toggle,notify,story,buyHouse}
       if(abs(calX)<3.81&&calZ<-.18&&calY>-.17){
        if(calZ>${(rearWall-.06).toFixed(3)}&&calY<${(partitionHeight+.03).toFixed(3)})discard;
        if(calX>${left.toFixed(3)}&&calZ>${(woodEnd-.06).toFixed(3)}&&calY<${(partitionHeight+.03).toFixed(3)})discard;
-       if(calZ>${(upperBack-.06).toFixed(3)}&&calY<7.10)discard;
+       if(calZ>${(upperBack-.06).toFixed(3)}&&calY<7.63)discard;
       }
+      if(calY>3.80&&calY<4.83&&calZ<-12.74&&calZ>-16.8&&(abs(calX+1.86)<.46||abs(calX-1.88)<.46))discard;
+      if(calX<-3.64&&calX>-4.75&&abs(calZ+4.06)<.60&&calY>2.81&&calY<4.93)discard;
       if(abs(calZ)<.27&&(${windows.map(window=>`(abs(calX-(${window.x.toFixed(5)}))<${(window.width-.025).toFixed(3)}&&abs(calY-${window.y.toFixed(3)})<${(window.height-.025).toFixed(3)})`).join('||')}))discard;
      }`);
     };

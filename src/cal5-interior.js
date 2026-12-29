@@ -5,7 +5,7 @@ import {revillaEdges} from './revilla.js';
 const accessDigest='55d909165e0d90fb99380888566279e78a8a1c0bba276bce0739b4299aa74dcd';
 const levels=[0,2.52,5.04], ceiling=7.06;
 const half=3.78,frontWall=-.13;
-const hallDepth=5.46,woodDepth=18.84,storeDepth=26.12;
+const hallDepth=5.46,woodDepth=18.84*2/3,storeDepth=26.12*2/3;
 const hallEnd=frontWall-hallDepth,woodEnd=hallEnd-woodDepth,rearWall=frontWall-storeDepth;
 const partitionHeight=levels[1];
 
@@ -80,8 +80,10 @@ export function createCal5Interior(scene,env,{move,toggle,notify,story,buyHouse}
   for(let z=z1+.07;z<z2;z+=.22)box(x,y+railHeight/2,z,.036,railHeight,.034,tint.rail,false);
  };
  slab(0,-half,half,rearWall,frontWall,tint.stone);
+ slab(0,left,half,woodEnd,rearWall,tint.stone);
  slab(ceiling,-half,half,upperBack,frontWall,tint.plaster);
  slab(partitionHeight,-half,half,rearWall,upperBack,tint.stone);
+ slab(partitionHeight,left,half,woodEnd,rearWall,tint.stone);
  for(const y of levels.slice(1)){
   slab(y,-half,left,upperBack,frontWall,tint.wood);
   slab(y,right,half,upperBack,frontWall,tint.wood);
@@ -141,7 +143,7 @@ export function createCal5Interior(scene,env,{move,toggle,notify,story,buyHouse}
  wallAlongX(back,left,right,partitionHeight,tint.brick);
  // The passage sits halfway along the shared wall. Outside, the two doors
  // still line up with the facade, with the wide door closing the store.
- wallAlongZ(left,rearWall,openingBack,partitionHeight,tint.brick);
+ wallAlongZ(left,woodEnd,openingBack,partitionHeight,tint.brick);
  wallAlongZ(left,openingFront,frontWall,partitionHeight,tint.brick);
  box(left,2.3,storeDoorCenter,partition,.44,openingDepth,tint.brick);
  for(const z of [openingBack+.028,openingFront-.028])box(left,1.05,z,.19,2.10,.056,tint.trim,false);
@@ -170,7 +172,8 @@ export function createCal5Interior(scene,env,{move,toggle,notify,story,buyHouse}
   box(x,partitionHeight/2,(frontWall+rearWall)/2,.17,partitionHeight,frontWall-rearWall,tint.plaster);
   box(x,(height+partitionHeight)/2,(frontWall+upperBack)/2,.17,height-partitionHeight,frontWall-upperBack,tint.plaster);
  }
- box(0,partitionHeight/2,rearWall,half*2,partitionHeight,.18,tint.plaster);
+ box((left-half)/2,partitionHeight/2,rearWall,left+half,partitionHeight,.18,tint.plaster);
+ box(half,partitionHeight/2,(woodEnd+rearWall)/2,.17,partitionHeight,rearWall-woodEnd,tint.plaster);
  box(0,(height+partitionHeight)/2,upperBack,half*2,height-partitionHeight,.18,tint.plaster);
  const rows=[[0,3.35],[3.35,5.95],[5.95,ceiling+.12]];
  for(const [index,[low,high]] of rows.entries()){
@@ -198,7 +201,7 @@ export function createCal5Interior(scene,env,{move,toggle,notify,story,buyHouse}
  const mesh=new THREE.Mesh(mergeParts(parts),new THREE.MeshStandardMaterial({vertexColors:true,roughness:.88}));
  mesh.receiveShadow=true;root.add(mesh);
  const light=new THREE.HemisphereLight(0xffe7c7,0x8c7764,.62);root.add(light);
- for(const [x,z] of [[1.8,-3.3],[1.8,-13.7],[1.8,-21.6],[-2.1,-13.7],[-2.1,-22.3]]){
+ for(const [x,z] of [[1.8,-3.3],[1.8,-12],[1.8,woodEnd+1.9],[-2.1,-9],[-2.1,rearWall+2.6]]){
   const bulb=new THREE.PointLight(0xffe3ba,13,6.8,1.9);
   bulb.position.set(x,2.28,z);
   root.add(bulb);
@@ -223,6 +226,7 @@ export function createCal5Interior(scene,env,{move,toggle,notify,story,buyHouse}
       float calX=dot(calRelative,calRight),calZ=dot(calRelative,calOut),calY=calWorld.y-calBase;
       if(abs(calX)<3.81&&calZ<-.18&&calY>-.17){
        if(calZ>${(rearWall-.06).toFixed(3)}&&calY<${(partitionHeight+.03).toFixed(3)})discard;
+       if(calX>${left.toFixed(3)}&&calZ>${(woodEnd-.06).toFixed(3)}&&calY<${(partitionHeight+.03).toFixed(3)})discard;
        if(calZ>${(upperBack-.06).toFixed(3)}&&calY<7.10)discard;
       }
       if(abs(calZ)<.27&&(${windows.map(window=>`(abs(calX-(${window.x.toFixed(5)}))<${(window.width-.025).toFixed(3)}&&abs(calY-${window.y.toFixed(3)})<${(window.height-.025).toFixed(3)})`).join('||')}))discard;

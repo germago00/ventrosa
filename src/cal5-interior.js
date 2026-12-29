@@ -178,15 +178,7 @@ export function createCal5Interior(scene,env,{move,toggle,notify,story,buyHouse}
  const height=ceiling+.12;
  for(const x of [-half,half]){
   box(x,partitionHeight/2,(frontWall+rearWall)/2,.17,partitionHeight,frontWall-rearWall,tint.plaster);
-  if(x>0)box(x,(height+partitionHeight)/2,(frontWall+upperBack)/2,.17,height-partitionHeight,frontWall-upperBack,tint.plaster);
-  else{
-   for(const [a,b] of [[upperBack,-4.70],[-3.42,frontWall]])
-    box(x,(height+partitionHeight)/2,(a+b)/2,.17,height-partitionHeight,b-a,tint.plaster);
-   box(x,(height+partitionHeight+2.10)/2,-4.06,.17,height-partitionHeight-2.10,1.28,tint.plaster);
-   slab(partitionHeight,-half-.80,-half+.10,-5.11,-3.01,tint.stone);
-   railZ(-half-.77,-5.11,-3.01,partitionHeight);
-   for(const z of [-5.11,-3.01])railX(-half-.77,-half+.09,z,partitionHeight);
-  }
+  box(x,(height+partitionHeight)/2,(frontWall+upperBack)/2,.17,height-partitionHeight,frontWall-upperBack,tint.plaster);
  }
  box((left-half)/2,partitionHeight/2,rearWall,left+half,partitionHeight,.18,tint.plaster);
  box(half,partitionHeight/2,(woodEnd+rearWall)/2,.17,partitionHeight,rearWall-woodEnd,tint.plaster);
@@ -262,7 +254,6 @@ export function createCal5Interior(scene,env,{move,toggle,notify,story,buyHouse}
        if(calZ>${(upperBack-.06).toFixed(3)}&&calY<7.63)discard;
       }
       if(calY>3.80&&calY<4.83&&calZ<-19.09&&calZ>-21.1&&(abs(calX+1.86)<.46||abs(calX-1.88)<.46))discard;
-      if(calX<-3.64&&calX>-7.25&&abs(calZ+4.06)<.60&&calY>2.81&&calY<4.93)discard;
       if(abs(calZ)<.27&&(${windows.map(window=>`(abs(calX-(${window.x.toFixed(5)}))<${(window.width-.025).toFixed(3)}&&abs(calY-${window.y.toFixed(3)})<${(window.height-.025).toFixed(3)})`).join('||')}))discard;
      }`);
     };

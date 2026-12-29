@@ -22,7 +22,13 @@ export function furnishCal5({box,y,ceiling,half,frontWall,upperBack,core,arrival
  wx(bedrooms,-half,0,[-1.85,.96]);wx(bedrooms,0,half,[1.70,.98]);wz(0,bedrooms,frontWall);
  // Arrival faces the living room. Plaza bedrooms are to its right.
  wz(left,back,front);wz(right,back,front,[arrivalZ,.88],[upperDoor,.88]);
- wx(back,left,right);wx(front,left,right);
+ wx(back,-half,right);
+ wx(front,left,right);
+ // Finish the rear of the stair enclosure as a service block. The route
+ // to the other rooms stays on the living-room side of the enclosure.
+ wx(-10.25,-half,right);
+ wz(right,-10.25,back);
+
  const upperWall=z=>box((left+right)/2,(y+ceiling)/2,z,right-left,ceiling-y,.12,tint.plaster);
  upperWall(upperLane.z1);upperWall(upperLane.z2);
  // The living room extends up to the bath; the passage follows the
@@ -31,20 +37,23 @@ export function furnishCal5({box,y,ceiling,half,frontWall,upperBack,core,arrival
  wx(-10.65,2.42,half);
  wx(-12.28,2.42,half);
  wx(-14.05,2.42,half);
- wx(-10.25,-half,-2.14);
  wz(-2.14,-12.15,-10.25,[-11.14,.88]);
  wx(-12.15,-half,-2.14);
  wx(rearRooms,-half,0,[-1.28,.96]);
  wx(rearRooms,0,2.18,[1.15,.94]);
  wz(0,upperBack,rearRooms);
- wz(2.18,upperBack,-14.05);
 
- function bed(x,z,w,tone){
-  item(x,.22,z,w,.40,1.92,tint.wood);
-  item(x,.45,z,w-.045,.13,1.88,0xe9dfca,false);
-  item(x,.533,z+.25,w-.06,.04,1.31,tone,false);
-  item(x,.563,z-.62,w*.82,.10,.36,0xf2e5d6,false);
-  item(x,.49,z-.93,w,.89,.10,tint.trim);
+
+ function bed(x,z,w,tone,turn=false){
+  const piece=(h,offset,span,height,depth,color,solid=true)=>{
+   if(turn)item(x+offset,h,z,depth,height,span,color,solid);
+   else item(x,h,z+offset,span,height,depth,color,solid);
+  };
+  piece(.22,0,w,.40,1.92,tint.wood);
+  piece(.45,0,w-.045,.13,1.88,0xe9dfca,false);
+  piece(.533,.25,w-.06,.04,1.31,tone,false);
+  piece(.563,-.62,w*.82,.10,.36,0xf2e5d6,false);
+  piece(.49,-.93,w,.89,.10,tint.trim);
  }
  function wardrobe(x,z,w,d){
   item(x,.95,z,w,1.90,d,0x89704e);
@@ -67,7 +76,7 @@ export function furnishCal5({box,y,ceiling,half,frontWall,upperBack,core,arrival
    item(x+w/2,.13+row*.251,frontWall-.115,w,.24,.055,row%3?0xa99881:0xb7aa94,false);
   }
  }
- bed(-2.87,-1.51,1.39,0x77836d);bed(.72,-1.54,.91,0x71879a);
+ bed(-2.74,-1.51,1.39,0x77836d,true);bed(.72,-1.54,.91,0x71879a);
  for(const h of [.30,.72,1.14,1.56,1.98])item(3.43,h,-1.32,.42,.055,1.22,tint.wood);
  for(const z of [-1.94,-.70])item(3.43,1.02,z,.42,2.04,.054,tint.trim);
  chair(3.12,-6.60,0x84634f,1);chair(3.12,-9.31,0x84634f,-1);

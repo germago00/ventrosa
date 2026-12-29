@@ -35,7 +35,7 @@ export function createCal5Interior(scene,env,{move,toggle,notify,story,buyHouse}
   if(x2>x1&&z2>z1)box((x1+x2)/2,y-.085,(z1+z2)/2,x2-x1,.17,z2-z1,color);
  }
  const core={left:-.14,right:2.59,back:hallEnd-4.12,front:hallEnd,width:.96};
- const {left,right,back,front,width}=core,upperBack=-12.85;
+ const {left,right,back,front,width}=core,upperBack=-15.80;
  const arrivalZ=front-width/2,turnZ=back+1.55;
  const arrival=[left,left+width,front-width,front];
  const upperLane={x1:left,x2:right,z1:back+.08,z2:back+1.05,axis:'x',direction:1,count:15};
@@ -124,7 +124,7 @@ export function createCal5Interior(scene,env,{move,toggle,notify,story,buyHouse}
  }
  buildFlights(flights,0,levels[1],corners);
  buildFlights([upperLane],levels[1],levels[2]);
- const partition=.12,openingDepth=1.18,storeDoorCenter=(woodEnd+back)/2;
+ const partition=.12,openingDepth=1.18,storeDoorCenter=(woodEnd+back-.98)/2;
  const openingBack=storeDoorCenter-openingDepth/2,openingFront=storeDoorCenter+openingDepth/2;
  const wallAlongZ=(x,a,b,h=partitionHeight,color=tint.plaster)=>box(x,h/2,(a+b)/2,partition,h,b-a,color);
  const wallAlongX=(z,a,b,h=partitionHeight,color=tint.plaster)=>box((a+b)/2,h/2,z,b-a,h,partition,color);
@@ -135,7 +135,12 @@ export function createCal5Interior(scene,env,{move,toggle,notify,story,buyHouse}
   box((a+b)/2,2.08,z,width,.064,.19,tint.trim,false);
  };
  const woodDoorRight=half-.085;
+ const stairPassLeft=left-1.10;
  wallAlongX(front,left,right);
+ frame(front,stairPassLeft,left);
+ wallAlongZ(stairPassLeft,back-.98,front,partitionHeight,tint.brick);
+ wallAlongX(back-.98,stairPassLeft,left+width,partitionHeight,tint.brick);
+
  frame(front,right,woodDoorRight);
  wallAlongZ(right,back,front);
  wallAlongX(back,left+width,right,partitionHeight,tint.brick);
@@ -143,7 +148,9 @@ export function createCal5Interior(scene,env,{move,toggle,notify,story,buyHouse}
  // The passage sits halfway along the shared wall. Outside, the two doors
  // still line up with the facade, with the wide door closing the store.
  wallAlongZ(left,woodEnd,openingBack,partitionHeight,tint.brick);
- wallAlongZ(left,openingFront,frontWall,partitionHeight,tint.brick);
+ wallAlongZ(left,openingFront,back-.98,partitionHeight,tint.brick);
+ wallAlongZ(left,back,front,partitionHeight,tint.brick);
+ wallAlongZ(stairPassLeft,front,frontWall,partitionHeight,tint.brick);
  box(left,(2.08+partitionHeight)/2,storeDoorCenter,partition,partitionHeight-2.08,openingDepth,tint.brick);
  for(const z of [openingBack+.028,openingFront-.028])box(left,1.05,z,.19,2.10,.056,tint.trim,false);
  box(left,2.08,storeDoorCenter,.19,.064,openingDepth,tint.trim,false);
@@ -252,7 +259,7 @@ export function createCal5Interior(scene,env,{move,toggle,notify,story,buyHouse}
        if(calX>${left.toFixed(3)}&&calZ>${(woodEnd-.06).toFixed(3)}&&calY<${(partitionHeight+.03).toFixed(3)})discard;
        if(calZ>${(upperBack-.06).toFixed(3)}&&calY<7.63)discard;
       }
-      if(calY>3.80&&calY<4.83&&calZ<-12.74&&calZ>-16.8&&(abs(calX+1.86)<.46||abs(calX-1.88)<.46))discard;
+      if(calY>3.80&&calY<4.83&&calZ<-15.69&&calZ>-18.7&&(abs(calX+1.86)<.46||abs(calX-1.88)<.46))discard;
       if(calX<-3.64&&calX>-4.75&&abs(calZ+4.06)<.60&&calY>2.81&&calY<4.93)discard;
       if(abs(calZ)<.27&&(${windows.map(window=>`(abs(calX-(${window.x.toFixed(5)}))<${(window.width-.025).toFixed(3)}&&abs(calY-${window.y.toFixed(3)})<${(window.height-.025).toFixed(3)})`).join('||')}))discard;
      }`);
@@ -277,7 +284,7 @@ export function createCal5Interior(scene,env,{move,toggle,notify,story,buyHouse}
    new Uint32Array(stairMesh.faces),env.RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES);
   const stairs=env.world.createCollider(incline);
   solids.push(stairs);handles.add(stairs.handle);
-  move({...entry,heading:angle+Math.PI});notify('Casa la Cal 5 · Leñero a la derecha y escalera al fondo. E en la puerta pequeña para salir.');
+  move({...entry,heading:angle+Math.PI});notify('Casa la Cal 5 · Escalera desde el recibidor y leñero a la derecha. E en la puerta pequeña para salir.');
  }
  function leave(reposition=true){
   if(!inside)return;

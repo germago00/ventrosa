@@ -18,21 +18,28 @@ export function furnishCal5({box,y,ceiling,half,frontWall,upperBack,core,arrival
   panel(cursor,end);
  }
  const wx=(...args)=>wall('x',...args),wz=(...args)=>wall('z',...args);
- const bedrooms=-3.85,kitchen=-9.92,upperDoor=(upperLane.z1+upperLane.z2)/2;
+ const bedrooms=-3.85,rearRooms=-13.10,upperDoor=(upperLane.z1+upperLane.z2)/2;
  wx(bedrooms,-half,0,[-1.85,.96]);wx(bedrooms,0,half,[1.70,.98]);wz(0,bedrooms,frontWall);
- wx(kitchen,-half,0,[-1.85,.98]);wx(kitchen,0,half,[1.72,.98]);wz(0,upperBack,kitchen);
- // Both doors face the open living room and its hall on the west side.
+ // Both stair doors open to the living room and its passage on the balcony side.
  wz(left,back,front,[arrivalZ,.87],[upperDoor,.85]);
- wz(right,back,front);
- wx(back,left,right);
- wx(front,left,right);
- const upperWall=(z)=>box((left+right)/2,(y+ceiling)/2,z,right-left,ceiling-y,.12,tint.plaster);
+ wz(right,back,front);wx(back,left,right);wx(front,left,right);
+ const upperWall=z=>box((left+right)/2,(y+ceiling)/2,z,right-left,ceiling-y,.12,tint.plaster);
  upperWall(upperLane.z1);upperWall(upperLane.z2);
- wx(-5.13,-half,-2.30);wx(-7.20,-half,-2.30);
- wz(-2.30,-7.20,-5.13,[-6.13,.91]);
- wx(-8.72,-half,-2.30);wx(-9.72,-half,-2.30);wz(-2.30,-9.72,-8.72,[-9.22,.84]);
- wz(-2.30,-8.72,-7.20,[-7.95,.87]);
-
+ // Doorways on the outer side of the straight hall. Storage extends back
+ // along the side of the landing so its doorway only takes up one bay.
+ wx(-5.43,-half,-2.16);wx(-7.55,-half,-2.16);
+ wz(-2.16,-7.55,-5.43,[-6.58,.89]);
+ wz(-2.16,-11.45,-7.55,[-8.23,.90]);
+ wx(-11.45,-half,-2.16);
+ // At the turn the kitchen is straight ahead; bedroom 3 opens off the
+ // same rear wall along the second leg. The small bathroom closes the L.
+ wx(rearRooms,-half,0,[-1.37,.96]);wx(rearRooms,0,2.18,[1.28,.94]);wz(0,upperBack,rearRooms);
+ wz(-half+.04,-13.10,-11.45);
+ wx(-11.45,left,2.18);
+ wz(2.18,-13.10,-11.45,[ -12.28,.91]);
+ wx(-11.32,2.18,half);
+ wz(2.18,upperBack,rearRooms);
+ wx(rearRooms,2.18,half);
 
  function bed(x,z,w,tone){
   item(x,.22,z,w,.40,1.92,tint.wood);
@@ -65,24 +72,26 @@ export function furnishCal5({box,y,ceiling,half,frontWall,upperBack,core,arrival
  bed(-2.87,-1.51,1.39,0x77836d);bed(.72,-1.54,.91,0x71879a);
  for(const h of [.30,.72,1.14,1.56,1.98])item(3.43,h,-1.32,.42,.055,1.22,tint.wood);
  for(const z of [-1.94,-.70])item(3.43,1.02,z,.42,2.04,.054,tint.trim);
- chair(-3.02,-4.72,0x84634f,-1);chair(-1.12,-4.62,0x84634f,-1);
+ chair(-3.05,-5.00,0x84634f,-1);chair(-.98,-4.49,0x84634f,-1);
  item(-3.39,.30,-6.12,.57,.53,1.25,0xe7e2d5);
  item(-3.39,.574,-6.12,.45,.025,1.02,0xbcc9c5,false);
- sink(-2.88,-5.51,.51);sink(-2.69,-9.43,.45);
- item(-3.37,.24,-9.19,.37,.45,.52,0xe8e5db);
- item(-3.37,.53,-9.41,.38,.43,.18,0xe6e1d7);
- item(1.37,.44,-12.49,2.36,.86,.54,0xba9a60);
- item(1.37,.90,-12.49,2.40,.074,.58,0xdfc488);
- item(.53,.947,-12.48,.46,.025,.40,0x8e9694,false);
- item(.55,1.04,-12.69,.035,.17,.041,0x8d9594,false);
- item(1.66,.948,-12.49,.61,.025,.36,0x363532,false);
- for(const x of [1.50,1.81])for(const z of [-12.61,-12.41])item(x,.965,z,.115,.014,.115,0x282825,false);
- item(3.25,.40,-11.90,.65,.76,.57,0x242522);
- item(3.25,1.60,-11.99,.19,1.72,.19,0x242522);
- item(2.94,.83,-10.99,.59,1.66,.55,0xd8dcd7);
- item(2.93,1.04,-10.70,.37,.035,.041,0x858889,false);
- for(const h of [.26,.77,1.28,1.79])item(-3.38,h,-7.96,.52,.06,1.15,tint.wood);
- bed(-2.79,-11.74,1.35,0x957664);
- wardrobe(-.75,-10.95,1.17,.43);
- for(const [x,z] of [[-1.8,-1.7],[1.8,-1.7],[-2.8,-4.3],[1.7,-11.45],[-1.8,-11.4]])addLight(x,y+2.32,z);
+ sink(-2.94,-5.87,.51);sink(3.43,-12.47,.45);
+ item(3.40,.24,-11.87,.37,.45,.52,0xe8e5db);
+ item(3.40,.53,-11.65,.38,.43,.18,0xe6e1d7);
+ const kitchenItem=(x,h,z,...params)=>item(-x,h,z-2.95,...params);
+ kitchenItem(1.37,.44,-12.49,2.36,.86,.54,0xba9a60);
+ kitchenItem(1.37,.90,-12.49,2.40,.074,.58,0xdfc488);
+ kitchenItem(.53,.947,-12.48,.46,.025,.40,0x8e9694,false);
+ kitchenItem(.55,1.04,-12.69,.035,.17,.041,0x8d9594,false);
+ kitchenItem(1.66,.948,-12.49,.61,.025,.36,0x363532,false);
+ for(const x of [1.50,1.81])for(const z of [-12.61,-12.41])kitchenItem(x,.965,z,.115,.014,.115,0x282825,false);
+ kitchenItem(3.25,.40,-11.90,.65,.76,.57,0x242522);
+ kitchenItem(3.25,1.60,-11.99,.19,1.72,.19,0x242522);
+ kitchenItem(2.94,.83,-10.99,.59,1.66,.55,0xd8dcd7);
+ kitchenItem(2.93,1.04,-10.70,.37,.035,.041,0x858889,false);
+ for(const z of [-8.45,-9.74,-11.02])for(const h of [.26,.77,1.28,1.79])
+  item(-3.39,h,z,.48,.06,1.16,tint.wood);
+ bed(1.03,-14.53,1.35,0x957664);
+ wardrobe(.43,-13.43,.61,.41);
+ for(const [x,z] of [[-1.8,-1.7],[1.8,-1.7],[-2.8,-4.3],[1.1,-14.4],[-1.8,-14.4],[-1.2,-11.7]])addLight(x,y+2.32,z);
 }

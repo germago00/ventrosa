@@ -8,7 +8,7 @@ export function createCal5Plan(){
   const saved=edits[id],value=(name)=>Number.isFinite(saved?.[name])?Math.max(-25,Math.min(25,saved[name])):0;
   let dx=axis==='z'?0:value('dx'),dz=axis==='x'?0:value('dz');
   if(bounds){if(axis==='x')dx=Math.max(bounds[0],Math.min(bounds[1],dx));else dz=Math.max(bounds[0],Math.min(bounds[1],dz));}
-  const rotation=['Puerta','Pared','Escalera'].includes(label)?0:value('rotation');
+  const rotation=['Puerta','Escalera'].includes(label)?0:value('rotation');
   const size=name=>Number.isFinite(saved?.[name])?Math.max(.08,Math.min(25,saved[name])):null;
   const length=size('length'),width=size('width'),removed=saved?.removed===true&&label==='Pared';
   if(enabled)items.set(id,{id,label,x,z,w,d,y,axis,bounds,dx,dz,rotation,length,width,removed});

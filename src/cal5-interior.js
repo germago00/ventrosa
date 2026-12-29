@@ -262,7 +262,14 @@ export function createCal5Interior(scene,env,{move,toggle,notify,story,buyHouse}
   const y=levels[wall.floor]+1.10;
   editable(id,'Pared',wall.x,y,wall.z,2,.12,(dx,dz,length)=>box(wall.x,y,wall.z,length??2,2.2,.12,tint.plaster));
  }
- if(new URLSearchParams(location.search).has('editor-cal5'))plan.open();
+ if(plan.enabled){
+  const button=document.createElement('button');
+  button.type='button';button.className='secondary';
+  button.textContent='Editar plano de Casa la Cal 5';
+  button.addEventListener('click',()=>plan.open());
+  document.querySelector('#welcome .welcome-card')?.append(button);
+  if(new URLSearchParams(location.search).has('editor-cal5'))plan.open();
+ }
  const mesh=new THREE.Mesh(mergeParts(parts),new THREE.MeshStandardMaterial({vertexColors:true,roughness:.88}));
  mesh.receiveShadow=true;root.add(mesh);
  const light=new THREE.HemisphereLight(0xffe7c7,0x8c7764,.62);root.add(light);

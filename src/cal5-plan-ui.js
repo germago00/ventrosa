@@ -1,16 +1,20 @@
 export function showCal5Plan(items,initial,key){
  if(document.getElementById('cal5-editor'))return;
+ items=new Map(items);
  const changes=structuredClone(initial),dialog=document.createElement('dialog');
  dialog.id='cal5-editor';
  dialog.style.cssText='width:min(920px,94vw);max-height:92vh;padding:18px;border:1px solid #9fa48c;border-radius:12px;background:#faf6eb;color:#254437';
- dialog.innerHTML='<h2 style="margin:0 0 8px">Plano · Casa la Cal 5</h2><p>Arrastra una pieza. Las puertas se deslizan por su pared. Guarda para cargar el plano en el juego local.</p><div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px"><select aria-label="Planta"><option value="1">Primera planta</option><option value="0">Planta baja</option><option value="2">Segunda planta</option></select><button data-act="turn">Girar 90°</button><label>Largo (m) <input data-length type="number" min=".35" max="25" step=".05" style="width:5em"></label><label>Ancho (m) <input data-width type="number" min=".08" max="25" step=".05" style="width:5em"></label><button data-act="add">Añadir pared</button><button data-act="remove">Quitar pared</button><button data-act="export">Exportar JSON</button><button data-act="reset">Restaurar pieza</button><button data-act="restore">Recuperar paredes quitadas</button><button data-act="save">Guardar y probar</button><button data-act="close">Cerrar</button></div><canvas aria-label="Plano editable" width="860" height="500" style="display:block;width:100%;height:auto;background:#ede9db;touch-action:none"></canvas><p role="status">Selecciona una pieza. Verde: puerta · Gris: pared · Marrón: mueble.</p>';
+ dialog.innerHTML='<h2 style="margin:0 0 8px">Plano · Casa la Cal 5</h2><p>Arrastra una pieza. Las puertas se deslizan por su pared. Guarda para cargar el plano en el juego local.</p><div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px"><select aria-label="Planta"><option value="1">Primera planta</option><option value="0">Planta baja</option><option value="2">Segunda planta</option></select><button data-act="turn">Girar 90°</button><label>Ángulo (°) <input data-angle type="number" step="1" style="width:5em"></label><label>Largo (m) <input data-length type="number" min=".35" max="25" step=".05" style="width:5em"></label><label>Ancho (m) <input data-width type="number" min=".08" max="25" step=".05" style="width:5em"></label><button data-act="add">Añadir pared</button><button data-act="remove">Quitar pared</button><button data-act="import">Importar JSON</button><input data-file type="file" accept=".json,application/json" hidden><button data-act="export">Exportar JSON</button><button data-act="reset">Restaurar pieza</button><button data-act="restore">Recuperar paredes quitadas</button><button data-act="save">Guardar y probar</button><button data-act="close">Cerrar</button></div><canvas aria-label="Plano editable" width="860" height="500" style="display:block;width:100%;height:auto;background:#ede9db;touch-action:none"></canvas><p role="status">Selecciona una pieza. Verde: puerta · Gris: pared · Marrón: mueble.</p>';
  document.body.append(dialog);
  const canvas=dialog.querySelector('canvas'),ctx=canvas.getContext('2d'),status=dialog.querySelector('[role=status]'),floor=dialog.querySelector('select');
  const lengthInput=dialog.querySelector('[data-length]'),turn=dialog.querySelector('[data-act=turn]');
+ const angleInput=dialog.querySelector('[data-angle]'),fileInput=dialog.querySelector('[data-file]');
  const widthInput=dialog.querySelector('[data-width]'),remove=dialog.querySelector('[data-act=remove]');
  let selected=null,drag=null,rects=[],scale=1,ox=0,oz=0;
  function draw(){
-  turn.disabled=!selected||selected.label==='Puerta'||selected.label==='Pared';
+  turn.disabled=!selected||['Puerta','Escalera'].includes(selected.label);
+  angleInput.disabled=turn.disabled;
+  angleInput.value=turn.disabled?'':Math.round((changes[selected.id]?.rotation??selected.rotation??0)*180/Math.PI);
   lengthInput.disabled=!selected||!['Pared','Escalera'].includes(selected.label);
   widthInput.disabled=lengthInput.disabled;
   remove.disabled=selected?.label!=='Pared';
@@ -75,6 +79,12 @@ export function showCal5Plan(items,initial,key){
   changes[selected.id]={...edit,rotation:((edit.rotation??selected.rotation)+Math.PI/2)%(2*Math.PI)};
   draw();
  };
+ angleInput.onchange=()=>{
+  const number=Number(angleInput.value);
+  if(angleInput.disabled||!angleInput.value||!Number.isFinite(number))return;
+  changes[selected.id]={...changes[selected.id],rotation:(number%360)*Math.PI/180};
+  draw();
+ };
  lengthInput.onchange=()=>{
   if(lengthInput.disabled||!lengthInput.value)return;
   changes[selected.id]={...changes[selected.id],length:Math.max(.35,Math.min(25,Number(lengthInput.value)))};
@@ -95,6 +105,39 @@ export function showCal5Plan(items,initial,key){
   changes[id]={added:true,floor:level,x,z,length:2,width:.12};
   selected={id,label:'Pared',x,z,w:2,d:.12,y:[1.1,3.94,6.58][level],dx:0,dz:0,rotation:0};
   items.set(id,selected);draw();
+ };
+ dialog.querySelector('[data-act=import]').onclick=()=>fileInput.click();
+ fileInput.onchange=async()=>{
+  const [file]=fileInput.files;
+  if(!file)return;
+  try{
+   if(file.size>500000)throw new Error('size');
+   const data=JSON.parse(await file.text());
+   if(data?.house!=='Casa la Cal 5'||data.schema!==1||!data.edits||typeof data.edits!=='object'||Array.isArray(data.edits))throw new Error('format');
+   const pending=Object.create(null);
+   for(const [id,edit] of Object.entries(data.edits)){
+    if(!edit||typeof edit!=='object'||Array.isArray(edit)||!/^[a-z0-9.-]{1,80}$/i.test(id))continue;
+    if(!items.has(id)&&!id.startsWith('nueva-'))continue;
+    const valid={};
+    for(const field of ['dx','dz','rotation','length','width'])if(Number.isFinite(edit[field]))valid[field]=edit[field];
+    if(edit.removed===true)valid.removed=true;
+    if(id.startsWith('nueva-')){
+     if(edit.added!==true||![0,1,2].includes(edit.floor)||![edit.x,edit.z].every(n=>Number.isFinite(n)&&Math.abs(n)<50))continue;
+     Object.assign(valid,{added:true,floor:edit.floor,x:edit.x,z:edit.z});
+    }
+    pending[id]=valid;
+   }
+   for(const id of Object.keys(changes))delete changes[id];
+   for(const id of items.keys())if(id.startsWith('nueva-'))items.delete(id);
+   for(const id of items.keys())changes[id]={dx:0,dz:0,rotation:0};
+   Object.assign(changes,pending);
+   for(const [id,wall] of Object.entries(pending)){
+    if(!wall.added)continue;
+    items.set(id,{id,label:'Pared',x:wall.x,z:wall.z,y:[1.1,3.94,6.58][wall.floor],w:2,d:.12,dx:0,dz:0,rotation:0});
+   }
+   selected=null;drag=null;draw();status.textContent='Plano importado. Puedes editarlo o pulsar Guardar y probar.';
+  }catch{status.textContent='El archivo no es un plano JSON válido de Casa la Cal 5.';}
+  finally{fileInput.value='';}
  };
  dialog.querySelector('[data-act=export]').onclick=()=>{
   const path=URL.createObjectURL(new Blob([JSON.stringify({house:'Casa la Cal 5',schema:1,edits:changes},null,2)],{type:'application/json'}));

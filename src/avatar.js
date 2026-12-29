@@ -132,7 +132,7 @@ export function createAvatar(options={}){
   // rest pose while retaining a little recorded motion and quiet breathing.
   if(weights.idle>0){const relax=weights.idle*.93;for(const b of bones){const q=new THREE.Quaternion();if(b.name.endsWith('UpperArm'))q.setFromAxisAngle(new THREE.Vector3(0,0,1),b.name.startsWith('right')?-.075:.075);b.quaternion.slerp(q,relax);}byName.pelvis.position.y=THREE.MathUtils.lerp(byName.pelvis.position.y,.925,relax);byName.chest.rotation.x+=Math.sin(time*1.8)*.008*weights.idle;}
   byName.pelvis.position.x+=Math.sin(TAU*cycle)*.020*movement;
-  const useArmMotion=Boolean(npc||options.profileForLook)&&!onBike&&!pose.grips
+  const useArmMotion=Boolean(options.realistic||options.rocketMotion)&&!onBike&&!pose.grips
    &&(Boolean(npc)||pose.mode==='walk'||pose.mode===undefined);
   airTime=pose.grounded===false?airTime+dt:0;
   const animateGrounded=airTime<.10;
@@ -178,8 +178,10 @@ export function createAvatar(options={}){
   root.updateMatrixWorld(true);lastErrors={};if(pose.grips)for(const label of ['right','left'])if(pose.grips[label])lastErrors[label]=byName[label+'Hand'].getWorldPosition(new THREE.Vector3()).distanceTo((onBike?root:tools).localToWorld(new THREE.Vector3(...pose.grips[label])));
   mesh.updateMatrixWorld(true);
   visitor?.update({feetOnGround:onFoot,ground:options.ground,cycle,movement,run,
-   alignArms:useArmMotion,
-   armDirections:!transitionState&&!onBike&&pose.mode!=='sit'&&animateGrounded?rocket?.arms():null});
+   alignArms:useArmMotion&&pose.mode!=='sit'&&!transitionState,
+   armDirections:animateGrounded?rocket?.arms():null,
+   wristFrames:animateGrounded?rocket?.wrists():null,
+   restHands:pose.mode==='sit'&&Boolean(pose.seat)&&!pose.grips&&!transitionState});
   if(pose.grips&&!onBike&&visitor?.active()){
    visitor.gripTool(tools,pose.grips);
    lastErrors=visitor.gripErrors(tools,pose.grips);

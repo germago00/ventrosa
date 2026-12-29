@@ -143,7 +143,7 @@ export async function makeWorld(scene,terrainData,buildingData,mapData,orthoText
  const graded=(x,z)=>riverState.replaces(x,z)?riverState.ground(x,z):grading.ground(x,z);
  const frontage=makeFrontonGround(graded,courtY);
  const ruralState=makeRuralState((x,z)=>poolGround(frontage,x,z),mapData);
- const revillaGround=makeRevillaGround(revillaPlaza,structures,ruralState.ground),surfaceGround=revillaGround.surrounding;
+ const revillaGround=makeRevillaGround(revillaPlaza,structures),surfaceGround=ruralState.ground;
  let entranceState=null;
  const ground=(x,z)=>revillaGround.height(x,z)??(entranceState?entranceState.ground(x,z):groundBeforeEntries(x,z));
  const terrainColliders=new Set(),bridgeDecks=[];
@@ -576,24 +576,42 @@ export async function makeWorld(scene,terrainData,buildingData,mapData,orthoText
    triangle(batchData,...face,color);
    collide(face);
   }
+  const retainingStone=new THREE.Color(0x958870);
+  function faceBetween(a,b,baseA,baseB){
+   const pa=[a[0],baseA,a[2]],pb=[b[0],baseB,b[2]];
+   const dA=a[1]-baseA,dB=b[1]-baseB;
+   if(Math.abs(dA)+Math.abs(dB)<.001)return;
+   if(dA*dB<0){
+    const t=dA/(dA-dB),join=a.map((value,i)=>THREE.MathUtils.lerp(value,b[i],t));
+    faceBetween(a,join,baseA,join[1]);faceBetween(join,b,join[1],baseB);
+    return;
+   }
+   for(const points of [[a,pa,b],[b,pa,pb]]){
+    const [p,q,r]=points;
+    if(Math.hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2])<1e-6||Math.hypot(q[0]-r[0],q[1]-r[1],q[2]-r[2])<1e-6)continue;
+    triangle(risers,...points,retainingStone,points.map(([x,y,z])=>[(x+z)/1.8,y]));
+    collide(points);
+   }
+  }
+  function edgeBetween(a,b,base){
+   const count=Math.ceil(Math.hypot(b[0]-a[0],b[2]-a[2])/.22);
+   const at=i=>a.map((value,j)=>THREE.MathUtils.lerp(value,b[j],i/count));
+   for(let i=0;i<count;i++){
+    const p=at(i),q=at(i+1);
+    faceBetween(p,q,base(p[0],p[2]),base(q[0],q[2]));
+   }
+  }
   for(const points of revillaGround.lower)surface(lower,points,new THREE.Color(0xa6a090));
+  for(const [[a,b],[c,d]] of revillaGround.perimeter){
+   edgeBetween([a,revillaGround.floor,b],[c,revillaGround.floor,d],groundBeforeEntries);
+  }
   if(revillaGround.terrace){
    const {corners,point,bounds:{left,right,front}}=revillaGround.terrace;
-   const stone=new THREE.Color(0xbdb6a4),edge=new THREE.Color(0x9a8f7a);
-   for(const indices of [[0,1,2],[0,2,3]])surface(upper,indices.map(i=>corners[i]),stone);
-   const sides=[[[left,0],[left,front]],[[left,front],[right,front]],[[right,front],[right,0]],[[right,0],[left,0]]];
-   for(const [[a,b],[c,d]] of sides){
-    const count=Math.ceil(Math.hypot(c-a,d-b)/.45);
-    for(let i=0;i<count;i++){
-     const top=[i/count,(i+1)/count].map(t=>point(THREE.MathUtils.lerp(a,c,t),THREE.MathUtils.lerp(b,d,t)));
-     const bottom=top.map(([x,,z])=>[x,b===front&&d===front?revillaGround.floor:groundBeforeEntries(x,z),z]);
-     for(const points of [[top[0],bottom[0],top[1]],[top[1],bottom[0],bottom[1]]]){
-      const distance=Math.hypot(top[1][0]-top[0][0],top[1][2]-top[0][2]);
-      const uv=points.map(([x,y,z])=>[Math.hypot(x-top[0][0],z-top[0][2])/(distance||1)*.52,y]);
-      triangle(risers,...points,edge,uv);
-      collide(points);
-     }
-    }
+   const stone=new THREE.Color(0xbdb6a4);
+   for(const triangle of [[0,1,2],[0,2,3]])surface(upper,triangle.map(i=>corners[i]),stone);
+   edgeBetween(point(left,front),point(right,front),()=>revillaGround.floor);
+   for(const [[a,b],[c,d]] of [[[left,0],[left,front]],[[right,front],[right,0]],[[right,0],[left,0]]]){
+    edgeBetween(point(a,b),point(c,d),groundBeforeEntries);
    }
   }
   for(const [data,key,name] of [[lower,'broomConcrete','Plaza baja'],[upper,'ashlar','Terraza'],[risers,'ashlar','Escalón']]){

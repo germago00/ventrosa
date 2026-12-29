@@ -10,4 +10,6 @@ If you use the avatars in research, the original authors ask you to consider cit
 
 This project is not affiliated with or endorsed by Microsoft. The conversion pipeline, loader and demo in this repository are MIT licensed separately (see [LICENSE](LICENSE)).
 
-Ventrosa uses the relaxed idle, walk, jog and sprint cycles from the Quaternius Universal Animation Library, distributed under CC0 1.0 in the [KinemIQ Free Game Animations GLB pack, v1.0](https://github.com/Kinemiq/free-game-animations/releases/tag/v1.0). The clips were baked onto the Rocketbox skeletons using `tools/import-village-runs.mjs`.
+Ventrosa uses the jog and sprint cycles from the Quaternius Universal Animation Library, distributed under CC0 1.0 in the [KinemIQ Free Game Animations GLB pack, v1.0](https://github.com/Kinemiq/free-game-animations/releases/tag/v1.0). The clips were baked onto the Rocketbox skeletons using `tools/import-village-runs.mjs`.
+
+The standing, strolling and walking poses use the native Rocketbox captures. The [Avatar Studio pipeline](https://github.com/memoriesrohit/avatar-studio#how-its-made) was reviewed as a reference for preserving native joint orientation when fitting the poses to the current cast.

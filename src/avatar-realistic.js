@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
+import {handFrame,handRotation,relaxedHandFrame} from './hand-pose.js';
 import {dressNpcMesh,npcHeadBounds,npcTargetFit} from './npc-mesh.js';
 import {createNpcHair,loadNpcHair} from './npc-hair.js';
 import {applyWinterKnit,loadWinterKnit} from './player-appearance.js';
@@ -49,7 +50,7 @@ export function attachVisitorModel(root,bones,fallback,outfitTint,skinTint){
  const hipPoint=new THREE.Vector3(),ankle=new THREE.Vector3(),knee=new THREE.Vector3(),axis=new THREE.Vector3(),pole=new THREE.Vector3();
  const world=new THREE.Vector3(),sample=new THREE.Vector3(),soleRotation=new THREE.Quaternion();
  const armDirection=new THREE.Vector3(),armOrigin=new THREE.Vector3(),armEnd=new THREE.Vector3();
- const wristBefore=new THREE.Quaternion(),wristAfter=new THREE.Quaternion();
+ const wrist=new THREE.Quaternion(),forearm=new THREE.Vector3(),handBack=new THREE.Vector3();
  const direction=new THREE.Vector3(),swing=new THREE.Quaternion(),desired=new THREE.Quaternion(),footEuler=new THREE.Euler(0,0,0,'YXZ');
  root.updateMatrixWorld(true);
  const inverseRest=bonePairs.map(([name])=>bones[name].getWorldQuaternion(new THREE.Quaternion()).invert());
@@ -80,7 +81,9 @@ export function attachVisitorModel(root,bones,fallback,outfitTint,skinTint){
   });
   const arms=['right','left'].map(side=>{
    const [upper,lower,hand]=['UpperArm','Forearm','Hand'].map(joint=>pairs.find(p=>p.source===bones[side+joint]));
-   return {side,upper:upper.bone,lower:lower.bone,hand:hand.bone,correction:hand.correction,
+   const wristOffset=handRotation({fingers:new THREE.Vector3(0,1,0),
+    back:new THREE.Vector3(side==='right'?1:-1,0,0)});
+   return {side,upper:upper.bone,lower:lower.bone,hand:hand.bone,correction:hand.correction,wristOffset,
     chain:[upper.bone,lower.bone,hand.bone],source:[upper.source,lower.source,hand.source],
     upperLength:lower.bone.position.length()*scale,lowerLength:hand.bone.position.length()*scale};
   });
@@ -293,8 +296,7 @@ export function attachVisitorModel(root,bones,fallback,outfitTint,skinTint){
   }
   if(pose.alignArms){
    let segment=0;
-   for(const {chain,source,hand} of active.arms){
-    hand.getWorldQuaternion(wristBefore);
+   for(const [index,{side,chain,source,hand,wristOffset}] of active.arms.entries()){
     for(let i=0;i<2;i++,segment++){
      const target=pose.armDirections?.[segment];
      if(target)armDirection.copy(target).applyQuaternion(rootRotation);
@@ -304,11 +306,27 @@ export function attachVisitorModel(root,bones,fallback,outfitTint,skinTint){
      armEnd.copy(armOrigin).add(armDirection);
      aim(chain[i],chain[i+1],armOrigin,armEnd);
     }
-    // Correct the wrist in world space after moving both arm segments.
-    // Keep part of the forearm turn so the hand still follows the elbow.
-    hand.getWorldQuaternion(wristAfter).slerp(wristBefore,.68);
-    hand.quaternion.copy(hand.parent.getWorldQuaternion(q).invert().multiply(wristAfter));
+    const captured=pose.wristFrames?.[index];
+    if(captured)wrist.copy(rootRotation).multiply(captured);
+    else{
+     forearm.setFromMatrixPosition(hand.matrixWorld)
+      .sub(armOrigin.setFromMatrixPosition(hand.parent.matrixWorld)).normalize();
+     if(!relaxedHandFrame(forearm,side,rootRotation,wrist))continue;
+    }
+    hand.quaternion.copy(wrist.multiply(wristOffset)
+     .premultiply(hand.parent.getWorldQuaternion(q).invert()));
     hand.updateWorldMatrix(false,true);
+   }
+  }
+  if(pose.restHands){
+   for(const {hand,lower,wristOffset} of active.arms){
+    forearm.setFromMatrixPosition(hand.matrixWorld).sub(armOrigin.setFromMatrixPosition(lower.matrixWorld)).normalize();
+    handBack.copy(UP).applyQuaternion(rootRotation);
+    if(handFrame(forearm,handBack,wrist)){
+     hand.quaternion.copy(wrist.multiply(wristOffset)
+      .premultiply(hand.parent.getWorldQuaternion(q).invert()));
+     hand.updateWorldMatrix(false,true);
+    }
    }
   }
   for(const leg of legs)fitLeg(leg,pose);

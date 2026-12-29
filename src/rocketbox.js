@@ -3,6 +3,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
 import {dynamicObject} from './geometry-kit.js';
+import {handFrame,handRotation,nativeHandBasis,relaxedHandFrame} from './hand-pose.js';
 
 const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const files=new Map();
@@ -12,7 +13,7 @@ function asset(id){
   const embedded=window.VENTROSA_DATA?.rocketbox?.[id];
   const request=embedded
    ?loader.parseAsync(Uint8Array.from(atob(embedded),c=>c.charCodeAt(0)).buffer,'')
-   :loader.loadAsync('./assets/rocketbox/'+id+'.glb'+(id.endsWith('-motion')?'?v=84':''));
+   :loader.loadAsync('./assets/rocketbox/'+id+'.glb'+(id.endsWith('-motion')?'?v=85':''));
   files.set(id,request.catch(error=>{console.warn('Rocketbox · '+id,error);return null;}));
  }
  return files.get(id);
@@ -24,7 +25,8 @@ export function createRocketResident(id,fallback,decorate,{fallbackScale=1}={}){
  root.add(fallback.root);
  fallback.root.scale.setScalar(fallbackScale);
  let mixer,actions,clip,model,request;
- let gait=0;
+ let gait=0,hands=[];
+ const rootRotation=new Quaternion(),wrist=new Quaternion(),inverseParent=new Quaternion(),forearm=new Vector3(),jointPosition=new Vector3();
  const blending=new Map();
  function load(){
   request??=Promise.all([asset(id),asset((female.has(id)?'female':'male')+'-motion')]).then(([avatar,motion])=>{
@@ -43,9 +45,15 @@ export function createRocketResident(id,fallback,decorate,{fallbackScale=1}={}){
    model.updateMatrixWorld(true);
    decorate?.(model);
    mixer=new AnimationMixer(model);
+   hands=['right','left'].flatMap(side=>{
+    const hand=model.getObjectByName('Bip01_'+side[0].toUpperCase()+'_Hand');
+    const basis=hand&&nativeHandBasis(hand,side);
+    return basis?[{hand,side,offset:handRotation(basis)}]:[];
+   });
    const pelvis=model.getObjectByName('Bip01_Pelvis');
    const height=pelvis?.position.y;
    const strideScale=id==='boy'||id==='girl'?MathUtils.clamp(height/.9,.65,1):1;
+   const idleFingers=(motion.animations.find(item=>item.name==='idle')?.tracks??[]).filter(track=>/_Finger\d+\.quaternion$/.test(track.name));
    actions=new Map(motion.animations.map(source=>{
     const tracks=source.tracks.map(track=>{
      if(track.name!=='Bip01_Pelvis.position'||height===undefined)return track;
@@ -53,10 +61,18 @@ export function createRocketResident(id,fallback,decorate,{fallbackScale=1}={}){
      for(let i=1;i<copy.values.length;i+=3)copy.values[i]=height+(copy.values[i]+offset-height)*strideScale;
      return copy;
     });
+    if(source.name==='run'||source.name==='sprint'){
+     for(const track of idleFingers){
+      const copy=track.clone();
+      copy.times=new Float32Array([0]);
+      copy.values=copy.values.slice(0,4);
+      tracks.push(copy);
+     }
+    }
     const action=mixer.clipAction(new AnimationClip(source.name,source.duration,tracks));
     return [source.name,action];
    }));
-   clip=actions.get('relaxed')??actions.get('idle');
+   clip=actions.get('idle');
    clip.setEffectiveWeight(1).play();
    clip.time=(root.id*.317)%clip.getClip().duration;
    blending.set(clip,1);
@@ -72,7 +88,7 @@ export function createRocketResident(id,fallback,decorate,{fallbackScale=1}={}){
    return;
   }
   const next=pose.clip??(pose.mode==='sit'?'sit_table_idle':pose.greeting&&speed<.25?'wave':
-   pose.talking&&speed<.25?'talk':speed>.12?(speed>4.5?'sprint':speed>2.25?'run':speed<1.10?'stroll':'natural_walk'):'relaxed');
+   pose.talking&&speed<.25?'talk':speed>.12?(speed>4.5?'sprint':speed>2.25?'run':speed<1.10?'stroll':'walk'):'idle');
   const action=actions.get(next)??actions.get('idle');
   if(action!==clip){
    if(!blending.has(action)){
@@ -99,6 +115,17 @@ export function createRocketResident(id,fallback,decorate,{fallbackScale=1}={}){
    playing.setEffectiveWeight(normalized);
   }
   mixer.update(dt);
+  const wristWeight=(blending.get(actions.get('run'))??0)+(blending.get(actions.get('sprint'))??0);
+  if(wristWeight>.001){
+   root.getWorldQuaternion(rootRotation);
+   for(const {hand,side,offset} of hands){
+    forearm.copy(hand.getWorldPosition(jointPosition)).sub(hand.parent.getWorldPosition(jointPosition)).normalize();
+    if(relaxedHandFrame(forearm,side,rootRotation,wrist)){
+     wrist.multiply(offset).premultiply(hand.parent.getWorldQuaternion(inverseParent).invert());
+     hand.quaternion.slerp(wrist,wristWeight);
+    }
+   }
+  }
   gait=clip.time/clip.getClip().duration;
  }
  return {root,update,state:()=>({realistic:Boolean(model)||fallback.state().realistic}),load};
@@ -110,7 +137,7 @@ const joints=[
   .map(([joint,bone])=>[side+joint,side[0].toUpperCase()+'_'+bone])),
 ];
 const isLeg=name=>/Thigh|Shin|Foot/.test(name);
-const gaitPace={stroll:.8,natural_walk:1.55,run:3.1,sprint:5.7};
+const gaitPace={stroll:.8,walk:1.55,run:3.1,sprint:5.7};
 const isGait=name=>Object.hasOwn(gaitPace,name);
 const samplesPerSecond=24;
 const armSegments=['R','L'].flatMap(side=>[['UpperArm','Forearm'],['Forearm','Hand']]
@@ -133,11 +160,16 @@ function prepareMotion(kind){
   const mixer=new AnimationMixer(rig),clips=new Map();
   const armBones=armSegments.map(pair=>pair.map(name=>rig.getObjectByName(name)));
   const from=new Vector3(),to=new Vector3();
+  const handBones=['right','left'].map(side=>{
+   const bone=rig.getObjectByName('Bip01_'+side[0].toUpperCase()+'_Hand');
+   return {bone,basis:nativeHandBasis(bone,side)};
+  });
   for(const clip of motion.animations){
-   if(!['idle','relaxed','natural_walk','stroll','run','sprint','talk','listen','wave','sit_table_idle'].includes(clip.name))continue;
+   if(!['idle','walk','stroll','run','sprint','talk','listen','wave','sit_table_idle'].includes(clip.name))continue;
    const frames=Math.max(2,Math.ceil(clip.duration*samplesPerSecond)),actions=mixer.clipAction(clip);
    const rotations=new Float32Array((frames+1)*reference.length*4),height=new Float32Array(frames+1);
    const arms=new Float32Array((frames+1)*armBones.length*3);
+   const wrists=new Float32Array((frames+1)*handBones.length*4);
    let landing=0,minToe=Infinity;
    actions.reset().setLoop(LoopOnce,1).play();actions.clampWhenFinished=true;
    for(let i=0;i<=frames;i++){
@@ -152,9 +184,18 @@ function prepareMotion(kind){
      from.setFromMatrixPosition(parent.matrixWorld);
      to.setFromMatrixPosition(child.matrixWorld).sub(from).normalize().toArray(arms,(i*armBones.length+j)*3);
     });
+    handBones.forEach(({bone,basis},index)=>{
+     if(basis){
+      bone.getWorldQuaternion(q);
+      from.copy(basis.fingers).applyQuaternion(q);
+      to.copy(basis.back).applyQuaternion(q);
+      handFrame(from,to,q);
+     }else q.identity();
+     q.toArray(wrists,(i*handBones.length+index)*4);
+    });
    }
    actions.stop();
-   clips.set(clip.name,{name:clip.name,frames,duration:clip.duration,rotations,height,landing,arms});
+   clips.set(clip.name,{name:clip.name,frames,duration:clip.duration,rotations,height,landing,arms,wrists});
   }
   motionProfiles.set(kind,clips);
  }).catch(error=>console.warn('Retarget Rocketbox · '+kind,error));
@@ -175,6 +216,13 @@ export function createRocketMotion(root,bones){
  }
  const old=new Quaternion(),scratch=new Quaternion();
  const armVectors=armSegments.map(()=>new Vector3()),sampleA=new Vector3(),sampleB=new Vector3();
+ const wristFrames=[new Quaternion(),new Quaternion()],wristA=new Quaternion(),wristB=new Quaternion();
+ const neutralRoot=new Quaternion();
+ function sampleWrist(clip,frame,index,out){
+  const first=Math.floor(frame),second=Math.min(first+1,clip.frames);
+  return out.fromArray(clip.wrists,(first*2+index)*4)
+   .slerp(wristB.fromArray(clip.wrists,(second*2+index)*4),frame-first);
+ }
  let useArms=false;
  function sampleArm(clip,frame,index,out){
   const first=Math.floor(frame),second=Math.min(first+1,clip.frames),stride=armSegments.length;
@@ -196,9 +244,9 @@ export function createRocketMotion(root,bones){
   const previousGait=lastClip?.name;
   const sprintSpeed=previousGait==='sprint'?4.48:4.85;
   const runSpeed=previousGait==='run'||previousGait==='sprint'?3.25:3.60;
-  const walkSpeed=previousGait==='natural_walk'?1.06:1.28;
-  const gait=speed>sprintSpeed?'sprint':speed>runSpeed?'run':speed>walkSpeed?'natural_walk':'stroll';
-  const name=sitting?(gesture==='talk'?'talk':'sit_table_idle'):locomotion?gait:gesture||'relaxed';
+  const walkSpeed=previousGait==='walk'?1.06:1.28;
+  const gait=speed>sprintSpeed?'sprint':speed>runSpeed?'run':speed>walkSpeed?'walk':'stroll';
+  const name=sitting?(gesture==='talk'?'talk':'sit_table_idle'):locomotion?gait:gesture||'idle';
   const clip=clips.get(name)??clips.get('idle');
   if(!clip)return null;
   motionMix=Math.min(1,motionMix+dt*5);
@@ -215,6 +263,16 @@ export function createRocketMotion(root,bones){
     sampleArm(clip,frame,index,armVectors[index]);
     if(previousClip&&blendTime<1)armVectors[index].lerp(sampleArm(previousClip,previousSample,index,sampleA),1-blendTime);
     armVectors[index].normalize();
+   }
+   for(let index=0;index<wristFrames.length;index++){
+    const side=index?'left':'right',forearm=armVectors[index*2+1];
+    if(name==='run'||name==='sprint')relaxedHandFrame(forearm,side,neutralRoot,wristFrames[index]);
+    else sampleWrist(clip,frame,index,wristFrames[index]);
+    if(previousClip&&blendTime<1){
+     if(previousClip.name==='run'||previousClip.name==='sprint')relaxedHandFrame(forearm,side,neutralRoot,wristA);
+     else sampleWrist(previousClip,previousSample,index,wristA);
+     wristFrames[index].slerp(wristA,1-blendTime);
+    }
    }
   }
   const weight=motionMix*(locomotion?.94:gesture?.78:sitting?.38:.68);
@@ -240,5 +298,5 @@ export function createRocketMotion(root,bones){
   }
   return null;
  }
- return {apply,arms:()=>useArms?armVectors:null,ready:look=>Boolean(motionProfiles.get(rigKind(look)))};
+ return {apply,arms:()=>useArms?armVectors:null,wrists:()=>useArms?wristFrames:null,ready:look=>Boolean(motionProfiles.get(rigKind(look)))};
 }

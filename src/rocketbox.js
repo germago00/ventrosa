@@ -115,7 +115,11 @@ export function createRocketResident(id,fallback,decorate,{fallbackScale=1}={}){
    playing.setEffectiveWeight(normalized);
   }
   mixer.update(dt);
-  const wristWeight=(blending.get(actions.get('run'))??0)+(blending.get(actions.get('sprint'))??0);
+  let wristWeight=0;
+  for(const [playing,weight] of blending){
+   const name=playing.getClip().name;
+   if(name==='idle'||isGait(name))wristWeight+=weight;
+  }
   if(wristWeight>.001){
    root.getWorldQuaternion(rootRotation);
    for(const {hand,side,offset} of hands){
@@ -266,10 +270,10 @@ export function createRocketMotion(root,bones){
    }
    for(let index=0;index<wristFrames.length;index++){
     const side=index?'left':'right',forearm=armVectors[index*2+1];
-    if(name==='run'||name==='sprint')relaxedHandFrame(forearm,side,neutralRoot,wristFrames[index]);
+    if(name==='idle'||isGait(name))relaxedHandFrame(forearm,side,neutralRoot,wristFrames[index]);
     else sampleWrist(clip,frame,index,wristFrames[index]);
     if(previousClip&&blendTime<1){
-     if(previousClip.name==='run'||previousClip.name==='sprint')relaxedHandFrame(forearm,side,neutralRoot,wristA);
+     if(previousClip.name==='idle'||isGait(previousClip.name))relaxedHandFrame(forearm,side,neutralRoot,wristA);
      else sampleWrist(previousClip,previousSample,index,wristA);
      wristFrames[index].slerp(wristA,1-blendTime);
     }

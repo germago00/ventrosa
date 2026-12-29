@@ -143,7 +143,7 @@ export async function makeWorld(scene,terrainData,buildingData,mapData,orthoText
  const graded=(x,z)=>riverState.replaces(x,z)?riverState.ground(x,z):grading.ground(x,z);
  const frontage=makeFrontonGround(graded,courtY);
  const ruralState=makeRuralState((x,z)=>poolGround(frontage,x,z),mapData);
- const revillaGround=makeRevillaGround(revillaPlaza,structures),surfaceGround=ruralState.ground;
+ const surfaceGround=ruralState.ground;
  let entranceState=null;
  const ground=(x,z)=>revillaGround.height(x,z)??(entranceState?entranceState.ground(x,z):groundBeforeEntries(x,z));
  const terrainColliders=new Set(),bridgeDecks=[];
@@ -189,6 +189,7 @@ export async function makeWorld(scene,terrainData,buildingData,mapData,orthoText
   const i=Math.floor(u),j=Math.floor(v),k=2*j*context.cols+2*i,h=context.heights,stride=context.cols*2;
   return triangleY(u-i,v-j,[h[k],h[k+2],h[k+stride],h[k+stride+2]]);
  };
+ const revillaGround=makeRevillaGround(revillaPlaza,structures,groundBeforeEntries);
  andoState.surfaceGround=groundBeforeEntries;
  andoState.revillaGround=revillaGround;
  andoState.entryProtection=(x,z)=>riverState.replaces(x,z)||andoState.contains(x,z)||inside(x,z,COURT_RING)||inside(x,z,POOL_CUT)||revillaGround.height(x,z)!==null;
@@ -605,16 +606,19 @@ export async function makeWorld(scene,terrainData,buildingData,mapData,orthoText
   for(const [[a,b],[c,d]] of revillaGround.perimeter){
    edgeBetween([a,revillaGround.floor,b],[c,revillaGround.floor,d],groundBeforeEntries);
   }
+  const stone=new THREE.Color(0xbdb6a4);
+  for(const corners of revillaGround.stairTops){
+   for(const face of [[0,1,2],[0,2,3]])surface(upper,face.map(i=>corners[i]),stone);
+  }
+  for(const [a,b,left,right] of revillaGround.stairFaces)faceBetween(a,b,left,right);
   if(revillaGround.terrace){
    const {corners,point,bounds:{left,right,front}}=revillaGround.terrace;
-   const stone=new THREE.Color(0xbdb6a4);
    for(const triangle of [[0,1,2],[0,2,3]])surface(upper,triangle.map(i=>corners[i]),stone);
-   edgeBetween(point(left,front),point(right,front),()=>revillaGround.floor);
    for(const [[a,b],[c,d]] of [[[left,0],[left,front]],[[right,front],[right,0]],[[right,0],[left,0]]]){
     edgeBetween(point(a,b),point(c,d),groundBeforeEntries);
    }
   }
-  for(const [data,key,name] of [[lower,'broomConcrete','Plaza baja'],[upper,'ashlar','Terraza'],[risers,'ashlar','Escalón']]){
+  for(const [data,key,name] of [[lower,'broomConcrete','Plaza baja'],[upper,'ashlar','Terraza'],[risers,'ashlar','Escaleras y bordes']]){
    const material=new THREE.MeshStandardMaterial({map:surfaceTexture(key),vertexColors:true,roughness:1,side:THREE.DoubleSide});
    material.userData.snowKind='street';
    const mesh=meshBatch(scene,data,material);

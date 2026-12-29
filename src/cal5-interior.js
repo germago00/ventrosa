@@ -34,16 +34,16 @@ export function createCal5Interior(scene,env,{move,toggle,notify,story,buyHouse}
  function slab(y,x1,x2,z1,z2,color){
   if(x2>x1&&z2>z1)box((x1+x2)/2,y-.085,(z1+z2)/2,x2-x1,.17,z2-z1,color);
  }
- const core={left:-.14,right:2.59,back:hallEnd-4.12,front:hallEnd,width:.96};
- const {left,right,back,front,width}=core,upperBack=-15.80;
- const arrivalZ=front-width/2,turnZ=back+1.55;
- const arrival=[left,left+width,front-width,front];
- const upperLane={x1:left,x2:right,z1:back+.08,z2:back+1.05,axis:'x',direction:1,count:15};
+ const core={left:-1.44,right:1.55,back:hallEnd-4.12,front:hallEnd,width:.98};
+ const {left,right,back,front,width}=core,upperBack=-16.72;
+ const arrivalZ=back+width/2;
+ const arrival=[right-width,right,back,back+width];
+ const upperLane={x1:left,x2:right,z1:front-width,z2:front,axis:'x',direction:-1,count:15};
  const flights=[
-  {x1:left,x2:left+width,z1:back,z2:turnZ,axis:'z',direction:1,count:4},
-  {x1:left+width,x2:right-width,z1:turnZ,z2:turnZ+width,axis:'x',direction:1,count:3},
-  {x1:right-width,x2:right,z1:turnZ+width,z2:front-width,axis:'z',direction:1,count:3},
-  {x1:left+width,x2:right-width,z1:front-width,z2:front,axis:'x',direction:-1,count:3},
+  {x1:right-width,x2:right,z1:front-1.11,z2:front,axis:'z',direction:-1,count:3},
+  {x1:left+width,x2:right-width,z1:front-1.11-width,z2:front-1.11,axis:'x',direction:-1,count:3},
+  {x1:left,x2:left+width,z1:back+width,z2:front-1.11,axis:'z',direction:-1,count:5},
+  {x1:left+width,x2:right-width,z1:back,z2:back+width,axis:'x',direction:1,count:3},
  ];
  const stairSurfaces=[];
  function walkable({x1,x2,z1,z2},startY,endY,axis='z',direction=1){
@@ -97,12 +97,12 @@ export function createCal5Interior(scene,env,{move,toggle,notify,story,buyHouse}
  floorWithOpening(levels[2],left,right,upperLane.z1,upperLane.z2);
  railX(left,right,upperLane.z1,levels[2]);
  railX(left,right,upperLane.z2,levels[2]);
- railZ(left,upperLane.z1,upperLane.z2,levels[2]);
+ railZ(right,upperLane.z1,upperLane.z2,levels[2]);
  stairLanding(levels[1],[left,right,upperLane.z1,upperLane.z2]);
  const corners=[
-  [left,left+width,turnZ,turnZ+width],
-  [right-width,right,turnZ,turnZ+width],
-  [right-width,right,front-width,front],
+  [right-width,right,front-1.11-width,front-1.11],
+  [left,left+width,front-1.11-width,front-1.11],
+  [left,left+width,back,back+width],
  ];
  function buildFlights(route,minY,maxY,landings=[]){
   const stepCount=route.reduce((total,flight)=>total+flight.count,0);
@@ -135,22 +135,15 @@ export function createCal5Interior(scene,env,{move,toggle,notify,story,buyHouse}
   box((a+b)/2,2.08,z,width,.064,.19,tint.trim,false);
  };
  const woodDoorRight=half-.085;
- const stairPassLeft=left-1.10;
- wallAlongX(front,left,right);
- frame(front,stairPassLeft,left);
- wallAlongZ(stairPassLeft,back-.98,front,partitionHeight,tint.brick);
- wallAlongX(back-.98,stairPassLeft,left+width,partitionHeight,tint.brick);
-
+ wallAlongX(front,left,right-width);
+ frame(front,right-width,right);
  frame(front,right,woodDoorRight);
  wallAlongZ(right,back,front);
- wallAlongX(back,left+width,right,partitionHeight,tint.brick);
- frame(back,left,left+width);
+ wallAlongX(back,left,right,partitionHeight,tint.brick);
  // The passage sits halfway along the shared wall. Outside, the two doors
  // still line up with the facade, with the wide door closing the store.
  wallAlongZ(left,woodEnd,openingBack,partitionHeight,tint.brick);
- wallAlongZ(left,openingFront,back-.98,partitionHeight,tint.brick);
- wallAlongZ(left,back,front,partitionHeight,tint.brick);
- wallAlongZ(stairPassLeft,front,frontWall,partitionHeight,tint.brick);
+ wallAlongZ(left,openingFront,frontWall,partitionHeight,tint.brick);
  box(left,(2.08+partitionHeight)/2,storeDoorCenter,partition,partitionHeight-2.08,openingDepth,tint.brick);
  for(const z of [openingBack+.028,openingFront-.028])box(left,1.05,z,.19,2.10,.056,tint.trim,false);
  box(left,2.08,storeDoorCenter,.19,.064,openingDepth,tint.trim,false);
@@ -259,8 +252,8 @@ export function createCal5Interior(scene,env,{move,toggle,notify,story,buyHouse}
        if(calX>${left.toFixed(3)}&&calZ>${(woodEnd-.06).toFixed(3)}&&calY<${(partitionHeight+.03).toFixed(3)})discard;
        if(calZ>${(upperBack-.06).toFixed(3)}&&calY<7.63)discard;
       }
-      if(calY>3.80&&calY<4.83&&calZ<-15.69&&calZ>-18.7&&(abs(calX+1.86)<.46||abs(calX-1.88)<.46))discard;
-      if(calX<-3.64&&calX>-4.75&&abs(calZ+4.06)<.60&&calY>2.81&&calY<4.93)discard;
+      if(calY>3.80&&calY<4.83&&calZ<-16.59&&calZ>-18.90&&(abs(calX+1.86)<.46||abs(calX-1.88)<.46))discard;
+      if(calX<-3.64&&calX>-7.25&&abs(calZ+4.06)<.60&&calY>2.81&&calY<4.93)discard;
       if(abs(calZ)<.27&&(${windows.map(window=>`(abs(calX-(${window.x.toFixed(5)}))<${(window.width-.025).toFixed(3)}&&abs(calY-${window.y.toFixed(3)})<${(window.height-.025).toFixed(3)})`).join('||')}))discard;
      }`);
     };

@@ -8,14 +8,15 @@ export function createCal5Plan(){
   const saved=edits[id],value=(name)=>Number.isFinite(saved?.[name])?Math.max(-25,Math.min(25,saved[name])):0;
   let dx=axis==='z'?0:value('dx'),dz=axis==='x'?0:value('dz');
   if(bounds){if(axis==='x')dx=Math.max(bounds[0],Math.min(bounds[1],dx));else dz=Math.max(bounds[0],Math.min(bounds[1],dz));}
-  const rotation=label==='Puerta'||label==='Pared'?0:value('rotation');
-  const length=label==='Pared'&&Number.isFinite(saved?.length)?Math.max(.35,Math.min(25,saved.length)):null;
-  if(enabled)items.set(id,{id,label,x,z,w,d,y,axis,bounds,dx,dz,rotation,length});
-  return [dx,dz,rotation,length];
+  const rotation=['Puerta','Pared','Escalera'].includes(label)?0:value('rotation');
+  const size=name=>Number.isFinite(saved?.[name])?Math.max(.08,Math.min(25,saved[name])):null;
+  const length=size('length'),width=size('width'),removed=saved?.removed===true&&label==='Pared';
+  if(enabled)items.set(id,{id,label,x,z,w,d,y,axis,bounds,dx,dz,rotation,length,width,removed});
+  return [dx,dz,rotation,length,width,removed];
  }
  function open(){
   if(!enabled)return;
   showCal5Plan(items,edits,key);
  }
- return {enabled,register,open};
+ return {enabled,register,open,added:enabled?Object.entries(edits).filter(([id,o])=>id.startsWith('nueva-')&&o?.added).slice(0,100):[]};
 }

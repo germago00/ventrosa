@@ -3,16 +3,20 @@ export function showCal5Plan(items,initial,key){
  const changes=structuredClone(initial),dialog=document.createElement('dialog');
  dialog.id='cal5-editor';
  dialog.style.cssText='width:min(920px,94vw);max-height:92vh;padding:18px;border:1px solid #9fa48c;border-radius:12px;background:#faf6eb;color:#254437';
- dialog.innerHTML='<h2 style="margin:0 0 8px">Plano · Casa la Cal 5</h2><p>Arrastra una pieza. Las puertas se deslizan por su pared. Guarda para cargar el plano en el juego local.</p><div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px"><select aria-label="Planta"><option value="1">Primera planta</option><option value="0">Planta baja</option><option value="2">Segunda planta</option></select><button data-act="turn">Girar 90°</button><label>Largo (m) <input data-length type="number" min=".35" max="25" step=".05" style="width:5em"></label><button data-act="export">Exportar JSON</button><button data-act="reset">Restaurar pieza</button><button data-act="save">Guardar y probar</button><button data-act="close">Cerrar</button></div><canvas aria-label="Plano editable" width="860" height="500" style="display:block;width:100%;height:auto;background:#ede9db;touch-action:none"></canvas><p role="status">Selecciona una pieza. Verde: puerta · Gris: pared · Marrón: mueble.</p>';
+ dialog.innerHTML='<h2 style="margin:0 0 8px">Plano · Casa la Cal 5</h2><p>Arrastra una pieza. Las puertas se deslizan por su pared. Guarda para cargar el plano en el juego local.</p><div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px"><select aria-label="Planta"><option value="1">Primera planta</option><option value="0">Planta baja</option><option value="2">Segunda planta</option></select><button data-act="turn">Girar 90°</button><label>Largo (m) <input data-length type="number" min=".35" max="25" step=".05" style="width:5em"></label><label>Ancho (m) <input data-width type="number" min=".08" max="25" step=".05" style="width:5em"></label><button data-act="add">Añadir pared</button><button data-act="remove">Quitar pared</button><button data-act="export">Exportar JSON</button><button data-act="reset">Restaurar pieza</button><button data-act="restore">Recuperar paredes quitadas</button><button data-act="save">Guardar y probar</button><button data-act="close">Cerrar</button></div><canvas aria-label="Plano editable" width="860" height="500" style="display:block;width:100%;height:auto;background:#ede9db;touch-action:none"></canvas><p role="status">Selecciona una pieza. Verde: puerta · Gris: pared · Marrón: mueble.</p>';
  document.body.append(dialog);
  const canvas=dialog.querySelector('canvas'),ctx=canvas.getContext('2d'),status=dialog.querySelector('[role=status]'),floor=dialog.querySelector('select');
  const lengthInput=dialog.querySelector('[data-length]'),turn=dialog.querySelector('[data-act=turn]');
+ const widthInput=dialog.querySelector('[data-width]'),remove=dialog.querySelector('[data-act=remove]');
  let selected=null,drag=null,rects=[],scale=1,ox=0,oz=0;
  function draw(){
   turn.disabled=!selected||selected.label==='Puerta'||selected.label==='Pared';
-  lengthInput.disabled=selected?.label!=='Pared';
+  lengthInput.disabled=!selected||!['Pared','Escalera'].includes(selected.label);
+  widthInput.disabled=lengthInput.disabled;
+  remove.disabled=selected?.label!=='Pared';
+  widthInput.value=widthInput.disabled?'':changes[selected.id]?.width??selected.width??Math.min(selected.w,selected.d).toFixed(2);
   lengthInput.value=lengthInput.disabled?'':changes[selected.id]?.length??selected.length??Math.max(selected.w,selected.d).toFixed(2);
-  const list=[...items.values()].filter(item=>Number(floor.value)===(item.y<2.84?0:item.y<5.48?1:2));
+  const list=[...items.values()].filter(item=>!changes[item.id]?.removed&&Number(floor.value)===(item.y<2.84?0:item.y<5.48?1:2));
   ctx.clearRect(0,0,canvas.width,canvas.height);
   if(!list.length){ctx.fillStyle='#254437';ctx.fillText('No hay piezas editables en esta planta.',24,28);rects=[];return;}
   const minX=Math.min(...list.map(o=>o.x-o.w/2))-1,maxX=Math.max(...list.map(o=>o.x+o.w/2))+1;
@@ -22,11 +26,13 @@ export function showCal5Plan(items,initial,key){
   rects=list.sort((a,b)=>Number(a.label==='Puerta')-Number(b.label==='Puerta')).map(o=>{
    const edit=changes[o.id]??{},dx=edit.dx??o.dx,dz=edit.dz??o.dz,rotation=edit.rotation??o.rotation;
    const length=edit.length??o.length;
-   const w=Math.max(7,(length!=null&&o.w>=o.d?length:o.w)*scale);
-   const h=Math.max(7,(length!=null&&o.d>o.w?length:o.d)*scale);
+   const width=edit.width??o.width;
+   const alongX=o.label==='Escalera'?o.id==='p1-escalera':o.w>=o.d;
+   const w=Math.max(7,((alongX?length:width)??o.w)*scale);
+   const h=Math.max(7,((alongX?width:length)??o.d)*scale);
    const x=ox+(o.x+dx)*scale,z=oz+(o.z+dz)*scale;
    ctx.save();ctx.translate(x,z);ctx.rotate(-rotation);
-   ctx.fillStyle=o===selected?'#c16b38':o.label==='Puerta'?'#478269':o.label==='Pared'?'#60635b':'#aa8b64';
+   ctx.fillStyle=o===selected?'#c16b38':o.label==='Puerta'?'#478269':o.label==='Escalera'?'#4b7295':o.label==='Pared'?'#60635b':'#aa8b64';
    ctx.fillRect(-w/2,-h/2,w,h);ctx.strokeStyle='#faf6eb';ctx.strokeRect(-w/2,-h/2,w,h);ctx.restore();
    return {o,x,z,w,h,rotation};
   });
@@ -49,7 +55,7 @@ export function showCal5Plan(items,initial,key){
   draw();
  };
  canvas.onpointermove=e=>{
-  if(!drag||!selected)return;
+  if(!drag||!selected||selected.axis==='fixed')return;
   const [x,z]=pointer(e),snap=n=>Math.max(-25,Math.min(25,Math.round(n*20)/20));
   let dx=selected.axis==='z'?0:snap(drag.dx+(x-drag.x)/scale);
   let dz=selected.axis==='x'?0:snap(drag.dz+(z-drag.z)/scale);
@@ -61,7 +67,8 @@ export function showCal5Plan(items,initial,key){
  };
  canvas.onpointerup=canvas.onpointercancel=()=>{drag=null;};
  floor.onchange=()=>{selected=null;draw();};
- dialog.querySelector('[data-act=reset]').onclick=()=>{if(selected){changes[selected.id]={dx:0,dz:0,rotation:0,length:null};draw();}};
+ dialog.querySelector('[data-act=reset]').onclick=()=>{if(selected){changes[selected.id]={...changes[selected.id],dx:0,dz:0,rotation:0,length:null,width:null,removed:false};draw();}};
+ dialog.querySelector('[data-act=restore]').onclick=()=>{for(const edit of Object.values(changes))if(edit?.removed)edit.removed=false;draw();};
  turn.onclick=()=>{
   if(turn.disabled)return;
   const edit=changes[selected.id]??{};
@@ -72,6 +79,22 @@ export function showCal5Plan(items,initial,key){
   if(lengthInput.disabled||!lengthInput.value)return;
   changes[selected.id]={...changes[selected.id],length:Math.max(.35,Math.min(25,Number(lengthInput.value)))};
   draw();
+ };
+ widthInput.onchange=()=>{
+  if(widthInput.disabled||!widthInput.value)return;
+  changes[selected.id]={...changes[selected.id],width:Number(widthInput.value)};
+  draw();
+ };
+ remove.onclick=()=>{
+  if(remove.disabled)return;
+  changes[selected.id]={...changes[selected.id],removed:true};
+  selected=null;draw();
+ };
+ dialog.querySelector('[data-act=add]').onclick=()=>{
+  const id='nueva-'+crypto.randomUUID(),level=Number(floor.value),x=(canvas.width/2-ox)/scale,z=(canvas.height/2-oz)/scale;
+  changes[id]={added:true,floor:level,x,z,length:2,width:.12};
+  selected={id,label:'Pared',x,z,w:2,d:.12,y:[1.1,3.94,6.58][level],dx:0,dz:0,rotation:0};
+  items.set(id,selected);draw();
  };
  dialog.querySelector('[data-act=export]').onclick=()=>{
   const path=URL.createObjectURL(new Blob([JSON.stringify({house:'Casa la Cal 5',schema:1,edits:changes},null,2)],{type:'application/json'}));

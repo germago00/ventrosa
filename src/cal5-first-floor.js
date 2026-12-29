@@ -1,27 +1,33 @@
-export function furnishCal5({box,y,ceiling,half,frontWall,upperBack,core,doorX,tint,addLight}){
- const {left,right,front,back,width}=core,wallHeight=ceiling-y-.17;
+export function furnishCal5({box,y,ceiling,half,frontWall,upperBack,core,arrivalZ,upperLane,doorX,tint,addLight}){
+ const {left,right,front,back}=core,wallHeight=ceiling-y-.17;
  const item=(x,h,z,w,height,d,color,solid=true)=>box(x,y+h,z,w,height,d,color,solid);
- function wall(axis,at,start,end,door){
+ function wall(axis,at,start,end,...doors){
   const panel=(a,b,h=wallHeight,base=0)=>axis==='x'
    ?item((a+b)/2,base+h/2,at,b-a,h,.12,tint.plaster)
    :item(at,base+h/2,(a+b)/2,.12,h,b-a,tint.plaster);
-  if(!door){panel(start,end);return;}
-  const [center,span]=door,a=center-span/2,b=center+span/2;
-  panel(start,a);panel(b,end);panel(a,b,wallHeight-2.08,2.08);
-  for(const end of [a,b]){
-   if(axis==='x')item(end,1.04,at,.055,2.08,.15,tint.trim,false);
-   else item(at,1.04,end,.15,2.08,.055,tint.trim,false);
+  let cursor=start;
+  for(const [center,span] of doors.sort((a,b)=>a[0]-b[0])){
+   const a=center-span/2,b=center+span/2;
+   panel(cursor,a);panel(a,b,wallHeight-2.08,2.08);
+   for(const jamb of [a,b]){
+    if(axis==='x')item(jamb,1.04,at,.055,2.08,.15,tint.trim,false);
+    else item(at,1.04,jamb,.15,2.08,.055,tint.trim,false);
+   }
+   cursor=b;
   }
+  panel(cursor,end);
  }
  const wx=(...args)=>wall('x',...args),wz=(...args)=>wall('z',...args);
- const bedrooms=-3.85,kitchen=-9.92,landingZ=front-width/2,divider=right-width;
+ const bedrooms=-3.85,kitchen=-9.92,upperDoor=(upperLane.z1+upperLane.z2)/2;
  wx(bedrooms,-half,0,[-1.85,.96]);wx(bedrooms,0,half,[1.70,.98]);wz(0,bedrooms,frontWall);
  wx(kitchen,-half,0,[-1.85,.98]);wx(kitchen,0,half,[1.72,.98]);wz(0,upperBack,kitchen);
- // The lower flight opens sideways into the living room. A wall closes off
- // its landing from the upper flight, which has its own entrance from the hall.
- wz(left,back,front);wz(right,back,front,[landingZ,.90]);wx(back,left,right);
- wz(divider,front-width,front);
- wx(front,left,right,[divider-.43,.80]);
+ // Both doors face the open living room and its hall on the west side.
+ wz(left,back,front,[arrivalZ,.87],[upperDoor,.85]);
+ wz(right,back,front);
+ wx(back,left,right);
+ wx(front,left,right);
+ const upperWall=(z)=>box((left+right)/2,(y+ceiling)/2,z,right-left,ceiling-y,.12,tint.plaster);
+ upperWall(upperLane.z1);upperWall(upperLane.z2);
  wx(-5.13,-half,-2.30);wx(-7.20,-half,-2.30);
  wz(-2.30,-7.20,-5.13,[-6.13,.91]);
  wx(-8.72,-half,-2.30);wx(-9.72,-half,-2.30);wz(-2.30,-9.72,-8.72,[-9.22,.84]);
@@ -59,7 +65,7 @@ export function furnishCal5({box,y,ceiling,half,frontWall,upperBack,core,doorX,t
  bed(-2.87,-1.51,1.39,0x77836d);bed(.72,-1.54,.91,0x71879a);
  for(const h of [.30,.72,1.14,1.56,1.98])item(3.43,h,-1.32,.42,.055,1.22,tint.wood);
  for(const z of [-1.94,-.70])item(3.43,1.02,z,.42,2.04,.054,tint.trim);
- chair(-2.92,-4.65,0x84634f,-1);chair(-.64,-4.62,0x84634f,-1);
+ chair(-3.02,-4.72,0x84634f,-1);chair(-1.12,-4.62,0x84634f,-1);
  item(-3.39,.30,-6.12,.57,.53,1.25,0xe7e2d5);
  item(-3.39,.574,-6.12,.45,.025,1.02,0xbcc9c5,false);
  sink(-2.88,-5.51,.51);sink(-2.69,-9.43,.45);

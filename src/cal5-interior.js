@@ -36,14 +36,14 @@ export function createCal5Interior(scene,env,{move,toggle,notify,story,buyHouse}
  }
  const core={left:-.14,right:2.59,back:hallEnd-4.12,front:hallEnd,width:.96};
  const {left,right,back,front,width}=core,upperBack=-12.85;
- const landing=[right-width,right,front-width,front];
- // Enter at the front right. The first flight runs left across the front,
- // then the route turns around three landings before reaching the next floor.
+ const arrivalZ=front-width/2,turnZ=back+1.55;
+ const arrival=[left,left+width,front-width,front];
+ const upperLane={x1:left,x2:right,z1:back+.08,z2:back+1.05,axis:'x',direction:1,count:15};
  const flights=[
+  {x1:left,x2:left+width,z1:back,z2:turnZ,axis:'z',direction:1,count:4},
+  {x1:left+width,x2:right-width,z1:turnZ,z2:turnZ+width,axis:'x',direction:1,count:3},
+  {x1:right-width,x2:right,z1:turnZ+width,z2:front-width,axis:'z',direction:1,count:3},
   {x1:left+width,x2:right-width,z1:front-width,z2:front,axis:'x',direction:-1,count:3},
-  {x1:left,x2:left+width,z1:back+width,z2:front-width,axis:'z',direction:-1,count:5},
-  {x1:left+width,x2:right-width,z1:back,z2:back+width,axis:'x',direction:1,count:3},
-  {x1:right-width,x2:right,z1:back+width,z2:front-width,axis:'z',direction:1,count:5},
  ];
  const stairSurfaces=[];
  function walkable({x1,x2,z1,z2},startY,endY,axis='z',direction=1){
@@ -85,48 +85,46 @@ export function createCal5Interior(scene,env,{move,toggle,notify,story,buyHouse}
  slab(ceiling,-half,half,upperBack,frontWall,tint.plaster);
  slab(partitionHeight,-half,half,rearWall,upperBack,tint.stone);
  slab(partitionHeight,left,half,woodEnd,rearWall,tint.stone);
- for(const y of levels.slice(1)){
-  slab(y,-half,left,upperBack,frontWall,tint.wood);
-  slab(y,right,half,upperBack,frontWall,tint.wood);
-  slab(y,left,right,upperBack,back,tint.wood);
-  slab(y,left,right,front,frontWall,tint.wood);
-  stairLanding(y,landing);
-  if(y!==partitionHeight)railZ(left,back,front,y);
-  if(y!==partitionHeight)railZ(right,back,front-width,y);
-  if(y!==partitionHeight)railX(left,right,back,y);
-  if(y!==partitionHeight)railX(left,right-width,front,y);
+ function floorWithOpening(y,x1,x2,z1,z2){
+  slab(y,-half,x1,upperBack,frontWall,tint.wood);
+  slab(y,x2,half,upperBack,frontWall,tint.wood);
+  slab(y,x1,x2,upperBack,z1,tint.wood);
+  slab(y,x1,x2,z2,frontWall,tint.wood);
  }
- const stepCount=flights.reduce((count,flight)=>count+flight.count,0);
+ floorWithOpening(levels[1],left,right,back,front);
+ stairLanding(levels[1],arrival);
+ // Separate vestibule and floor opening for the second staircase.
+ floorWithOpening(levels[2],left,right,upperLane.z1,upperLane.z2);
+ railX(left,right,upperLane.z1,levels[2]);
+ railX(left,right,upperLane.z2,levels[2]);
+ railZ(left,upperLane.z1,upperLane.z2,levels[2]);
+ stairLanding(levels[1],[left,right,upperLane.z1,upperLane.z2]);
  const corners=[
-  [left,left+width,front-width,front],
-  [left,left+width,back,back+width],
-  [right-width,right,back,back+width],
+  [left,left+width,turnZ,turnZ+width],
+  [right-width,right,turnZ,turnZ+width],
+  [right-width,right,front-width,front],
  ];
- for(let floor=0;floor<levels.length-1;floor++){
-  const rise=(levels[floor+1]-levels[floor])/stepCount;
-  let y=levels[floor];
-  for(const [index,flight] of flights.entries()){
+ function buildFlights(route,minY,maxY,landings=[]){
+  const stepCount=route.reduce((total,flight)=>total+flight.count,0);
+  const rise=(maxY-minY)/stepCount;
+  let y=minY;
+  for(const [index,flight] of route.entries()){
    const {x1,x2,z1,z2,axis,direction,count}=flight;
    const alongX=axis==='x',min=alongX?x1:z1,max=alongX?x2:z2;
    walkable(flight,y,y+rise*count,axis,direction);
    for(let i=0;i<count;i++){
     const a=THREE.MathUtils.lerp(min,max,(direction>0?i:count-i-1)/count);
-    const b=a+(max-min)/count,top=y+rise*(i+1);
-    // Closed wooden treads follow the incline. The continuous collision
-    // surface underneath lets the capsule climb each flight at walking speed.
-    const bottom=y-.15;
+    const b=a+(max-min)/count,top=y+rise*(i+1),bottom=y-.15;
     if(alongX)box((a+b)/2,(top+bottom)/2,(z1+z2)/2,b-a,top-bottom,z2-z1,tint.wood,false);
     else box((x1+x2)/2,(top+bottom)/2,(a+b)/2,x2-x1,top-bottom,b-a,tint.wood,false);
-    if(index===0)railX(a,b,front-width,top);
-    if(index===1)railZ(left+width,a,b,top);
-    if(index===2)railX(a,b,back+width,top);
-    if(index===3)railZ(right-width,a,b,top);
    }
    y+=rise*count;
-   if(corners[index])stairLanding(y,corners[index]);
+   if(landings[index])stairLanding(y,landings[index]);
   }
  }
- const partition=.12,openingDepth=1.18,storeDoorCenter=(rearWall+frontWall)/2;
+ buildFlights(flights,0,levels[1],corners);
+ buildFlights([upperLane],levels[1],levels[2]);
+ const partition=.12,openingDepth=1.18,storeDoorCenter=(woodEnd+back)/2;
  const openingBack=storeDoorCenter-openingDepth/2,openingFront=storeDoorCenter+openingDepth/2;
  const wallAlongZ=(x,a,b,h=partitionHeight,color=tint.plaster)=>box(x,h/2,(a+b)/2,partition,h,b-a,color);
  const wallAlongX=(z,a,b,h=partitionHeight,color=tint.plaster)=>box((a+b)/2,h/2,z,b-a,h,partition,color);
@@ -136,17 +134,17 @@ export function createCal5Interior(scene,env,{move,toggle,notify,story,buyHouse}
   for(const x of [a+.028,b-.028])box(x,1.05,z,.056,2.10,.19,tint.trim,false);
   box((a+b)/2,2.08,z,width,.064,.19,tint.trim,false);
  };
- const stairDoorLeft=right-width-.06,stairDoorRight=right,woodDoorRight=half-.085;
- wallAlongX(front,left,stairDoorLeft);
- frame(front,stairDoorLeft,stairDoorRight);
+ const woodDoorRight=half-.085;
+ wallAlongX(front,left,right);
  frame(front,right,woodDoorRight);
  wallAlongZ(right,back,front);
- wallAlongX(back,left,right,partitionHeight,tint.brick);
+ wallAlongX(back,left+width,right,partitionHeight,tint.brick);
+ frame(back,left,left+width);
  // The passage sits halfway along the shared wall. Outside, the two doors
  // still line up with the facade, with the wide door closing the store.
  wallAlongZ(left,woodEnd,openingBack,partitionHeight,tint.brick);
  wallAlongZ(left,openingFront,frontWall,partitionHeight,tint.brick);
- box(left,2.3,storeDoorCenter,partition,.44,openingDepth,tint.brick);
+ box(left,(2.08+partitionHeight)/2,storeDoorCenter,partition,partitionHeight-2.08,openingDepth,tint.brick);
  for(const z of [openingBack+.028,openingFront-.028])box(left,1.05,z,.19,2.10,.056,tint.trim,false);
  box(left,2.08,storeDoorCenter,.19,.064,openingDepth,tint.trim,false);
  wallAlongX(woodEnd,left,half,partitionHeight,tint.brick);
@@ -219,7 +217,7 @@ export function createCal5Interior(scene,env,{move,toggle,notify,story,buyHouse}
    }
   }
  }
- furnishCal5({box,y:partitionHeight,ceiling:levels[2],half,frontWall,upperBack,core,doorX,tint,addLight(x,y,z){
+ furnishCal5({box,y:partitionHeight,ceiling:levels[2],half,frontWall,upperBack,core,arrivalZ,upperLane,doorX,tint,addLight(x,y,z){
   const light=new THREE.PointLight(0xffe2b9,10,5.3,1.8);
   light.position.set(x,y,z);root.add(light);
  }});
@@ -279,7 +277,7 @@ export function createCal5Interior(scene,env,{move,toggle,notify,story,buyHouse}
    new Uint32Array(stairMesh.faces),env.RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES);
   const stairs=env.world.createCollider(incline);
   solids.push(stairs);handles.add(stairs.handle);
-  move({...entry,heading:angle+Math.PI});notify('Casa la Cal 5 · Escaleras de frente y leñero a la derecha. E en la puerta pequeña para salir.');
+  move({...entry,heading:angle+Math.PI});notify('Casa la Cal 5 · Leñero a la derecha y escalera al fondo. E en la puerta pequeña para salir.');
  }
  function leave(reposition=true){
   if(!inside)return;

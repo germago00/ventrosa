@@ -67,10 +67,11 @@ export function createCal5Interior(scene,env,{move,toggle,notify,story,buyHouse}
  const upperWidth=THREE.MathUtils.clamp(upperSize[4]??.98,.86,1.28);
  const upperLength=THREE.MathUtils.clamp(upperSize[3]??right-left,2.55,right-left);
  const upperLane={x1:right-upperLength,x2:right,z1:front-upperWidth,z2:front,axis:'x',direction:-1,count:15};
+ const firstTurn=front-1.11,turnBack=firstTurn-width;
  const flights=[
-  {x1:right-width,x2:right,z1:front-1.11,z2:front,axis:'z',direction:-1,count:3},
-  {x1:left+width,x2:right-width,z1:front-1.11-width,z2:front-1.11,axis:'x',direction:-1,count:3},
-  {x1:left,x2:left+width,z1:back+width,z2:front-1.11,axis:'z',direction:-1,count:5},
+  {x1:right-width,x2:right,z1:firstTurn,z2:front,axis:'z',direction:-1,count:3},
+  {x1:left+width,x2:right-width,z1:turnBack,z2:firstTurn,axis:'x',direction:-1,count:3},
+  {x1:left,x2:left+width,z1:back+width,z2:turnBack,axis:'z',direction:-1,count:5},
   {x1:left+width,x2:right-width,z1:back,z2:back+width,axis:'x',direction:1,count:3},
  ];
  const stairSurfaces=[];
@@ -95,9 +96,9 @@ export function createCal5Interior(scene,env,{move,toggle,notify,story,buyHouse}
  }
  const landingRect=([x1,x2,z1,z2])=>({x1,x2,z1,z2});
  const stairLanding=(y,rect)=>{
-  slab(y,...rect,tint.wood);
-  const surface=landingRect(rect);
-  stairSurfaces.push({...surface,at:()=>y});
+  const [x1,x2,z1,z2]=rect;
+  box((x1+x2)/2,y-.085,(z1+z2)/2,x2-x1,.17,z2-z1,tint.wood,false);
+  walkable(landingRect(rect),y,y);
  };
  const railHeight=.83;
  const railX=(x1,x2,z,y)=>{
@@ -128,8 +129,8 @@ export function createCal5Interior(scene,env,{move,toggle,notify,story,buyHouse}
  railZ(right,upperLane.z1,upperLane.z2,levels[2]);
  stairLanding(levels[1],[upperLane.x1,right,upperLane.z1,upperLane.z2]);
  const corners=[
-  [right-width,right,front-1.11-width,front-1.11],
-  [left,left+width,front-1.11-width,front-1.11],
+  [right-width,right,turnBack,firstTurn],
+  [left,left+width,turnBack,firstTurn],
   [left,left+width,back,back+width],
  ];
  function buildFlights(route,minY,maxY,landings=[]){
@@ -178,12 +179,12 @@ export function createCal5Interior(scene,env,{move,toggle,notify,story,buyHouse}
  wallAlongX(front,woodDoorEnd,half);
  wallAlongZ(right,back,front);
  wallAlongX(back,left,right,partitionHeight,tint.brick);
- const coreVoidFront=front-1.16-width,coreVoidBack=back+width;
+ const coreVoidFront=turnBack-.10,coreVoidBack=back+width;
  box((left+width+right)/2,partitionHeight/2,(coreVoidFront+coreVoidBack)/2,
   right-left-width,partitionHeight,coreVoidFront-coreVoidBack,tint.plaster);
  // This closes the side of the first flight along its approach.
  const entryWallX=right-width-.06;
- wallAlongZ(entryWallX,front-1.11,front);
+ wallAlongZ(entryWallX,firstTurn+.13,front);
  // The passage sits halfway along the shared wall. Outside, the two doors
  // still line up with the facade, with the wide door closing the store.
  wallAlongZ(left,woodEnd,openingBack,partitionHeight,tint.brick);

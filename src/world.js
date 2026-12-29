@@ -9,6 +9,8 @@ import {addAsphaltWear} from './asphalt-wear.js';
 import {finishTerrain,finishSurface,foliageMaterial,leafCrownGeometry,addGroundPlants} from './visual-finish.js';
 import {cutIndex} from './cut-index.js';
 import {makeRevillaGround} from './revilla-ground.js';
+import {solidFence} from './fence-collision.js';
+import {mergeParts,partBox} from './geometry-kit.js';
 import {isLlanoPaving,municipalJoints} from './survey-surfaces.js';
 import {makeRuralState,CLOCK_LINK} from './rural-details.js';
 import {ROUTE_FACADES} from './route-facades.js';
@@ -624,9 +626,62 @@ export async function makeWorld(scene,terrainData,buildingData,mapData,orthoText
     if(i===count-1)faceBetween(b.inner,b.outer,revillaGround.floor,b.street,curbs);
    }
   }
-  for(const {corners} of revillaGround.ramps){
-   for(const face of [[0,1,2],[0,2,3]])surface(ramps,face.map(i=>corners[i]),new THREE.Color(0xbab1a0));
-   for(const [a,b] of [[corners[0],corners[3]],[corners[1],corners[2]]])edgeBetween(a,b,groundBeforeEntries);
+  const paverTone=new THREE.Color(0xbab1a0),railParts=[];
+  function railBetween(a,b,width,height){
+   const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2];
+   const horizontal=Math.hypot(dx,dz),angle=Math.atan2(-dz,dx),slope=Math.atan2(dy,horizontal);
+   const rotation=new THREE.Euler().setFromQuaternion(new THREE.Quaternion()
+    .setFromEuler(new THREE.Euler(0,angle,slope,'YXZ')));
+   railParts.push(partBox(a.map((value,i)=>(value+b[i])/2),[Math.hypot(horizontal,dy),height,width],0x383c34,
+    [rotation.x,rotation.y,rotation.z]));
+  }
+  for(const {decks,curbs:rampCurbs,point,outward} of revillaGround.ramps){
+   for(const corners of decks){
+    for(const face of [[0,1,2],[0,2,3]])surface(ramps,face.map(i=>corners[i]),paverTone);
+   }
+   for(const {from,to,offset,side,fenced} of rampCurbs){
+    const curbAt=distance=>{
+     const base=point(distance,offset),adjacent=[base[0]+outward[0]*side*curbWidth,0,base[2]+outward[1]*side*curbWidth];
+     adjacent[1]=side<0?revillaGround.floor:groundBeforeEntries(adjacent[0],adjacent[2]);
+     const y=Math.max(base[1],adjacent[1])+.065;
+     return {base,adjacent,inside:[base[0],y,base[2]],outside:[adjacent[0],y,adjacent[2]]};
+    };
+    const count=Math.ceil((to-from)/.35);
+    const sample=i=>curbAt(THREE.MathUtils.lerp(from,to,i/count));
+    for(let i=0;i<count;i++){
+     const a=sample(i),b=sample(i+1);
+     surface(curbs,[a.inside,b.inside,b.outside],curbStone);
+     surface(curbs,[a.inside,b.outside,a.outside],curbStone);
+     faceBetween(a.inside,b.inside,a.base[1],b.base[1],curbs);
+     faceBetween(b.outside,a.outside,b.adjacent[1],a.adjacent[1],curbs);
+     if(i===0)faceBetween(a.outside,a.inside,a.adjacent[1],a.base[1],curbs);
+     if(i===count-1)faceBetween(b.inside,b.outside,b.base[1],b.adjacent[1],curbs);
+    }
+    if(fenced){
+     const first=from+.18,last=Math.min(to-.24,first+2.55),height=.87;
+     const fenceBase=distance=>{
+      const {inside,outside}=curbAt(distance);
+      return inside.map((n,i)=>(n+outside[i])/2);
+     };
+     const a=fenceBase(first),b=fenceBase(last);
+     for(const y of [.12,height]){
+      railBetween([a[0],a[1]+y,a[2]],[b[0],b[1]+y,b[2]],.025,.032);
+     }
+     const bars=Math.ceil((last-first)/.13);
+     for(let i=0;i<=bars;i++){
+      const p=fenceBase(THREE.MathUtils.lerp(first,last,i/bars)),post=i===0||i===bars||i===Math.floor(bars/2);
+      const width=post?.049:.016,barHeight=height+(post?.045:.018);
+      railParts.push(partBox([p[0],p[1]+barHeight/2,p[2]],[width,barHeight,width],0x383c34));
+     }
+     solidFence(world,RAPIER,a,b,0,height);
+    }
+   }
+  }
+  if(railParts.length){
+   const railing=new THREE.Mesh(mergeParts(railParts),new THREE.MeshStandardMaterial({vertexColors:true,roughness:.72}));
+   railing.name='Valla de la rampa · Plaza de La Revilla';
+   railing.castShadow=railing.receiveShadow=true;
+   scene.add(railing);
   }
   const stone=new THREE.Color(0xbdb6a4);
   for(const corners of revillaGround.stairTops){

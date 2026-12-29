@@ -90,31 +90,54 @@ export function makeRevillaGround(plaza,structures,streetHeight){
   });
  });
  const installed=new Set(),perimeter=[];
- // The two short sides have paver ramps, in the breaks in the stone curb.
- const accesses=[{point:[-73.9,79.18],width:3.1},{point:[-60.05,101.57],width:3.4}];
+ const rampWidth=1.20,landingLength=1.10;
+ const accesses=[
+  {point:[-73.9,79.18],lowAtStart:true,fenced:true},
+  {point:[-60.05,101.57],lowAtStart:false,fenced:false},
+ ];
  for(const [a,b] of outlineSegments){
   const dx=b[0]-a[0],dz=b[1]-a[1],length=Math.hypot(dx,dz);
-  const access=accesses.find(({point,width})=>{
-   const t=((point[0]-a[0])*dx+(point[1]-a[1])*dz)/(length*length);
-   const p=segmentPoint(a,b,t),margin=width/2/length;
-   return t>margin&&t<1-margin&&Math.hypot(p[0]-point[0],p[1]-point[1])<.9;
+  const position=([x,z])=>((x-a[0])*dx+(z-a[1])*dz)/length;
+  const access=accesses.find(({point})=>{
+   const distance=position(point),p=segmentPoint(a,b,distance/length);
+   return length>4.5&&distance>1.3&&distance<length-1.3&&Math.hypot(p[0]-point[0],p[1]-point[1])<.9;
   });
   if(!access||installed.has(access)){perimeter.push([a,b]);continue;}
   installed.add(access);
-  const t=((access.point[0]-a[0])*dx+(access.point[1]-a[1])*dz)/(length*length);
-  const margin=access.width/2/length,A=segmentPoint(a,b,t-margin),B=segmentPoint(a,b,t+margin);
-  perimeter.push([a,A],[B,b]);
-  const outward=[dz/length,-dx/length],run=2.35;
-  const C=B.map((n,i)=>n+outward[i]*run),D=A.map((n,i)=>n+outward[i]*run);
-  const endA=streetHeight(...D),endB=streetHeight(...C);
-  const ring=ccw([A,B,C,D]);
-  cuts.push(ring);
-  ramps.push({corners:[[A,floor],[B,floor],[C,endB],[D,endA]].map(([[x,z],y])=>[x,y,z]),ring});
-  levels.push({ring,height:(x,z)=>{
-   const rx=x-A[0],rz=z-A[1],u=MathUtils.clamp((rx*dx+rz*dz)/length/access.width,0,1);
-   const v=MathUtils.clamp((rx*outward[0]+rz*outward[1])/run,0,1);
-   return floor+(endA-floor)*v+(endB-endA)*Math.min(u,v);
-  }});
+  const span=Math.min(5,length-.50),start=MathUtils.clamp(position(access.point)-span/2,.25,length-span-.25);
+  const low=access.lowAtStart?start:start+span;
+  const outward=[dz/length,-dx/length],direction=access.lowAtStart?1:-1;
+  const at=(distance,offset)=>{
+   const p=segmentPoint(a,b,(low+direction*distance)/length);
+   return p.map((n,i)=>n+outward[i]*offset);
+  };
+  perimeter.push([a,segmentPoint(a,b,start/length)],[segmentPoint(a,b,(start+span)/length),b]);
+  const alongSlope=span-landingLength;
+  const endInner=streetHeight(...at(span,0)),endOuter=streetHeight(...at(span,rampWidth));
+  const point=(distance,offset)=>{
+   const [x,z]=at(distance,offset),v=MathUtils.clamp((distance-landingLength)/alongSlope,0,1);
+   const u=offset/rampWidth;
+   return [x,floor+(endOuter-floor)*v+(endInner-endOuter)*Math.max(0,v-u),z];
+  };
+  const lowerEnd=[point(0,0),point(0,rampWidth)];
+  const turn=[point(landingLength,0),point(landingLength,rampWidth)];
+  const upperEnd=[point(span,0),point(span,rampWidth)];
+  function deck(from,to){
+   const corners=[from[0],from[1],to[1],to[0]],ring=ccw(corners.map(([x,,z])=>[x,z]));
+   cuts.push(ring);
+   levels.push({ring,height:(x,z)=>{
+    const distance=(position([x,z])-low)*direction;
+    const offset=(x-a[0])*outward[0]+(z-a[1])*outward[1];
+    return point(distance,offset)[1];
+   }});
+   return corners;
+  }
+  const decks=[deck(lowerEnd,turn),deck(turn,upperEnd)];
+  const curbs=[
+   {from:landingLength,to:span,offset:0,side:-1},
+   {from:0,to:span,offset:rampWidth,side:1},
+  ].map(curb=>({...curb,fenced:access.fenced&&curb.side<0}));
+  ramps.push({decks,curbs,point,outward,upperEnd});
  }
  const borderPoints=perimeter.flat();
  const gradeWidth=1.75,minX=Math.min(...borderPoints.map(([x])=>x))-gradeWidth,
@@ -130,7 +153,14 @@ export function makeRevillaGround(plaza,structures,streetHeight){
    const t=MathUtils.clamp(((x-ax)*dx+(z-az)*dz)/length2,0,1);
    distance=Math.min(distance,Math.hypot(x-ax-dx*t,z-az-dz*t));
   }
-  return MathUtils.lerp(MathUtils.clamp(y,floor-.13,floor+.14),y,MathUtils.smoothstep(distance,.2,gradeWidth));
+  let blend=MathUtils.smoothstep(distance,.2,gradeWidth);
+  for(const {upperEnd:[a,b]} of ramps){
+   const dx=b[0]-a[0],dz=b[2]-a[2];
+   const t=MathUtils.clamp(((x-a[0])*dx+(z-a[2])*dz)/(dx*dx+dz*dz),0,1);
+   const fromExit=Math.hypot(x-a[0]-t*dx,z-a[2]-t*dz);
+   blend=Math.max(blend,1-MathUtils.smoothstep(fromExit,.68,1.30));
+  }
+  return MathUtils.lerp(MathUtils.clamp(y,floor-.13,floor+.14),y,blend);
  }
  function height(x,z){
   if(terrace){

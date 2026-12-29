@@ -143,7 +143,8 @@ export async function makeWorld(scene,terrainData,buildingData,mapData,orthoText
  const graded=(x,z)=>riverState.replaces(x,z)?riverState.ground(x,z):grading.ground(x,z);
  const frontage=makeFrontonGround(graded,courtY);
  const ruralState=makeRuralState((x,z)=>poolGround(frontage,x,z),mapData);
- const surfaceGround=ruralState.ground;
+ const revillaGround=makeRevillaGround(revillaPlaza,structures,ruralState.ground);
+ const surfaceGround=(x,z)=>revillaGround.grade(x,z,ruralState.ground(x,z));
  let entranceState=null;
  const ground=(x,z)=>revillaGround.height(x,z)??(entranceState?entranceState.ground(x,z):groundBeforeEntries(x,z));
  const terrainColliders=new Set(),bridgeDecks=[];
@@ -153,7 +154,7 @@ export async function makeWorld(scene,terrainData,buildingData,mapData,orthoText
  }
  andoState.anchorGround=andoState.ground;andoState.rural=ruralState;
  // Subdivide both approaches, with shared fine and coarse boundary heights.
- const regions=[[47.5,125,-152.5,-82.5],[-58,12,-36,12],[-82,-43,60,106]];
+ const regions=[[47.5,125,-152.5,-82.5],[-58,12,-36,12],[-85,-43,60,111]];
  function detailDistance(x,z){
   let distance=-Infinity;
   for(const [left,right,top,bottom] of regions)distance=Math.max(distance,Math.min(x-left,right-x,z-top,bottom-z));
@@ -189,7 +190,6 @@ export async function makeWorld(scene,terrainData,buildingData,mapData,orthoText
   const i=Math.floor(u),j=Math.floor(v),k=2*j*context.cols+2*i,h=context.heights,stride=context.cols*2;
   return triangleY(u-i,v-j,[h[k],h[k+2],h[k+stride],h[k+stride+2]]);
  };
- const revillaGround=makeRevillaGround(revillaPlaza,structures,groundBeforeEntries);
  andoState.surfaceGround=groundBeforeEntries;
  andoState.revillaGround=revillaGround;
  andoState.entryProtection=(x,z)=>riverState.replaces(x,z)||andoState.contains(x,z)||inside(x,z,COURT_RING)||inside(x,z,POOL_CUT)||revillaGround.height(x,z)!==null;
@@ -562,7 +562,7 @@ export async function makeWorld(scene,terrainData,buildingData,mapData,orthoText
 
   if(plaza.name==='Plaza del Ayuntamiento'){const b=batch();for(const t of groundPatch(plaza.ring,ground,.065))triangle(b,...t,new THREE.Color(0xc8cdcd));for(const t of municipalJoints(plaza.ring,ground))triangle(b,...t,new THREE.Color(0x797a70));meshBatch(scene,b,new THREE.MeshStandardMaterial({map:surfaceTexture('concrete'),vertexColors:true,roughness:1,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1})).castShadow=false;}else{
   if(plaza!==revillaPlaza)continue;
-  const lower=batch(),upper=batch(),risers=batch(),positions=[],indices=[],vertices=new Map();
+  const lower=batch(),upper=batch(),risers=batch(),ramps=batch(),curbs=batch(),positions=[],indices=[],vertices=new Map();
   function collide(points){
    for(const p of points){
     const key=p.map(n=>Math.round(n*100000)).join(',');
@@ -578,19 +578,19 @@ export async function makeWorld(scene,terrainData,buildingData,mapData,orthoText
    collide(face);
   }
   const retainingStone=new THREE.Color(0x958870);
-  function faceBetween(a,b,baseA,baseB){
+  function faceBetween(a,b,baseA,baseB,batchData=risers){
    const pa=[a[0],baseA,a[2]],pb=[b[0],baseB,b[2]];
    const dA=a[1]-baseA,dB=b[1]-baseB;
    if(Math.abs(dA)+Math.abs(dB)<.001)return;
    if(dA*dB<0){
     const t=dA/(dA-dB),join=a.map((value,i)=>THREE.MathUtils.lerp(value,b[i],t));
-    faceBetween(a,join,baseA,join[1]);faceBetween(join,b,join[1],baseB);
+    faceBetween(a,join,baseA,join[1],batchData);faceBetween(join,b,join[1],baseB,batchData);
     return;
    }
    for(const points of [[a,pa,b],[b,pa,pb]]){
     const [p,q,r]=points;
     if(Math.hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2])<1e-6||Math.hypot(q[0]-r[0],q[1]-r[1],q[2]-r[2])<1e-6)continue;
-    triangle(risers,...points,retainingStone,points.map(([x,y,z])=>[(x+z)/1.8,y]));
+    triangle(batchData,...points,retainingStone,points.map(([x,y,z])=>[(x+z)/1.8,y]));
     collide(points);
    }
   }
@@ -602,9 +602,31 @@ export async function makeWorld(scene,terrainData,buildingData,mapData,orthoText
     faceBetween(p,q,base(p[0],p[2]),base(q[0],q[2]));
    }
   }
-  for(const points of revillaGround.lower)surface(lower,points,new THREE.Color(0xa6a090));
-  for(const [[a,b],[c,d]] of revillaGround.perimeter){
-   edgeBetween([a,revillaGround.floor,b],[c,revillaGround.floor,d],groundBeforeEntries);
+  const concreteTone=new THREE.Color(0xbdb7aa);
+  for(const points of revillaGround.lower)surface(lower,points,concreteTone);
+  const curbStone=new THREE.Color(0xaca59a),curbWidth=.155;
+  for(const [[ax,az],[bx,bz]] of revillaGround.perimeter){
+   const dx=bx-ax,dz=bz-az,length=Math.hypot(dx,dz),nx=dz/length,nz=-dx/length;
+   const count=Math.ceil(length/.7);
+   const at=i=>{
+    const x=ax+dx*i/count,z=az+dz*i/count,xx=x+nx*curbWidth,zz=z+nz*curbWidth;
+    const street=groundBeforeEntries(xx,zz);
+    const y=Math.max(street,revillaGround.floor)+revillaGround.curbHeight;
+    return {inner:[x,y,z],outer:[xx,y,zz],street};
+   };
+   for(let i=0;i<count;i++){
+    const a=at(i),b=at(i+1);
+    surface(curbs,[a.inner,b.inner,b.outer],curbStone);
+    surface(curbs,[a.inner,b.outer,a.outer],curbStone);
+    faceBetween(a.inner,b.inner,revillaGround.floor,revillaGround.floor,curbs);
+    faceBetween(b.outer,a.outer,b.street,a.street,curbs);
+    if(i===0)faceBetween(a.outer,a.inner,a.street,revillaGround.floor,curbs);
+    if(i===count-1)faceBetween(b.inner,b.outer,revillaGround.floor,b.street,curbs);
+   }
+  }
+  for(const {corners} of revillaGround.ramps){
+   for(const face of [[0,1,2],[0,2,3]])surface(ramps,face.map(i=>corners[i]),new THREE.Color(0xbab1a0));
+   for(const [a,b] of [[corners[0],corners[3]],[corners[1],corners[2]]])edgeBetween(a,b,groundBeforeEntries);
   }
   const stone=new THREE.Color(0xbdb6a4);
   for(const corners of revillaGround.stairTops){
@@ -618,7 +640,7 @@ export async function makeWorld(scene,terrainData,buildingData,mapData,orthoText
     edgeBetween(point(a,b),point(c,d),groundBeforeEntries);
    }
   }
-  for(const [data,key,name] of [[lower,'broomConcrete','Plaza baja'],[upper,'ashlar','Terraza'],[risers,'ashlar','Escaleras y bordes']]){
+  for(const [data,key,name] of [[lower,'broomConcrete','Plaza baja'],[upper,'ashlar','Terraza y peldaños'],[risers,'ashlar','Frentes de peldaños'],[ramps,'setts','Rampas laterales'],[curbs,'ashlar','Bordillo bajo']]){
    const material=new THREE.MeshStandardMaterial({map:surfaceTexture(key),vertexColors:true,roughness:1,side:THREE.DoubleSide});
    material.userData.snowKind='street';
    const mesh=meshBatch(scene,data,material);

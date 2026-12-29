@@ -4,7 +4,7 @@ import {subtractConvex} from './rio.js';
 
 const terraceBounds={left:-3.1,right:9,back:0,front:5.4};
 // The old plaza datum was a terrain sample. The paved floor sits below it.
-const floorDrop=.25,stepHeight=.34,terraceTread=.52;
+const floorDrop=.11,stepHeight=.34,terraceTread=.52,curbHeight=.075;
 
 function ccw(ring){
  const area=ring.reduce((sum,[x,z],i)=>{
@@ -26,7 +26,7 @@ export function makeRevillaGround(plaza,structures,streetHeight){
  const ring=ccw(plaza.ring),bar=structures.find(house=>house.reference?.type==='bar-red');
  const edge=bar&&revillaEdges(bar,structures)[0],floor=plaza.height-floorDrop;
  const {left,right,back,front}=terraceBounds;
- const levels=[],stairTops=[],stairFaces=[];
+ const levels=[],stairTops=[],stairFaces=[],ramps=[];
  const cuts=ShapeUtils.triangulateShape(ring.map(p=>new Vector2(...p)),[]).map(t=>ccw(t.map(i=>ring[i])));
  const flat=t=>t.map(([x,z])=>[x,floor,z]);
  let lower=cuts.map(flat),landing;
@@ -90,9 +90,8 @@ export function makeRevillaGround(plaza,structures,streetHeight){
   });
  });
  const installed=new Set(),perimeter=[];
- // Open the existing retaining edge at two wide approaches, keeping the
- // street on its original level and the plaza floor continuous.
- const accesses=[{point:[-59.1,92.55],width:3.8},{point:[-71.0,98.3],width:3.4}];
+ // The two short sides have paver ramps, in the breaks in the stone curb.
+ const accesses=[{point:[-73.9,79.18],width:3.1},{point:[-60.05,101.57],width:3.4}];
  for(const [a,b] of outlineSegments){
   const dx=b[0]-a[0],dz=b[1]-a[1],length=Math.hypot(dx,dz);
   const access=accesses.find(({point,width})=>{
@@ -105,36 +104,33 @@ export function makeRevillaGround(plaza,structures,streetHeight){
   const t=((access.point[0]-a[0])*dx+(access.point[1]-a[1])*dz)/(length*length);
   const margin=access.width/2/length,A=segmentPoint(a,b,t-margin),B=segmentPoint(a,b,t+margin);
   perimeter.push([a,A],[B,b]);
-  const outward=[dz/length,-dx/length],tread=.44;
-  const at=(p,run)=>p.map((n,i)=>n+outward[i]*run);
-  const outer=Math.max(streetHeight(...A),streetHeight(...B),streetHeight(...at(A,1.3)),streetHeight(...at(B,1.3)));
-  const count=Math.max(2,Math.ceil((outer-floor)/.17));
-  const run=tread*(count-1),join=run+.6;
-  const streetA=streetHeight(...at(A,join)),streetB=streetHeight(...at(B,join));
-  const rise=Math.max(.08,(Math.min(streetA,streetB)-floor)/count);
-  function deck(from,to,startY,endLeft,endRight){
-   const corners=[[A,from,startY],[B,from,startY],[B,to,endRight],[A,to,endLeft]]
-    .map(([p,d,y])=>{const [x,z]=at(p,d);return[x,y,z];});
-   const ring=ccw(corners.map(([x,,z])=>[x,z]));
-   cuts.push(ring);stairTops.push(corners);
-   const height=(x,z)=>{
-    const rx=x-A[0],rz=z-A[1],u=MathUtils.clamp((rx*dx+rz*dz)/length/access.width,0,1);
-    const v=MathUtils.clamp((rx*outward[0]+rz*outward[1]-from)/(to-from),0,1);
-    return startY+(endLeft-startY)*v+(endRight-endLeft)*Math.min(u,v);
-   };
-   levels.push({ring,height});
-   for(const [p,q] of [[corners[0],corners[3]],[corners[1],corners[2]]])
-    stairFaces.push([p,q,streetHeight(p[0],p[2]),streetHeight(q[0],q[2])]);
+  const outward=[dz/length,-dx/length],run=2.35;
+  const C=B.map((n,i)=>n+outward[i]*run),D=A.map((n,i)=>n+outward[i]*run);
+  const endA=streetHeight(...D),endB=streetHeight(...C);
+  const ring=ccw([A,B,C,D]);
+  cuts.push(ring);
+  ramps.push({corners:[[A,floor],[B,floor],[C,endB],[D,endA]].map(([[x,z],y])=>[x,y,z]),ring});
+  levels.push({ring,height:(x,z)=>{
+   const rx=x-A[0],rz=z-A[1],u=MathUtils.clamp((rx*dx+rz*dz)/length/access.width,0,1);
+   const v=MathUtils.clamp((rx*outward[0]+rz*outward[1])/run,0,1);
+   return floor+(endA-floor)*v+(endB-endA)*Math.min(u,v);
+  }});
+ }
+ const borderPoints=perimeter.flat();
+ const gradeWidth=1.75,minX=Math.min(...borderPoints.map(([x])=>x))-gradeWidth,
+  maxX=Math.max(...borderPoints.map(([x])=>x))+gradeWidth,
+  minZ=Math.min(...borderPoints.map(([,z])=>z))-gradeWidth,
+  maxZ=Math.max(...borderPoints.map(([,z])=>z))+gradeWidth;
+ function grade(x,z,y){
+  if(x<minX||x>maxX||z<minZ||z>maxZ)return y;
+  let distance=Infinity;
+  for(const [[ax,az],[bx,bz]] of perimeter){
+   const dx=bx-ax,dz=bz-az,length2=dx*dx+dz*dz;
+   if(length2<1e-8)continue;
+   const t=MathUtils.clamp(((x-ax)*dx+(z-az)*dz)/length2,0,1);
+   distance=Math.min(distance,Math.hypot(x-ax-dx*t,z-az-dz*t));
   }
-  for(let i=0;i<count-1;i++){
-   const from=i*tread,to=from+tread,y=floor+(i+1)*rise;
-   deck(from,to,y,y,y);
-   const [x,z]=at(A,from),[X,Z]=at(B,from);
-   stairFaces.push([[x,y,z],[X,y,Z],y-rise,y-rise]);
-  }
-  const last=floor+count*rise,[x,z]=at(A,run),[X,Z]=at(B,run);
-  stairFaces.push([[x,last,z],[X,last,Z],last-rise,last-rise]);
-  deck(run,join,last,streetA,streetB);
+  return MathUtils.lerp(MathUtils.clamp(y,floor-.13,floor+.14),y,MathUtils.smoothstep(distance,.2,gradeWidth));
  }
  function height(x,z){
   if(terrace){
@@ -144,5 +140,5 @@ export function makeRevillaGround(plaza,structures,streetHeight){
   for(const level of levels)if(contains(level.ring,x,z))return level.height(x,z);
   return insideLower(x,z)?floor:null;
  }
- return{height,lower,cuts,terrace,floor,perimeter,stairTops,stairFaces};
+ return{height,grade,lower,cuts,terrace,floor,perimeter,stairTops,stairFaces,ramps,curbHeight};
 }

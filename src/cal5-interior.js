@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {dynamicObject,mergeParts,partBox} from './geometry-kit.js';
+import {revillaEdges} from './revilla.js';
 
 const accessDigest='55d909165e0d90fb99380888566279e78a8a1c0bba276bce0739b4299aa74dcd';
 const levels=[0,2.52,5.04], ceiling=7.06;
@@ -7,57 +8,117 @@ const half=3.78,frontWall=-.13,rearWall=-6.66;
 
 export function createCal5Interior(scene,env,{move,toggle,notify,story,buyHouse}){
  const house=env.structures.find(building=>building.id===922955);
- let edge;
- for(let index=0;index<house.ring.length;index++){
-  const [ax,az]=house.ring[index],[bx,bz]=house.ring[(index+1)%house.ring.length],dx=bx-ax,dz=bz-az,len=Math.hypot(dx,dz);
-  let nx=-dz/len,nz=dx/len;
-  const mx=(ax+bx)/2,mz=(az+bz)/2;
-  if((mx-house.x)*nx+(mz-house.z)*nz<0){nx=-nx;nz=-nz;}
-  const score=nx*house.reference.front[0]+nz*house.reference.front[1];
-  if(!edge||score>edge.score)edge={mx,mz,nx,nz,len,score};
- }
+ const edge=revillaEdges(house,env.structures)[0];
  const angle=Math.atan2(edge.nx,edge.nz),co=Math.cos(angle),si=Math.sin(angle),origin=new THREE.Vector3(edge.mx,house.base,edge.mz);
  const point=(x,y,z)=>({x:origin.x+co*x+si*z,y:origin.y+y,z:origin.z-si*x+co*z});
  const local=(x,z)=>[(x-origin.x)*co-(z-origin.z)*si,(x-origin.x)*si+(z-origin.z)*co];
- const doorX=-edge.len*.25;
+ const doorX=edge.len*.25,storeDoorX=-doorX;
  const windows=[4.20,6.25].flatMap((y,index)=>[-doorX,doorX].map(x=>({x,y,width:index?.44:.51,height:index?.32:.85})));
- const root=dynamicObject(new THREE.Group(),'Casa la Cal 5 · interior provisional');
+ const root=dynamicObject(new THREE.Group(),'Casa la Cal 5 · interior');
  root.position.copy(origin);root.rotation.y=angle;root.visible=false;scene.add(root);
  const parts=[],solids=[],handles=new Set(),boxes=[];
- const tint={plaster:0xe9dfca,wood:0x9d784f,trim:0x5e4936,stone:0xb4a38c,rail:0x493d32};
- function box(x,y,z,w,h,d,color,solid=true,rx=0){
+ const wallRotation={x:0,y:Math.sin(angle/2),z:0,w:Math.cos(angle/2)};
+ const tint={plaster:0xe9dfca,wood:0x9d784f,trim:0x5e4936,stone:0xb4a38c,rail:0x493d32,brick:0xb49b82};
+ function box(x,y,z,w,h,d,color,solid=true){
   if(w<=0||h<=0||d<=0)return;
-  parts.push(partBox([x,y,z],[w,h,d],color,[rx,0,0]));
-  if(solid){const pos=point(x,y,z),rotation=new THREE.Quaternion().setFromEuler(new THREE.Euler(rx,angle,0,'YXZ'));
-   boxes.push({pos,rotation,w,h,d});
+  parts.push(partBox([x,y,z],[w,h,d],color));
+  if(solid){const pos=point(x,y,z);
+   boxes.push({pos,w,h,d});
   }
  }
  function slab(y,x1,x2,z1,z2,color){
   if(x2>x1&&z2>z1)box((x1+x2)/2,y-.085,(z1+z2)/2,x2-x1,.17,z2-z1,color);
  }
- const lane=[-2.57,2.57],width=1.27,zFront=-1.52,zRear=-5.19;
+ const core={left:-.14,right:2.55,back:-5.55,front:-1.95,width:.94};
+ const {left,right,back,front,width}=core;
+ const landing=[right-width,right,front-width,front];
+ const flights=[
+  {x1:right-width,x2:right,z1:back+width,z2:front-width,axis:'z',direction:-1,count:5},
+  {x1:left+width,x2:right-width,z1:back,z2:back+width,axis:'x',direction:-1,count:2},
+  {x1:left,x2:left+width,z1:back+width,z2:front-width,axis:'z',direction:1,count:5},
+  {x1:left+width,x2:right-width,z1:front-width,z2:front,axis:'x',direction:1,count:2},
+ ];
+ const stairSurfaces=[];
+ const tread=(y,x1,x2,z1,z2)=>{
+  slab(y,x1,x2,z1,z2,tint.wood);
+  stairSurfaces.push({x1,x2,z1,z2,y});
+ };
+ const railHeight=.83;
+ const railX=(x1,x2,z,y)=>{
+  box((x1+x2)/2,y+railHeight,z,x2-x1,.062,.067,tint.rail);
+  for(let x=x1+.07;x<x2;x+=.22)box(x,y+railHeight/2,z,.034,railHeight,.036,tint.rail,false);
+ };
+ const railZ=(x,z1,z2,y)=>{
+  box(x,y+railHeight,(z1+z2)/2,.067,.062,z2-z1,tint.rail);
+  for(let z=z1+.07;z<z2;z+=.22)box(x,y+railHeight/2,z,.036,railHeight,.034,tint.rail,false);
+ };
+ // The ground floor is continuous. Both upper floors open onto the same
+ // stairwell and the front landing serves as the start of the next flight.
  slab(0,-half,half,rearWall,frontWall,tint.stone);
  slab(ceiling,-half,half,rearWall,frontWall,tint.plaster);
- for(let floor=1;floor<levels.length;floor++){
-  const y=levels[floor],x=lane[floor-1],left=x-width/2-.05,right=x+width/2+.05;
-  slab(y,-half,left,rearWall,frontWall,tint.wood);slab(y,right,half,rearWall,frontWall,tint.wood);
-  slab(y,left,right,rearWall,zRear-.04,tint.wood);slab(y,left,right,zFront+.04,frontWall,tint.wood);
-  const guard=x-Math.sign(x)*(.5*width+.10);
-  for(let z=zRear+.13;z<zFront;z+=.31)box(guard,y+.48,z,.033,.96,.04,tint.rail,false);
-  box(guard,y+.94,(zRear+zFront)/2,.075,.075,zFront-zRear,tint.rail);
-  box(guard,y+.47,(zRear+zFront)/2,.07,.87,zFront-zRear,tint.rail,true);
+ for(const y of levels.slice(1)){
+  slab(y,-half,left,rearWall,frontWall,tint.wood);
+  slab(y,right,half,rearWall,frontWall,tint.wood);
+  slab(y,left,right,rearWall,back,tint.wood);
+  slab(y,left,right,front,frontWall,tint.wood);
+  tread(y,...landing);
+  railZ(left,back,front,y);
+  railZ(right,back,front-width,y);
+  railX(left,right,back,y);
+  railX(left,right-width,front,y);
  }
- for(let flight=0;flight<2;flight++){
-  const start=flight?zRear:zFront,end=flight?zFront:zRear,x=lane[flight],rise=levels[flight+1]-levels[flight],run=end-start,steps=15;
-  for(let index=0;index<steps;index++){
-   const y=levels[flight]+rise*(index+1)/steps,z=start+run*(index+.5)/steps;
-   box(x,y-.10,z,width,.20,Math.abs(run)/steps+.013,tint.wood,false);
-   if(index%2===0)box(x-Math.sign(x)*width*.45,y+.42,z,.04,.84,.04,tint.rail,false);
+ for(let floor=0;floor<levels.length-1;floor++){
+  const rise=(levels[floor+1]-levels[floor])/14;
+  let y=levels[floor];
+  for(const [index,{x1,x2,z1,z2,axis,direction,count}] of flights.entries()){
+   const alongX=axis==='x',min=alongX?x1:z1,max=alongX?x2:z2;
+   for(let i=0;i<count;i++){
+    const a=THREE.MathUtils.lerp(min,max,(direction>0?i:count-i-1)/count);
+    const b=a+(max-min)/count;
+    y+=rise;
+    if(alongX)tread(y,a,b,z1,z2);else tread(y,x1,x2,a,b);
+    // Guard the opening in the middle; its top follows each individual tread.
+    if(index===0)railZ(right-width,a,b,y);
+    if(index===1)railX(a,b,back+width,y);
+    if(index===2)railZ(left+width,a,b,y);
+    if(index===3)railX(a,b,front-width,y);
+   }
+   if(index===0)tread(y,right-width,right,back,back+width);
+   if(index===1)tread(y,left,left+width,back,back+width);
+   if(index===2)tread(y,left,left+width,front-width,front);
   }
-  const rotation=Math.atan2(-rise,Math.abs(run))*Math.sign(run);
-  const centerY=(levels[flight]+levels[flight+1])/2;
-  box(x,centerY-.045,(start+end)/2,width,.10,Math.hypot(run,rise),tint.trim,true,rotation);
-  box(x-Math.sign(x)*width*.45,centerY+.89,(start+end)/2,.064,.064,Math.hypot(run,rise),tint.rail,false,rotation);
+ }
+ // The front door opens into the hall. The opening straight ahead leads
+ // into the stairs; the passage on its right runs alongside to the wood store.
+ const partition=.12,storeJoin=-5.62;
+ const wallAlongZ=(x,a,b,h=2.52,color=tint.plaster)=>box(x,h/2,(a+b)/2,partition,h,b-a,color);
+ const wallAlongX=(z,a,b,h=2.52,color=tint.plaster)=>box((a+b)/2,h/2,z,b-a,h,partition,color);
+ const stairDoorLeft=right-width-.06,stairDoorRight=right;
+ wallAlongX(front,left,stairDoorLeft);
+ box((stairDoorLeft+stairDoorRight)/2,2.32,front,stairDoorRight-stairDoorLeft,.40,partition,tint.plaster);
+ for(const x of [stairDoorLeft+.02,stairDoorRight-.02])box(x,1.05,front,.065,2.10,.19,tint.trim,false);
+ box((stairDoorLeft+stairDoorRight)/2,2.08,front,stairDoorRight-stairDoorLeft,.075,.19,tint.trim,false);
+ wallAlongZ(left,storeJoin,frontWall,2.52,tint.brick);
+ wallAlongZ(right,back,front);
+ wallAlongX(back,left,right,2.52,tint.brick);
+ // Open connection between the rear wood store and the larger left-hand store.
+ box(left,2.29,(rearWall+storeJoin)/2,partition,.46,storeJoin-rearWall,tint.brick);
+ const woodDoorRight=half-.085;
+ box((right+woodDoorRight)/2,2.34,front,woodDoorRight-right,.36,partition,tint.plaster);
+ for(const x of [right+.02,woodDoorRight-.02])box(x,1.05,front,.065,2.10,.19,tint.trim,false);
+ box((right+woodDoorRight)/2,2.08,front,woodDoorRight-right,.075,.19,tint.trim,false);
+ const logColors=[0x9d7b55,0xa7835a,0x765741];
+ for(let row=0;row<3;row++){
+  for(let i=0;i<5-row;i++){
+   box(.94+i*.18+row*.085,.09+row*.15,rearWall+.23,.16,.15,.38,logColors[(i+row)%3],false);
+  }
+ }
+ box(1.34,.045,rearWall+.22,1.06,.09,.48,tint.trim);
+ for(const y of [.24,.92,1.58])box(-3.38,y,-4.88,.56,.065,1.51,tint.wood);
+ for(const z of [-5.62,-4.14])box(-3.38,.82,z,.52,1.64,.065,tint.trim);
+ for(const [x,z,w,d] of [[-2.71,-5.63,.65,.66],[-2.85,-4.73,.46,.53],[-2.99,-1.17,.63,.54]]){
+  box(x,.24,z,w,.48,d,0x977751);
+  box(x,.49,z,w+.035,.04,d+.035,0x6e5136,false);
  }
  const height=ceiling+.12,depth=frontWall-rearWall;
  for(const x of [-half,half])box(x,height/2,(frontWall+rearWall)/2,.17,height,depth,tint.plaster);
@@ -77,9 +138,12 @@ export function createCal5Interior(scene,env,{move,toggle,notify,story,buyHouse}
   }
   box((cursor+half)/2,(low+high)/2,frontWall,half-cursor,high-low,.19,tint.plaster);
   if(index===0){
-   box(doorX,1.08,-.226,1.77,2.16,.045,0x765435,false);
-   for(let plank=-4;plank<=4;plank++)box(doorX+plank*.177,1.08,-.255,.021,2.07,.022,tint.trim,false);
-   box(doorX-.65,1.03,-.28,.12,.06,.06,0x38302a,false);
+   for(const [x,width] of [[doorX,1.05],[storeDoorX,1.85]]){
+    box(x,1.08,-.234,width,2.16,.045,0x765435,false);
+    const planks=Math.ceil(width/.18);
+    for(let i=1;i<planks;i++)box(x-width/2+i*width/planks,1.08,-.264,.018,2.07,.022,tint.trim,false);
+    box(x-width*.34,1.03,-.292,.12,.06,.06,0x38302a,false);
+   }
   }
  }
  const mesh=new THREE.Mesh(mergeParts(parts),new THREE.MeshStandardMaterial({vertexColors:true,roughness:.88}));
@@ -111,7 +175,7 @@ export function createCal5Interior(scene,env,{move,toggle,notify,story,buyHouse}
    }
   });
  }
- const outside=point(doorX,0,1.02),entry=point(doorX,0,-.93);
+ const outside=point(doorX,0,1.02),entry=point(doorX,0,-.86);
  outside.y=env.ground(outside.x,outside.z);
  env.mapData.pois.push({id:'ref/cal5-interior',name:'Casa la Cal 5 · entrada',...outside,heading:angle});
  let inside=false,near=false,exitNear=false;
@@ -122,8 +186,8 @@ export function createCal5Interior(scene,env,{move,toggle,notify,story,buyHouse}
  const input=dialog.querySelector('input'),status=dialog.querySelector('[role=status]');
  function enter(){
   inside=true;enabled.value=1;root.visible=true;
-  for(const {pos,rotation,w,h,d} of boxes){const c=env.world.createCollider(env.RAPIER.ColliderDesc.cuboid(w/2,h/2,d/2).setTranslation(pos.x,pos.y,pos.z).setRotation(rotation));solids.push(c);handles.add(c.handle);}
-  move({...entry,heading:angle+Math.PI});notify('Casa la Cal 5 · Dos escaleras, tres plantas. E junto a la puerta para salir.');
+  for(const {pos,w,h,d} of boxes){const c=env.world.createCollider(env.RAPIER.ColliderDesc.cuboid(w/2,h/2,d/2).setTranslation(pos.x,pos.y,pos.z).setRotation(wallRotation));solids.push(c);handles.add(c.handle);}
+  move({...entry,heading:angle+Math.PI});notify('Casa la Cal 5 · Escaleras de frente y leñero a la derecha. E en la puerta pequeña para salir.');
  }
  function leave(reposition=true){
   if(!inside)return;
@@ -157,7 +221,7 @@ export function createCal5Interior(scene,env,{move,toggle,notify,story,buyHouse}
  hint.onclick=interact;
  function update(player,active,vehicle){
   const [x,z]=local(player.x,player.z);
-  near=!inside&&!vehicle&&Math.hypot(player.x-outside.x,player.z-outside.z)<1.50&&Math.abs(player.y-outside.y)<1.4;
+  near=!inside&&!vehicle&&Math.abs(x-doorX)<.90&&z>0&&z<2.1&&Math.abs(player.y-outside.y)<1.4;
   exitNear=inside&&Math.hypot(x-doorX,z-frontWall)<1.6&&Math.abs(player.y-origin.y)<.8;
   hint.hidden=!active||!(near||exitNear);
   const profile=story&&near?story.state():null;
@@ -166,12 +230,14 @@ export function createCal5Interior(scene,env,{move,toggle,notify,story,buyHouse}
  function ground(x,z,y){
   if(!inside)return null;
   const [xx,zz]=local(x,z);
-  for(let flight=1;flight>=0;flight--){
-   const min=levels[flight],max=levels[flight+1];
-   if(Math.abs(xx-lane[flight])>width/2||zz<zRear||zz>zFront)continue;
-   const f=(zz-zFront)/(zRear-zFront),height=min+(max-min)*(flight?1-f:f);
-   if(Math.abs(height-(y-origin.y))<.65)return origin.y+height;
+  const relative=y-origin.y;
+  let nearest=null;
+  for(const step of stairSurfaces){
+   if(xx<step.x1||xx>step.x2||zz<step.z1||zz>step.z2)continue;
+   if(step.y>relative+.28||step.y<relative-.58)continue;
+   if(nearest===null||Math.abs(step.y-relative)<Math.abs(nearest-relative))nearest=step.y;
   }
+  if(nearest!==null)return origin.y+nearest;
   return origin.y+(levels[2]<=y-origin.y+.28?levels[2]:levels[1]<=y-origin.y+.28?levels[1]:0);
  }
  return{inside:()=>inside,insideDialog:()=>dialog.open,interact,update,leave,applyCuts,ground,allowsCollider:collider=>handles.has(collider.handle),savePoint:()=>inside?{...outside,yaw:angle-Math.PI,heading:angle,distance:5.8}:null,outside};

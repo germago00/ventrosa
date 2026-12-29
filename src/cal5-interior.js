@@ -54,13 +54,18 @@ export function createCal5Interior(scene,env,{move,toggle,notify,story,buyHouse}
   if(solid){const pos=point(x,y,z);boxes.push({pos,w,h,d,rotation});}
  }
  function slab(y,x1,x2,z1,z2,color){
-  if(x2>x1&&z2>z1)box((x1+x2)/2,y-.085,(z1+z2)/2,x2-x1,.17,z2-z1,color);
+  if(x2<=x1||z2<=z1)return;
+  const floor=levels.indexOf(y);
+  if(plan.enabled&&floor>=0)plan.floors.push({floor,x1,x2,z1,z2});
+  box((x1+x2)/2,y-.085,(z1+z2)/2,x2-x1,.17,z2-z1,color);
  }
  const stairSize=plan.register('pb-escalera','Escalera',.055,.45,hallEnd-2.25,2.99,4.50,'fixed');
  const run=THREE.MathUtils.clamp(stairSize[3]??4.50,4.20,5.50);
  const lane=THREE.MathUtils.clamp(stairSize[4]??1.10,.96,1.23);
  const core={left:-1.44,right:1.55,back:hallEnd-run,front:hallEnd,width:lane};
- const {left,right,back,front,width}=core,upperBack=-19.20;
+ const {left,right,back,front,width}=core;
+ const [,rearShift]=plan.register('borde-fondo-p1','Borde del fondo',0,levels[1]+1,-19.20,half*2,.24,'z',[-6,1.30]);
+ const upperBack=-19.20+rearShift;
  const arrivalZ=back+width/2;
  const arrival=[right-width,right,back,back+width];
  const upperSize=plan.register('p1-escalera','Escalera',(left+right)/2,3.10,front-.49,right-left,.98,'fixed');
@@ -254,12 +259,12 @@ export function createCal5Interior(scene,env,{move,toggle,notify,story,buyHouse}
    }
   }
  }
- furnishCal5({box,y:partitionHeight,ceiling:levels[2],half,frontWall,upperBack,core,arrivalZ,upperLane,doorX,tint,editable,registerDoor:plan.register,addLight(x,y,z){
+ furnishCal5({box,y:partitionHeight,ceiling:levels[2],half,frontWall,upperBack,core,arrivalZ,upperLane,doorX,tint,editable,registerDoor:plan.register,planEdits:plan.edits,planAdded:plan.added,addLight(x,y,z){
   const light=new THREE.PointLight(0xffe2b9,10,5.3,1.8);
   light.position.set(x,y,z);root.add(light);
  }});
  for(const [id,wall] of plan.added){
-  if(![0,1,2].includes(wall.floor)||![wall.x,wall.z].every(Number.isFinite))continue;
+  if(![0,2].includes(wall.floor)||![wall.x,wall.z].every(Number.isFinite))continue;
   const y=levels[wall.floor]+1.10;
   editable(id,'Pared',wall.x,y,wall.z,2,.12,(dx,dz,length)=>box(wall.x,y,wall.z,length??2,2.2,.12,tint.plaster));
  }
@@ -302,7 +307,7 @@ export function createCal5Interior(scene,env,{move,toggle,notify,story,buyHouse}
        if(calX>${left.toFixed(3)}&&calZ>${(woodEnd-.06).toFixed(3)}&&calY<${(partitionHeight+.03).toFixed(3)})discard;
        if(calZ>${(upperBack-.06).toFixed(3)}&&calY<7.63)discard;
       }
-      if(calY>3.80&&calY<4.83&&calZ<-19.09&&calZ>-21.1&&(abs(calX+1.86)<.46||abs(calX-1.88)<.46))discard;
+      if(calY>3.80&&calY<4.83&&calZ<${(upperBack+.11).toFixed(2)}&&calZ>${(upperBack-1.9).toFixed(2)}&&(abs(calX+1.86)<.46||abs(calX-1.88)<.46))discard;
       if(abs(calZ)<.27&&(${windows.map(window=>`(abs(calX-(${window.x.toFixed(5)}))<${(window.width-.025).toFixed(3)}&&abs(calY-${window.y.toFixed(3)})<${(window.height-.025).toFixed(3)})`).join('||')}))discard;
      }`);
     };

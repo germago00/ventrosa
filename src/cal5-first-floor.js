@@ -1,39 +1,61 @@
-export function furnishCal5({box,y,ceiling,half,frontWall,upperBack,core,arrivalZ,upperLane,doorX,tint,editable,registerDoor,addLight}){
+export function furnishCal5({box,y,ceiling,half,frontWall,upperBack,core,arrivalZ,upperLane,doorX,tint,editable,registerDoor,planEdits,planAdded,addLight}){
  const {left,right,front,back}=core,wallHeight=ceiling-y-.17;
  const item=(x,h,z,w,height,d,color,solid=true)=>box(x,y+h,z,w,height,d,color,solid);
- let wallIndex=0;
+ const walls=[];
  function wall(axis,at,start,end,...doors){
-  const id='p1-pared-'+wallIndex++;
-  const center=(start+end)/2,span=end-start;
-  editable(id,'Pared',axis==='x'?center:at,y+wallHeight/2,axis==='x'?at:center,
-   axis==='x'?span:.12,axis==='x'?.12:span,(dx,dz,length)=>{
-    if(length!==null){
-     const leftLimit=Math.min(...doors.map(([c,w])=>c-w/2-.055),center-.175);
-     const rightLimit=Math.max(...doors.map(([c,w])=>c+w/2+.055),center+.175);
-     start=Math.min(center-length/2,leftLimit);end=Math.max(center+length/2,rightLimit);
-    }
-    const panel=(a,b,h=wallHeight,base=0)=>axis==='x'
-     ?item((a+b)/2,base+h/2,at,b-a,h,.12,tint.plaster)
-     :item(at,base+h/2,(a+b)/2,.12,h,b-a,tint.plaster);
-    let cursor=start;
-    const ordered=doors.sort((a,b)=>a[0]-b[0]);
-    for(const [index,[center,width]] of ordered.entries()){
-     const min=index?(ordered[index-1][0]+center)/2:start;
-     const max=index+1<ordered.length?(ordered[index+1][0]+center)/2:end;
-     const [moveX,moveZ]=registerDoor(id+'-puerta-'+index,'Puerta',
-      (axis==='x'?center:at)+dx,y+1.04,(axis==='x'?at:center)+dz,
-      axis==='x'?width:.20,axis==='x'?.20:width,axis,
-      [Math.min(0,min+width/2-center),Math.max(0,max-width/2-center)]);
-     const c=center+(axis==='x'?moveX:moveZ),a=c-width/2,b=c+width/2;
-     panel(cursor,a);panel(a,b,wallHeight-2.08,2.08);
-     for(const jamb of [a,b]){
-      if(axis==='x')item(jamb,1.04,at,.055,2.08,.15,tint.trim,false);
-      else item(at,1.04,jamb,.15,2.08,.055,tint.trim,false);
+  if(start>end)[start,end]=[end,start];
+  const id='p1-pared-'+walls.length;
+  walls.push({id,axis,at,start,end,doors});
+ }
+ function buildWalls(){
+  for(const [id,wall] of planAdded){
+   if(wall.floor===1&&[wall.x,wall.z].every(Number.isFinite)){
+    walls.push({id,axis:'x',at:wall.z,start:wall.x-1,end:wall.x+1,doors:[]});
+   }
+  }
+  const assignments=new Map(walls.map(w=>[w.id,[]]));
+  for(const wall of walls){
+   const {id,axis,at,start,end,doors}=wall;
+   for(const [index,[center,width]] of doors.sort((a,b)=>a[0]-b[0]).entries()){
+    const doorId=id+'-puerta-'+index,edit=planEdits[doorId];
+    const target=walls.find(w=>w.id===edit?.host&&!planEdits[w.id]?.removed)??wall;
+    const midpoint=(target.start+target.end)/2;
+    const shift=axis==='x'?edit?.dx:edit?.dz;
+    const position=target.id===edit?.host&&Number.isFinite(edit.offset)?midpoint+edit.offset:
+     center+(Number.isFinite(shift)?shift:0);
+    assignments.get(target.id).push({doorId,width,position,home:id,wasCentered:center});
+   }
+  }
+  for(const {id,axis,at,start,end} of walls){
+   const doors=assignments.get(id),center=(start+end)/2,span=end-start;
+   editable(id,'Pared',axis==='x'?center:at,y+wallHeight/2,axis==='x'?at:center,
+    axis==='x'?span:.12,axis==='x'?.12:span,(dx,dz,length)=>{
+     const leftLimit=Math.min(...doors.map(d=>d.position-d.width/2-.055),center-.175);
+     const rightLimit=Math.max(...doors.map(d=>d.position+d.width/2+.055),center+.175);
+     const low=length===null?start:Math.min(center-length/2,leftLimit);
+     const high=length===null?end:Math.max(center+length/2,rightLimit);
+     const panel=(a,b,h=wallHeight,base=0)=>axis==='x'
+      ?item((a+b)/2,base+h/2,at,b-a,h,.12,tint.plaster)
+      :item(at,base+h/2,(a+b)/2,.12,h,b-a,tint.plaster);
+     const angle=Number.isFinite(planEdits[id]?.rotation)?planEdits[id].rotation:0;
+     let cursor=low;
+     for(const {doorId,width,position,home,homeOffset} of doors.sort((a,b)=>a.position-b.position)){
+      const c=Math.min(high-width/2,Math.max(cursor+width/2,position)),a=c-width/2,b=c+width/2;
+      if(a<cursor-1e-5)continue;
+      panel(cursor,a);panel(a,b,wallHeight-2.08,2.08);
+      for(const jamb of [a,b]){
+       if(axis==='x')item(jamb,1.04,at,.055,2.08,.15,tint.trim,false);
+       else item(at,1.04,jamb,.15,2.08,.055,tint.trim,false);
+      }
+      const offset=c-center,ax=axis==='x'?1:0,az=axis==='z'?1:0;
+      registerDoor(doorId,'Puerta', (axis==='x'?center:at)+dx+offset*(ax*Math.cos(angle)+az*Math.sin(angle)),y+1.04,
+       (axis==='x'?at:center)+dz+offset*(-ax*Math.sin(angle)+az*Math.cos(angle)),width,.20,
+       'transfer',{host:id,home,homeOffset,angle:angle+(axis==='z'?Math.PI/2:0),offset});
+      cursor=b;
      }
-     cursor=b;
-    }
-    panel(cursor,end);
-   });
+     panel(cursor,high);
+    });
+  }
  }
  const wx=(...args)=>wall('x',...args),wz=(...args)=>wall('z',...args);
  const bedrooms=-3.85,rearRooms=-14.05,upperDoor=(upperLane.z1+upperLane.z2)/2;
@@ -61,6 +83,8 @@ export function furnishCal5({box,y,ceiling,half,frontWall,upperBack,core,arrival
  wx(rearRooms,0,2.18,[1.15,.94]);
  wz(0,upperBack,rearRooms);
 
+
+ buildWalls();
 
  function bed(x,z,w,tone,turn=false){
   editable('cama-'+x,'Cama',x,y+.3,z,turn?1.92:w,turn?w:1.92,()=>{

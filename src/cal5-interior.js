@@ -21,7 +21,7 @@ export function createCal5Interior(scene,env,{move,toggle,notify,story,buyHouse}
  const windows=[...[-doorX,doorX].map(x=>({x,y:4.20,width:.51,height:.85})),{x:0,y:6.62,width:.51,height:.49}];
  const root=dynamicObject(new THREE.Group(),'Casa la Cal 5 · interior');
  root.position.copy(origin);root.rotation.y=angle;root.visible=false;scene.add(root);
- const parts=[],solids=[],handles=new Set(),boxes=[],plan=createCal5Plan();
+ const parts=[],solids=[],handles=new Set(),boxes=[],floorSurfaces=[],plan=createCal5Plan();
  let drawGroup=null,boxIndex=0;
  function editable(id,label,x,y,z,w,d,draw,axis,bounds){
   const [dx,dz,rotation,length,width,removed]=plan.register(id,label,x,y,z,w,d,axis,bounds);
@@ -56,7 +56,11 @@ export function createCal5Interior(scene,env,{move,toggle,notify,story,buyHouse}
  function slab(y,x1,x2,z1,z2,color){
   if(x2<=x1||z2<=z1)return;
   const floor=levels.indexOf(y);
-  if(plan.enabled&&floor>=0)plan.floors.push({floor,x1,x2,z1,z2});
+  if(floor>=0){
+   const surface={floor,x1,x2,z1,z2};
+   floorSurfaces.push(surface);
+   if(plan.enabled)plan.floors.push(surface);
+  }
   box((x1+x2)/2,y-.085,(z1+z2)/2,x2-x1,.17,z2-z1,color);
  }
  const stairShift=-1.38;
@@ -124,10 +128,15 @@ export function createCal5Interior(scene,env,{move,toggle,notify,story,buyHouse}
   slab(y,x1,x2,upperBack,z1,tint.wood);
   slab(y,x1,x2,z2,frontWall,tint.wood);
  }
- floorWithOpening(levels[1],left,right,back,front);
+ function stairFloor(y){
+  floorWithOpening(y,left,right,back,front);
+  // Close the unused corner in front of the cross flight.
+  slab(y,left,right-width,firstTurn,front,tint.wood);
+ }
+ stairFloor(levels[1]);
  stairLanding(levels[1],arrival);
  // The two flights share a footprint, with separate doors and landings.
- floorWithOpening(levels[2],left,right,back,front);
+ stairFloor(levels[2]);
  stairLanding(levels[2],arrival);
  railX(left,right,front,levels[2]);
  railX(left,right,back,levels[2]);
@@ -185,10 +194,17 @@ export function createCal5Interior(scene,env,{move,toggle,notify,story,buyHouse}
  frame(front,woodDoorLeft,woodDoorEnd);
  wallAlongX(front,woodDoorEnd,half);
  wallAlongZ(right,back,front);
+ wallAlongZ(left,back,firstTurn);
+ wallAlongX(firstTurn,left,right-width);
  wallAlongX(back,left,right,partitionHeight,tint.brick);
- const coreVoidFront=turnBack-.10,coreVoidBack=back+width;
- box((left+width+right)/2,partitionHeight/2,(coreVoidFront+coreVoidBack)/2,
-  right-left-width,partitionHeight,coreVoidFront-coreVoidBack,tint.plaster);
+ // The closed newel sits strictly between the two opposing flights.
+ const newelLeft=left+width+.025,newelRight=right-width-.025;
+ const newelFront=turnBack-.025,newelBack=back+width+.025;
+ for(const base of levels.slice(0,2)){
+  const h=base===0?levels[1]:levels[2]-levels[1];
+  box((newelLeft+newelRight)/2,base+h/2,(newelFront+newelBack)/2,
+   newelRight-newelLeft,h,newelFront-newelBack,tint.plaster);
+ }
  // This closes the side of the first flight along its approach.
  const entryWallX=right-width-.06;
  wallAlongZ(entryWallX,firstTurn+.13,front-.05);
@@ -488,7 +504,12 @@ export function createCal5Interior(scene,env,{move,toggle,notify,story,buyHouse}
    if(nearest===null||Math.abs(top-relative)<Math.abs(nearest-relative))nearest=top;
   }
   if(nearest!==null)return origin.y+nearest;
-  return origin.y+(levels[2]<=y-origin.y+.28?levels[2]:levels[1]<=y-origin.y+.28?levels[1]:0);
+   let floorY=-.20;
+  for(const {floor,x1,x2,z1,z2} of floorSurfaces){
+   if(levels[floor]>relative+.28||xx<x1||xx>x2||zz<z1||zz>z2)continue;
+   floorY=Math.max(floorY,levels[floor]);
+  }
+  return origin.y+floorY;
  }
  return{inside:()=>inside,insideDialog:()=>dialog.open,interact,update,leave,applyCuts,ground,allowsCollider:collider=>handles.has(collider.handle),savePoint:()=>inside?{...outside,yaw:angle-Math.PI,heading:angle,distance:5.8}:null,outside};
 }

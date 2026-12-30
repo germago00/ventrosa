@@ -14,16 +14,6 @@ export const defaultCal5Edits={
  "pb-escalera": {
   "length": 4.15
  },
- "nueva-48ecfd65-b66f-4d3f-9fcf-0b478c91dc6e": {
-  "added": true,
-  "floor": 1,
-  "x": 0,
-  "z": -9.6775,
-  "length": 2.99,
-  "width": 0.12,
-  "dx": -0.64,
-  "dz": -2.1825
- },
  "p1-pared-0": {
   "dx": 0.54,
   "dz": 0,
@@ -131,9 +121,6 @@ export const defaultCal5Edits={
  "p1-pared-8": {
   "dz": -1.42,
   "length": 0.78
- },
- "p1-pared-16": {
-  "dz": 0.29
  },
  "nueva-cierre-dormitorio-p1": {
   "added": true,

@@ -58,7 +58,7 @@ export function furnishCal5({box,y,ceiling,half,frontWall,upperBack,core,arrival
   }
  }
  const wx=(...args)=>wall('x',...args),wz=(...args)=>wall('z',...args);
- const bedrooms=-3.85,rearRooms=-14.05;
+ const bedrooms=-3.85,rearRooms=-14.05,aseoBack=-12.03;
  wx(bedrooms,-half,0,[-1.85,.96]);wx(bedrooms,0,half,[1.70,.98]);wz(0,bedrooms,frontWall);
  // Arrival faces the living room. Plaza bedrooms are to its right.
  wz(left,back,front);
@@ -75,8 +75,10 @@ export function furnishCal5({box,y,ceiling,half,frontWall,upperBack,core,arrival
  wx(-10.65,2.42,half);
  wx(-12.28,2.42,half);
  wx(-14.05,2.42,half);
- wz(-2.14,-12.15,-10.25,[-11.14,.88]);
- wx(-12.15,-half,-2.14);
+ wz(-2.14,aseoBack,-10.25,[-11.14,.88]);
+ // Single uninterrupted divider behind the WC. The passage to bedroom
+ // three stays open around its right-hand end.
+ wx(aseoBack,-half,.855);
  wx(rearRooms,-half,0,[-1.28,.96]);
  wx(rearRooms,0,2.18,[1.15,.94]);
  wz(0,upperBack,rearRooms);

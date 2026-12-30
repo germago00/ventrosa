@@ -62,13 +62,18 @@ export function furnishCal5({box,y,ceiling,half,frontWall,upperBack,core,arrival
  wx(bedrooms,-half,0,[-1.85,.96]);wx(bedrooms,0,half,[1.70,.98]);wz(0,bedrooms,frontWall);
  // Arrival faces the living room. Plaza bedrooms are to its right.
  wz(left,back,front);
- wz(right,back,front,[arrivalZ,.92]);
+ wz(right,back,front,[arrivalZ,.88],[(upperLane.z1+upperLane.z2)/2,.88]);
  wx(back,left,right,[(left+right)/2,right-left-.24]);
  wx(front,left,right);
- // Keep the new upper flight against the left exterior wall, with
- // a clear entrance at its front end and the living room open.
- wz(upperLane.x2,upperLane.z1,upperLane.z2);
- wx(upperLane.z1,left,upperLane.x2);
+ wx(-10.25,right,.85);
+ wz(right,-10.25,back);
+ const upperWall=(id,z)=>{
+  const x=(left+right)/2,midY=(y+ceiling)/2;
+  editable(id,'Pared',x,midY,z,right-left,.12,(dx,dz,length)=>
+   box(x,midY,z,length??right-left,ceiling-y,.12,tint.plaster));
+ };
+ upperWall('p1-tabique-escalera-norte',upperLane.z1);
+ upperWall('p1-tabique-escalera-sur',upperLane.z2);
  // The living room extends up to the bath; the passage follows the
  // outside edge of the stair enclosure and turns at the rear rooms.
  wz(2.42,-14.05,-10.65,[-11.55,.88],[-13.06,.88]);
@@ -77,7 +82,7 @@ export function furnishCal5({box,y,ceiling,half,frontWall,upperBack,core,arrival
  wx(-14.05,2.42,half);
  wz(-2.14,-12.15,-10.25,[-11.14,.88]);
  wx(-12.15,-half,-2.14);
- wx(rearRooms,upperLane.x2,0,[-1.28,.96]);
+ wx(rearRooms,-half,0,[-1.28,.96]);
  wx(rearRooms,0,2.18,[1.15,.94]);
  wz(0,upperBack,rearRooms);
 

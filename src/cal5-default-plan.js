@@ -4,20 +4,6 @@ export const defaultCal5Edits={
   "dx": -0.25,
   "dz": -0.05
  },
- "p1-pared-14": {
-  "dx": 0,
-  "dz": 0.32,
-  "length": 1.74
- },
- "p1-pared-13": {
-  "dx": 0.1,
-  "dz": -1.6,
-  "length": 2.3
- },
- "p1-pared-13-puerta-0": {
-  "dx": 0,
-  "dz": 0.05
- },
  "p1-pared-4-puerta-0": {
   "dx": 0,
   "dz": 0
@@ -33,21 +19,10 @@ export const defaultCal5Edits={
   "floor": 1,
   "x": 0,
   "z": -9.6775,
-  "length": 3.36,
+  "length": 2.92,
   "width": 0.12,
-  "dx": -0.88,
+  "dx": -0.64,
   "dz": -2.15
- },
- "nueva-4e7c77c5-ea98-4c70-bcf1-c53e08fc9b9b": {
-  "added": true,
-  "floor": 1,
-  "x": 0,
-  "z": -9.6775,
-  "length": 1.5775,
-  "width": 0.12,
-  "rotation": 1.5707963267948966,
-  "dx": 0.8,
-  "dz": -1.36125
  },
  "p1-pared-0": {
   "dx": 0.65,
@@ -87,29 +62,28 @@ export const defaultCal5Edits={
   "dz": 0.6
  },
  "p1-pared-10": {
-  "dx": 0,
-  "dz": 0
+  "removed": true
  },
  "p1-banera": {
-  "dx": 0.1,
-  "dz": 0.4
+  "dx": 0.06,
+  "dz": 0.05
  },
  "p1-lavabo-bano": {
-  "dx": -0.05,
-  "dz": -0.85
+  "dx": 0.28,
+  "dz": -0.02
  },
  "p1-lavabo-aseo": {
-  "dx": -0.48,
-  "dz": -2.5
+  "dx": -0.31,
+  "dz": -0.35
  },
  "p1-retrete": {
-  "dx": 0.07,
-  "dz": -0.28,
+  "dx": 0.06,
+  "dz": -0.17,
   "rotation": 3.141592653589793
  },
  "p1-cisterna": {
-  "dx": 0.07,
-  "dz": 0.16,
+  "dx": 0.06,
+  "dz": -0.17,
   "rotation": 0
  },
  "p1-encimera": {
@@ -139,22 +113,6 @@ export const defaultCal5Edits={
   "rotation": 1.5707963267948966,
   "dx": -5.8,
   "dz": 2.4
- },
- "p1-pared-12": {
-  "dx": 0.05,
-  "dz": 0.35
- },
- "p1-pared-11": {
-  "dx": 0,
-  "dz": 0.25
- },
- "p1-pared-15": {
-  "dx": -0.15,
-  "dz": -2.05
- },
- "p1-pared-9": {
-  "dx": 0,
-  "dz": 4.2
  },
  "nueva-7305e46c-3213-4fd6-9ca5-c9c26d3aeb44": {
   "added": true,

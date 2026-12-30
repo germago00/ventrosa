@@ -1,4 +1,4 @@
-export function furnishCal5({box,y,ceiling,half,frontWall,upperBack,core,arrivalZ,doorX,tint,editable,registerDoor,planEdits,planAdded,onFireplace,addLight}){
+export function furnishCal5({box,y,ceiling,half,frontWall,upperBack,core,arrivalZ,upperEntryDepth,doorX,tint,editable,registerDoor,planEdits,planAdded,onFireplace,addLight}){
  const {left,right,front,back}=core,wallHeight=ceiling-y-.17;
  const item=(x,h,z,w,height,d,color,solid=true)=>box(x,y+h,z,w,height,d,color,solid);
  const walls=[];
@@ -62,7 +62,7 @@ export function furnishCal5({box,y,ceiling,half,frontWall,upperBack,core,arrival
  wx(bedrooms,-half,0,[-1.85,.96]);wx(bedrooms,0,half,[1.70,.98]);wz(0,bedrooms,frontWall);
  // Arrival faces the living room. Plaza bedrooms are to its right.
  wz(left,back,front);
- wz(right,back,front,[arrivalZ,.96],[front-.54,.95]);
+ wz(right,back,front,[arrivalZ,core.width],[front-upperEntryDepth/2,upperEntryDepth]);
  wx(back,left,right);
  wx(front,left,right);
  wx(-10.25,right,.85);
@@ -82,6 +82,7 @@ export function furnishCal5({box,y,ceiling,half,frontWall,upperBack,core,arrival
  wz(0,upperBack,rearRooms);
 
 
+ wx(-10.25,-half,-2.14);
  buildWalls();
 
  function bed(x,z,w,tone,turn=false){
@@ -140,7 +141,11 @@ export function furnishCal5({box,y,ceiling,half,frontWall,upperBack,core,arrival
   item(-3.29,1.48,-10.57,.055,.62,.48,tint.trim,false);
   item(-3.25,1.48,-10.57,.027,.53,.39,0x9cadad,false);
  });
- fixture('p1-retrete',-3.33,-11.46,.37,.52,()=>item(-3.33,.24,-11.46,.37,.45,.52,0xe8e5db));
+ fixture('p1-retrete',-3.33,-11.46,.37,.52,()=>{
+  item(-3.33,.24,-11.46,.37,.45,.52,0xe8e5db);
+  item(-3.33,.48,-11.48,.39,.065,.49,0xf5f0e2,false);
+  item(-3.33,.515,-11.51,.25,.012,.27,0xa9a59b,false);
+ });
  fixture('p1-cisterna',-3.33,-11.68,.38,.18,()=>item(-3.33,.53,-11.68,.38,.43,.18,0xe6e1d7));
  const kitchenItem=(x,h,z,...params)=>item(x*.78,h,z-6.12,...params);
  fixture('p1-encimera',1.37*.78,-18.61,2.4,.58,()=>{

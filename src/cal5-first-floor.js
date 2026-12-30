@@ -152,7 +152,7 @@ export function furnishCal5({box,y,ceiling,half,frontWall,upperBack,core,arrival
   for(const x of [1.50,1.81])for(const z of [-12.61,-12.41])kitchenItem(x,.965,z,.115,.014,.115,0x282825,false);
  });
  editable('p1-chimenea','Chimenea',3.25*.78,y+.6,-18.02,.65,.57,(dx,dz)=>{
-  onFireplace(3.25*.78+dx,-18.02+dz);
+  onFireplace(3.25*.78+dx,-18.02+dz,planEdits['p1-chimenea']?.rotation??0);
   kitchenItem(3.25,.40,-11.90,.65,.76,.57,0x242522);
   kitchenItem(3.25,1.60,-11.99,.19,1.72,.19,0x242522);
  });

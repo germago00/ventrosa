@@ -125,7 +125,8 @@ export const defaultCal5Edits={
  },
  "p1-frigorifico": {
   "dx": -1.85,
-  "dz": 1.05
+  "dz": 1.05,
+  "rotation": 1.78
  },
  "p1-armario": {
   "dx": 0,
@@ -135,5 +136,8 @@ export const defaultCal5Edits={
  "pb-puerta-almacen": {
   "dx": 0,
   "dz": 2.95
+ },
+ "p2-horno": {
+  "rotation": -1.5707963267948966
  }
 };

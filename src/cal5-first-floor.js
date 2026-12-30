@@ -1,5 +1,5 @@
-export function furnishCal5({box,y,ceiling,half,frontWall,upperBack,core,arrivalZ,upperLane,doorX,tint,editable,registerDoor,planEdits,planAdded,addLight}){
- const {left,right,front,back}=core,wallHeight=ceiling-y-.17;
+export function furnishCal5({box,y,ceiling,half,frontWall,upperBack,core,arrivalZ,doorX,tint,editable,registerDoor,planEdits,planAdded,onFireplace,addLight}){
+ const {left,right,front,back,width}=core,wallHeight=ceiling-y-.17;
  const item=(x,h,z,w,height,d,color,solid=true)=>box(x,y+h,z,w,height,d,color,solid);
  const walls=[];
  function wall(axis,at,start,end,...doors){
@@ -62,18 +62,11 @@ export function furnishCal5({box,y,ceiling,half,frontWall,upperBack,core,arrival
  wx(bedrooms,-half,0,[-1.85,.96]);wx(bedrooms,0,half,[1.70,.98]);wz(0,bedrooms,frontWall);
  // Arrival faces the living room. Plaza bedrooms are to its right.
  wz(left,back,front);
- wz(right,back,front,[arrivalZ,.88],[(upperLane.z1+upperLane.z2)/2,.88]);
- wx(back,left,right,[(left+right)/2,right-left-.24]);
- wx(front,left,right);
+ wz(right,back,front,[arrivalZ,.96]);
+ wx(back,left,right);
+ wx(front,left,right,[right-width/2,.98]);
  wx(-10.25,right,.85);
  wz(right,-10.25,back);
- const upperWall=(id,z)=>{
-  const x=(left+right)/2,midY=(y+ceiling)/2;
-  editable(id,'Pared',x,midY,z,right-left,.12,(dx,dz,length)=>
-   box(x,midY,z,length??right-left,ceiling-y,.12,tint.plaster));
- };
- upperWall('p1-tabique-escalera-norte',upperLane.z1);
- upperWall('p1-tabique-escalera-sur',upperLane.z2);
  // The living room extends up to the bath; the passage follows the
  // outside edge of the stair enclosure and turns at the rear rooms.
  wz(2.42,-14.05,-10.65,[-11.55,.88],[-13.06,.88]);
@@ -156,7 +149,8 @@ export function furnishCal5({box,y,ceiling,half,frontWall,upperBack,core,arrival
   kitchenItem(1.66,.948,-12.49,.61,.025,.36,0x363532,false);
   for(const x of [1.50,1.81])for(const z of [-12.61,-12.41])kitchenItem(x,.965,z,.115,.014,.115,0x282825,false);
  });
- fixture('p1-chimenea',3.25*.78,-18.02,.65,.57,()=>{
+ editable('p1-chimenea','Chimenea',3.25*.78,y+.6,-18.02,.65,.57,(dx,dz)=>{
+  onFireplace(3.25*.78+dx,-18.02+dz);
   kitchenItem(3.25,.40,-11.90,.65,.76,.57,0x242522);
   kitchenItem(3.25,1.60,-11.99,.19,1.72,.19,0x242522);
  });

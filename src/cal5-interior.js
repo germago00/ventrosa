@@ -70,11 +70,8 @@ export function createCal5Interior(scene,env,{move,toggle,notify,story,buyHouse}
  const upperBack=-19.20+rearShift;
  const arrivalZ=back+width/2;
  const arrival=[right-width,right,back,back+width];
- const upperSize=plan.register('p1-escalera','Escalera',(left+right)/2,3.10,front-.49,right-left,.98,'fixed');
- const upperWidth=THREE.MathUtils.clamp(upperSize[4]??.98,.86,1.28);
- const upperLength=THREE.MathUtils.clamp(upperSize[3]??right-left,2.55,right-left);
- const upperLane={x1:right-upperLength,x2:right,z1:front-upperWidth,z2:front,axis:'x',direction:-1,count:15};
  const firstTurn=front-1.11,turnBack=firstTurn-width;
+ plan.register('p1-escalera','Escalera',(left+right)/2,3.10,(front+back)/2,right-left,run,'fixed');
  const flights=[
   {x1:right-width,x2:right,z1:firstTurn,z2:front,axis:'z',direction:-1,count:3},
   {x1:left+width,x2:right-width,z1:turnBack,z2:firstTurn,axis:'x',direction:-1,count:3},
@@ -129,12 +126,13 @@ export function createCal5Interior(scene,env,{move,toggle,notify,story,buyHouse}
  }
  floorWithOpening(levels[1],left,right,back,front);
  stairLanding(levels[1],arrival);
- // Separate vestibule and floor opening for the second staircase.
- floorWithOpening(levels[2],upperLane.x1,upperLane.x2,upperLane.z1,upperLane.z2);
- railX(upperLane.x1,upperLane.x2,upperLane.z2,levels[2]);
- railZ(upperLane.x2,upperLane.z1,upperLane.z2,levels[2]);
- railX(upperLane.x1,upperLane.x2,upperLane.z1,levels[2]);
- stairLanding(levels[1],[upperLane.x1,upperLane.x2,upperLane.z1,upperLane.z2]);
+ // The two flights share a footprint, with separate doors and landings.
+ floorWithOpening(levels[2],left,right,back,front);
+ stairLanding(levels[2],arrival);
+ railX(left,right,front,levels[2]);
+ railX(left,right,back,levels[2]);
+ railZ(left,back,front,levels[2]);
+ railZ(right,back+width,front,levels[2]);
  const corners=[
   [right-width,right,turnBack,firstTurn],
   [left,left+width,turnBack,firstTurn],
@@ -159,7 +157,7 @@ export function createCal5Interior(scene,env,{move,toggle,notify,story,buyHouse}
   }
  }
  buildFlights(flights,0,levels[1],corners);
- buildFlights([upperLane],levels[1],levels[2]);
+ buildFlights(flights,levels[1],levels[2],corners);
  const partition=.12,openingDepth=1.18,storeDoorBase=(woodEnd+back-.98)/2;
  const [,storeDoorShift]=plan.register('pb-puerta-almacen','Puerta',storeLeft,1.04,storeDoorBase,.20,openingDepth,'z',
   [woodEnd+openingDepth/2-storeDoorBase,back-.08-openingDepth/2-storeDoorBase]);
@@ -264,7 +262,8 @@ export function createCal5Interior(scene,env,{move,toggle,notify,story,buyHouse}
    }
   }
  }
- furnishCal5({box,y:partitionHeight,ceiling:levels[2],half,frontWall,upperBack,core,arrivalZ,upperLane,doorX,tint,editable,registerDoor:plan.register,planEdits:plan.edits,planAdded:plan.added,addLight(x,y,z){
+ const fireplace=new THREE.Vector3();
+ furnishCal5({box,y:partitionHeight,ceiling:levels[2],half,frontWall,upperBack,core,arrivalZ,doorX,tint,editable,registerDoor:plan.register,planEdits:plan.edits,planAdded:plan.added,onFireplace(x,z){fireplace.set(x,levels[1],z);},addLight(x,y,z){
   const light=new THREE.PointLight(0xffe2b9,10,5.3,1.8);
   light.position.set(x,y,z);root.add(light);
  }});
@@ -280,19 +279,30 @@ export function createCal5Interior(scene,env,{move,toggle,notify,story,buyHouse}
   });
  }
  // A low masonry oven with a recessed arched mouth and soot-dark bricks.
- const ovenX=1.86,ovenZ=-16.72,brick=[0x925941,0x9c6549,0xa77256,0x80503c];
- box(ovenX,atticY+.37,ovenZ,1.91,.74,1.66,0x897566);
- box(ovenX,atticY+.96,ovenZ-.18,1.91,.65,1.32,0x9c6549);
- box(ovenX,atticY+1.39,ovenZ-.28,1.48,.29,1.07,0x925941);
- box(ovenX-.62,atticY+1.69,ovenZ-.49,.30,.45,.31,0x80503c);
- box(ovenX,atticY+.97,ovenZ+.843,.71,.42,.025,0x292321,false);
- for(let row=0;row<5;row++){
-  for(let col=0;col<10;col++){
-   const x=(col-4.5)*.177+(row%2-.5)*.068;
-   if(row<3&&Math.abs(x)<(row===2?.29:.39))continue;
-   box(ovenX+x,atticY+.80+row*.118,ovenZ+.864,.16,.104,.057,brick[(col+2*row)%4],false);
+ const ovenX=2.90,ovenZ=-16.72,brick=[0x925941,0x9c6549,0xa77256,0x80503c];
+ editable('p2-horno','Horno',ovenX,atticY+.8,ovenZ,1.91,1.66,()=>{
+  box(ovenX,atticY+.37,ovenZ,1.91,.74,1.66,0x897566);
+  box(ovenX,atticY+.96,ovenZ-.18,1.91,.65,1.32,0x9c6549);
+  box(ovenX,atticY+1.39,ovenZ-.28,1.48,.29,1.07,0x925941);
+  box(ovenX-.62,atticY+1.69,ovenZ-.49,.30,.45,.31,0x80503c);
+  box(ovenX,atticY+.97,ovenZ+.843,.71,.42,.025,0x292321,false);
+  for(let row=0;row<5;row++){
+   for(let col=0;col<10;col++){
+    const x=(col-4.5)*.177+(row%2-.5)*.068;
+    if(row<3&&Math.abs(x)<(row===2?.29:.39))continue;
+    box(ovenX+x,atticY+.80+row*.118,ovenZ+.864,.16,.104,.057,brick[(col+2*row)%4],false);
+   }
   }
- }
+ });
+ const fire=new THREE.Group(),fireLight=new THREE.PointLight(0xff7629,0,3.5,2);
+ fire.position.copy(fireplace).add(new THREE.Vector3(0,.77,.24));
+ const flameGeometry=new THREE.ConeGeometry(.10,.29,7);
+ const flames=[0xff7432,0xffcf58,0xff9337].map((color,index)=>{
+  const flame=new THREE.Mesh(flameGeometry,new THREE.MeshBasicMaterial({color}));
+  flame.position.x=(index-1)*.083;fire.add(flame);return flame;
+ });
+ fire.add(fireLight);fire.visible=false;root.add(fire);
+ let nearFire=false;
  const batMaterial=new THREE.MeshStandardMaterial({color:0x302529,side:THREE.DoubleSide});
  const batBody=new THREE.SphereGeometry(.061,8,6);
  const wingGeometry=new THREE.BufferGeometry();
@@ -335,10 +345,8 @@ export function createCal5Interior(scene,env,{move,toggle,notify,story,buyHouse}
    if(wall.floor!==2||!id.startsWith('nueva-3593')&&!id.startsWith('nueva-e5a4')){
     box(wall.x,y,wall.z,span,2.2,.12,tint.plaster);return;
    }
-   const ovenRoom=id.startsWith('nueva-e5a4');
-   const door=ovenRoom?-1.60:.6,halfSpan=span/2;
-   const start=-halfSpan;
-   for(const [a,b] of [[start,door-.48],[door+.48,halfSpan]])
+   const door=0,halfSpan=span/2;
+   for(const [a,b] of [[-halfSpan,door-.48],[door+.48,halfSpan]])
     box(wall.x+(a+b)/2,y,wall.z,b-a,2.2,.12,tint.plaster);
    box(wall.x+door,y+1.01,wall.z,.96,.18,.12,tint.plaster);
    for(const x of [door-.46,door+.46])box(wall.x+x,y-.08,wall.z,.06,2.04,.18,tint.trim,false);
@@ -428,6 +436,11 @@ export function createCal5Interior(scene,env,{move,toggle,notify,story,buyHouse}
  };
  function interact(){
   if(inside&&exitNear){leave();return true;}
+  if(inside&&nearFire){
+   fire.visible=!fire.visible;
+   notify(fire.visible?'Has encendido la chimenea.':'Has apagado la chimenea.');
+   return true;
+  }
   if(inside||!near||dialog.open)return false;
   if(story){
    const {ownsHouse,served}=story.state();
@@ -451,11 +464,17 @@ export function createCal5Interior(scene,env,{move,toggle,notify,story,buyHouse}
    }
   }
   const [x,z]=local(player.x,player.z);
+  nearFire=inside&&Math.abs(player.y-origin.y-fireplace.y)<.8&&Math.hypot(x-fireplace.x,z-fireplace.z)<1.55;
+  if(fire.visible&&inside){
+   const t=performance.now()/1000;
+   fireLight.intensity=8+Math.sin(t*13)*1.5+Math.sin(t*19);
+   for(const [index,flame] of flames.entries())flame.scale.y=.74+Math.sin(t*17+index*2)*.24;
+  }
   near=!inside&&!vehicle&&Math.abs(x-doorX)<.90&&z>0&&z<2.1&&Math.abs(player.y-outside.y)<1.4;
   exitNear=inside&&Math.hypot(x-doorX,z-frontWall)<1.6&&Math.abs(player.y-origin.y)<.8;
-  hint.hidden=!active||!(near||exitNear);
+  hint.hidden=!active||!(near||exitNear||nearFire);
   const profile=story&&near?story.state():null;
-  hint.textContent=inside?'E · Salir a la plaza':profile&&!profile.ownsHouse?(profile.served===5?'E · Comprar Casa la Cal 5':'E · Casa la Cal 5'):'E · Entrar en Casa la Cal 5';
+  hint.textContent=nearFire?(fire.visible?'E · Apagar chimenea':'E · Encender chimenea'):inside?'E · Salir a la plaza':profile&&!profile.ownsHouse?(profile.served===5?'E · Comprar Casa la Cal 5':'E · Casa la Cal 5'):'E · Entrar en Casa la Cal 5';
  }
  function ground(x,z,y){
   if(!inside)return null;

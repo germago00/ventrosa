@@ -308,14 +308,25 @@ export function createCal5Interior(scene,env,{move,toggle,notify,story,buyHouse}
  const atticY=levels[2];
  slab(levels[1],upperLeft,-half,upperBackEdge,back+.70,tint.wood);
  slab(ceiling,upperLeft,-half,upperBackEdge,back+.70,tint.plaster);
- const enclosureHeight=ceiling-levels[1];
- box(upperLeft,levels[1]+enclosureHeight/2,(upperBackEdge+back+.60)/2,.12,enclosureHeight,back+.60-upperBackEdge,tint.plaster);
- for(const z of [upperBackEdge,back+.70])box((upperLeft+upperRight)/2,levels[1]+enclosureHeight/2,z,upperRight-upperLeft,enclosureHeight,.12,tint.plaster);
+ const enclosureHeight=ceiling-levels[1],enclosureFront=back+.70;
+ box(upperLeft,levels[1]+enclosureHeight/2,(upperBackEdge+enclosureFront)/2,.12,enclosureHeight,enclosureFront-upperBackEdge,tint.plaster);
+ for(const z of [upperBackEdge,enclosureFront])box((upperLeft+upperRight)/2,levels[1]+enclosureHeight/2,z,upperRight-upperLeft,enclosureHeight,.12,tint.plaster);
  const stairWallY=(atticY+ceiling)/2,stairWallH=ceiling-atticY;
-
-
  box(upperRight,stairWallY,(upperBackEdge+upperEntry)/2,.12,stairWallH,upperEntry-upperBackEdge,tint.plaster);
- box(upperRight,atticY+2.01,(upperEntry+upperFront)/2,.12,.19,upperFront-upperEntry,tint.plaster);
+ const upperDoorHeight=1.98;
+ box(upperRight,atticY+(upperDoorHeight+stairWallH)/2,(upperEntry+upperFront)/2,
+  .12,stairWallH-upperDoorHeight,upperFront-upperEntry,tint.plaster);
+ for(const z of [upperEntry,upperFront]){
+  box(upperRight,atticY+upperDoorHeight/2,z,.17,upperDoorHeight,.045,tint.trim,false);
+ }
+ box(upperRight,atticY+upperDoorHeight,(upperEntry+upperFront)/2,
+  .17,.045,upperFront-upperEntry,tint.trim,false);
+ const lowerThresholdStart=upperFront-.58,lowerThresholdEnd=back+.62;
+ box(upperRight,levels[1]+(2.08+levels[2]-levels[1])/2,(lowerThresholdStart+lowerThresholdEnd)/2,
+  .17,levels[2]-levels[1]-2.08,lowerThresholdEnd-lowerThresholdStart,tint.plaster);
+ for(const z of [lowerThresholdStart,lowerThresholdEnd]){
+  box(upperRight,levels[1]+1.04,z,.19,2.08,.045,tint.trim,false);
+ }
  for(const x of [-2.32,2.32]){
   editable('p2-cama-'+x,'Cama',x,atticY+.34,-1.62,1.08,1.99,()=>{
    box(x,atticY+.19,-1.62,1.08,.38,1.99,tint.wood);

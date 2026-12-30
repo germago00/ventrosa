@@ -1,5 +1,5 @@
 export function furnishCal5({box,y,ceiling,half,frontWall,upperBack,core,arrivalZ,doorX,tint,editable,registerDoor,planEdits,planAdded,onFireplace,addLight}){
- const {left,right,front,back,width}=core,wallHeight=ceiling-y-.17;
+ const {left,right,front,back}=core,wallHeight=ceiling-y-.17;
  const item=(x,h,z,w,height,d,color,solid=true)=>box(x,y+h,z,w,height,d,color,solid);
  const walls=[];
  function wall(axis,at,start,end,...doors){
@@ -62,11 +62,13 @@ export function furnishCal5({box,y,ceiling,half,frontWall,upperBack,core,arrival
  wx(bedrooms,-half,0,[-1.85,.96]);wx(bedrooms,0,half,[1.70,.98]);wz(0,bedrooms,frontWall);
  // Arrival faces the living room. Plaza bedrooms are to its right.
  wz(left,back,front);
- wz(right,back,front,[arrivalZ,.96]);
+ wz(right,back,front,[arrivalZ,.96],[front-.54,.95]);
  wx(back,left,right);
- wx(front,left,right,[right-width/2,.98]);
+ wx(front,left,right);
  wx(-10.25,right,.85);
  wz(right,-10.25,back);
+ wx(back,-half,left);
+ wz(left,-11.83,back);
  // The living room extends up to the bath; the passage follows the
  // outside edge of the stair enclosure and turns at the rear rooms.
  wz(2.42,-14.05,-10.65,[-11.55,.88],[-13.06,.88]);

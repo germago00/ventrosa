@@ -75,6 +75,7 @@ export function createCal5Interior(scene,env,{move,toggle,notify,story,buyHouse}
  const arrivalZ=back+width/2;
  const arrival=[right-width,right,back,back+width];
  const firstTurn=front-1.11,turnBack=firstTurn-width;
+ const upperEntry=front-.64;
  plan.register('p1-escalera','Escalera',(left+right)/2,3.10,(front+back)/2,right-left,run,'fixed');
  const flights=[
   {x1:right-width,x2:right,z1:firstTurn,z2:front,axis:'z',direction:-1,count:3},
@@ -166,7 +167,9 @@ export function createCal5Interior(scene,env,{move,toggle,notify,story,buyHouse}
   }
  }
  buildFlights(flights,0,levels[1],corners);
- buildFlights(flights,levels[1],levels[2],corners);
+  const upperFlights=flights.map((flight,index)=>index===0?{...flight,z2:upperEntry}:flight);
+ stairLanding(levels[1],[right-width,right,upperEntry,front]);
+ buildFlights(upperFlights,levels[1],levels[2],corners);
  const partition=.12,openingDepth=1.18,storeDoorBase=(woodEnd+back-.98)/2;
  const [,storeDoorShift]=plan.register('pb-puerta-almacen','Puerta',storeLeft,1.04,storeDoorBase,.20,openingDepth,'z',
   [woodEnd+openingDepth/2-storeDoorBase,back-.08-openingDepth/2-storeDoorBase]);
@@ -212,6 +215,8 @@ export function createCal5Interior(scene,env,{move,toggle,notify,story,buyHouse}
  // still line up with the facade, with the wide door closing the store.
  wallAlongZ(storeLeft,woodEnd,openingBack,partitionHeight,tint.brick);
  wallAlongZ(storeLeft,openingFront,back,partitionHeight,tint.brick);
+ wallAlongX(back,left,storeLeft,partitionHeight,tint.brick);
+ wallAlongZ(left,firstTurn,frontWall,partitionHeight,tint.brick);
 
  box(storeLeft,(2.08+partitionHeight)/2,storeDoorCenter,partition,partitionHeight-2.08,openingDepth,tint.brick);
  for(const z of [openingBack+.028,openingFront-.028])box(storeLeft,1.05,z,.19,2.10,.056,tint.trim,false);

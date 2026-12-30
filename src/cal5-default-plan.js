@@ -6,7 +6,7 @@ export const defaultCal5Edits={
  },
  "p1-pared-14": {
   "dx": 0,
-  "dz": 1.8,
+  "dz": 0.32,
   "length": 1.74
  },
  "p1-pared-13": {
@@ -23,8 +23,7 @@ export const defaultCal5Edits={
   "dz": 0
  },
  "pb-puerta-lenero": {
-  "dx": -0.55,
-  "dz": 0
+  "dx": 0
  },
  "pb-escalera": {
   "length": 4.15
@@ -104,13 +103,13 @@ export const defaultCal5Edits={
   "dz": -2.5
  },
  "p1-retrete": {
-  "dx": 0.6,
-  "dz": -0.75,
+  "dx": 0.07,
+  "dz": -0.28,
   "rotation": 3.141592653589793
  },
  "p1-cisterna": {
-  "dx": 0.6,
-  "dz": -0.31,
+  "dx": 0.07,
+  "dz": 0.16,
   "rotation": 0
  },
  "p1-encimera": {
@@ -134,55 +133,12 @@ export const defaultCal5Edits={
   "rotation": 1.5707963267948966
  },
  "pb-puerta-almacen": {
-  "dx": 0,
-  "dz": 2.95
+  "dz": 0
  },
  "p2-horno": {
   "rotation": 1.5707963267948966,
   "dx": -5.8,
   "dz": 2.4
- },
- "pieza-201": {
-  "dx": 0,
-  "dz": -0.1
- },
- "pieza-188": {
-  "dx": -1.4,
-  "dz": 0
- },
- "pieza-184": {
-  "dx": -1.3,
-  "dz": 0
- },
- "pieza-183": {
-  "dx": -1.45,
-  "dz": 0
- },
- "pieza-195": {
-  "dx": -1.15,
-  "dz": 0.1
- },
- "pieza-197": {
-  "dx": -0.9,
-  "dz": 0
- },
- "pieza-189": {
-  "dx": -0.8,
-  "dz": -0.05
- },
- "pieza-140": {
-  "dx": 0.25,
-  "dz": 3.3
- },
- "nueva-a38cdcab-80b1-42b6-810e-e2ad474dde94": {
-  "added": true,
-  "floor": 0,
-  "x": 0,
-  "z": -9.281666666666666,
-  "length": 2,
-  "width": 0.12,
-  "dx": 1.25,
-  "dz": 3.6
  },
  "p1-pared-12": {
   "dx": 0.05,

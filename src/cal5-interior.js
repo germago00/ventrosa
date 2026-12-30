@@ -7,7 +7,7 @@ import {revillaEdges} from './revilla.js';
 const accessDigest='4595228d4c7b0f3051129453e125b575481d7d5d4d9353ac7e7ced6261568485';
 const levels=[0,2.84,5.48], ceiling=7.58;
 const half=3.78,frontWall=-.13;
-const hallDepth=5.46,woodDepth=18.84*2/3,storeDepth=26.12*2/3+.80;
+const hallDepth=5.46,woodDepth=18.84*2/3,storeDepth=26.12*2/3;
 const hallEnd=frontWall-hallDepth,woodEnd=hallEnd-woodDepth,rearWall=frontWall-storeDepth;
 const partitionHeight=levels[1];
 
@@ -31,7 +31,7 @@ export function createCal5Interior(scene,env,{move,toggle,notify,story,buyHouse}
  }
  const stairMesh={positions:[],faces:[],indices:new Map()};
  const wallRotation={x:0,y:Math.sin(angle/2),z:0,w:Math.cos(angle/2)};
- const tint={plaster:0xe9dfca,wood:0x9d784f,trim:0x5e4936,stone:0xb4a38c,rail:0x493d32,brick:0xb49b82};
+ const tint={plaster:0xe9dfca,wood:0x9d784f,trim:0x5e4936,stone:0xb4a38c,brick:0xb49b82};
  function box(x,y,z,w,h,d,color,solid=true){
   if(w<=0||h<=0||d<=0)return;
   const id='pieza-'+boxIndex++;
@@ -67,7 +67,7 @@ export function createCal5Interior(scene,env,{move,toggle,notify,story,buyHouse}
  const stairSize=plan.register('pb-escalera','Escalera',.055+stairShift,.45,hallEnd-2.25,2.99,4.50,'fixed');
  const run=THREE.MathUtils.clamp(stairSize[3]??4.50,4.20,5.50);
  const lane=THREE.MathUtils.clamp(stairSize[4]??1.10,.96,1.23);
- const storeLeft=-.82;
+ const storeLeft=-1.44;
  const core={left:-1.44+stairShift,right:1.55+stairShift,back:hallEnd-run,front:hallEnd,width:lane};
  const {left,right,back,front,width}=core;
  const [,rearShift]=plan.register('borde-fondo-p1','Borde del fondo',0,levels[1]+1,-19.20,half*2,.24,'z',[-6,1.30]);
@@ -78,7 +78,7 @@ export function createCal5Interior(scene,env,{move,toggle,notify,story,buyHouse}
  const upperFront=back-.22,upperBackEdge=upperFront-run;
  const upperEntry=upperFront-1.10;
  const upperRight=-half,upperLeft=upperRight-(right-left);
- const lowerWest=-half-1.40;
+ const lowerWest=-half;
  plan.register('p1-escalera','Escalera',(left+right)/2,3.10,(front+back)/2,right-left,run,'fixed');
  const flights=[
   {x1:right-width,x2:right,z1:firstTurn,z2:front,axis:'z',direction:-1,count:3},
@@ -112,15 +112,6 @@ export function createCal5Interior(scene,env,{move,toggle,notify,story,buyHouse}
   box((x1+x2)/2,y-.085,(z1+z2)/2,x2-x1,.17,z2-z1,tint.wood,false);
   walkable(landingRect(rect),y,y);
  };
- const railHeight=.83;
- const railX=(x1,x2,z,y)=>{
-  box((x1+x2)/2,y+railHeight,z,x2-x1,.062,.067,tint.rail);
-  for(let x=x1+.07;x<x2;x+=.22)box(x,y+railHeight/2,z,.034,railHeight,.036,tint.rail,false);
- };
- const railZ=(x,z1,z2,y)=>{
-  box(x,y+railHeight,(z1+z2)/2,.067,.062,z2-z1,tint.rail);
-  for(let z=z1+.07;z<z2;z+=.22)box(x,y+railHeight/2,z,.036,railHeight,.034,tint.rail,false);
- };
  slab(0,lowerWest,half,rearWall,frontWall,tint.stone);
  slab(0,storeLeft,half,woodEnd,rearWall,tint.stone);
  slab(ceiling,-half,half,upperBack,frontWall,tint.plaster);
@@ -144,9 +135,9 @@ export function createCal5Interior(scene,env,{move,toggle,notify,story,buyHouse}
  slab(levels[2],upperLeft,-half,upperBack,upperBackEdge,tint.wood);
  slab(levels[2],upperLeft,-half,upperFront,frontWall,tint.wood);
 
- railX(left,right,front,levels[2]);
- railX(left,right,back,levels[2]);
- railZ(left,back,front,levels[2]);
+ const capHeight=ceiling-levels[2],capY=levels[2]+capHeight/2;
+ for(const z of [back,front])box((left+right)/2,capY,z,right-left,capHeight,.12,tint.plaster);
+ for(const x of [left,right])box(x,capY,(back+front)/2,.12,capHeight,front-back,tint.plaster);
 
  const corners=[
   [right-width,right,turnBack,firstTurn],
@@ -199,12 +190,12 @@ export function createCal5Interior(scene,env,{move,toggle,notify,story,buyHouse}
  };
  const woodDoorRight=half-.085;
  const hallOpeningLeft=right-width;
- const hallOpeningRight=Math.max(doorX+.52,right+.70);
- wallAlongX(front,-half,hallOpeningLeft);
+ const hallOpeningRight=right;
+ wallAlongX(front,lowerWest,hallOpeningLeft);
  frame(front,hallOpeningLeft,hallOpeningRight);
  const woodDoorWidth=.88,woodDoorCenter=woodDoorRight-woodDoorWidth/2;
  const [woodDoorShift]=plan.register('pb-puerta-lenero','Puerta',woodDoorCenter,1.04,front,woodDoorWidth,.20,'x',
-  [hallOpeningRight+.08+woodDoorWidth/2-woodDoorCenter,half-woodDoorWidth/2-woodDoorCenter]);
+  [right+.18+woodDoorWidth/2-woodDoorCenter,half-woodDoorWidth/2-woodDoorCenter]);
  const woodDoorLeft=woodDoorCenter+woodDoorShift-woodDoorWidth/2;
  const woodDoorEnd=woodDoorLeft+woodDoorWidth;
  wallAlongX(front,hallOpeningRight,woodDoorLeft);
@@ -229,6 +220,7 @@ export function createCal5Interior(scene,env,{move,toggle,notify,story,buyHouse}
  // still line up with the facade, with the wide door closing the store.
  wallAlongZ(storeLeft,woodEnd,openingBack,partitionHeight,tint.brick);
  wallAlongZ(storeLeft,openingFront,back,partitionHeight,tint.brick);
+ wallAlongZ(storeLeft,front,frontWall,partitionHeight,tint.brick);
  wallAlongX(back,left,storeLeft,partitionHeight,tint.brick);
  wallAlongZ(left,firstTurn,frontWall,partitionHeight,tint.brick);
 
@@ -260,7 +252,7 @@ export function createCal5Interior(scene,env,{move,toggle,notify,story,buyHouse}
   if(x>0)box(x,(height+partitionHeight)/2,(frontWall+upperBack)/2,.17,height-partitionHeight,frontWall-upperBack,tint.plaster);
   else{
    for(const [base,end,a,b] of [
-    [levels[1],levels[2],upperBack,upperFront-.48],[levels[1],levels[2],back+.48,frontWall],
+    [levels[1],levels[2],upperBack,upperFront-.58],[levels[1],levels[2],back+.62,frontWall],
     [levels[2],height,upperBack,upperEntry],[levels[2],height,upperFront,frontWall],
    ])box(x,(base+end)/2,(a+b)/2,.17,end-base,b-a,tint.plaster);
   }
@@ -314,14 +306,14 @@ export function createCal5Interior(scene,env,{move,toggle,notify,story,buyHouse}
  }});
  const bats=[];
  const atticY=levels[2];
- slab(levels[1],upperLeft,-half,upperBackEdge,back+.60,tint.wood);
- slab(ceiling,upperLeft,-half,upperBackEdge,back+.60,tint.plaster);
+ slab(levels[1],upperLeft,-half,upperBackEdge,back+.70,tint.wood);
+ slab(ceiling,upperLeft,-half,upperBackEdge,back+.70,tint.plaster);
  const enclosureHeight=ceiling-levels[1];
  box(upperLeft,levels[1]+enclosureHeight/2,(upperBackEdge+back+.60)/2,.12,enclosureHeight,back+.60-upperBackEdge,tint.plaster);
- for(const z of [upperBackEdge,back+.60])box((upperLeft+upperRight)/2,levels[1]+enclosureHeight/2,z,upperRight-upperLeft,enclosureHeight,.12,tint.plaster);
+ for(const z of [upperBackEdge,back+.70])box((upperLeft+upperRight)/2,levels[1]+enclosureHeight/2,z,upperRight-upperLeft,enclosureHeight,.12,tint.plaster);
  const stairWallY=(atticY+ceiling)/2,stairWallH=ceiling-atticY;
 
- box(upperLeft,stairWallY,(upperBackEdge+upperFront)/2,.12,stairWallH,upperFront-upperBackEdge,tint.plaster);
+
  box(upperRight,stairWallY,(upperBackEdge+upperEntry)/2,.12,stairWallH,upperEntry-upperBackEdge,tint.plaster);
  box(upperRight,atticY+2.01,(upperEntry+upperFront)/2,.12,.19,upperFront-upperEntry,tint.plaster);
  for(const x of [-2.32,2.32]){

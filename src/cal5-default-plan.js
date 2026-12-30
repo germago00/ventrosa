@@ -19,19 +19,19 @@ export const defaultCal5Edits={
   "floor": 1,
   "x": 0,
   "z": -9.6775,
-  "length": 2.92,
+  "length": 2.99,
   "width": 0.12,
   "dx": -0.64,
-  "dz": -2.15
+  "dz": -2.1825
  },
  "p1-pared-0": {
-  "dx": 0.65,
+  "dx": 0.54,
   "dz": 0,
-  "length": 2.3
+  "length": 2.7
  },
  "p1-pared-0-puerta-0": {
   "host": "p1-pared-0",
-  "offset": 0.275
+  "offset": 0.385
  },
  "nueva-3593f853-f98d-494b-b178-873215ae3a13": {
   "added": true,
@@ -119,10 +119,28 @@ export const defaultCal5Edits={
   "floor": 1,
   "x": 0,
   "z": -9.6775,
-  "length": 1.7,
+  "length": 1.53,
   "width": 0.12,
   "dx": -2.55,
-  "dz": 5.1,
+  "dz": 5.0625,
   "rotation": 1.5707963267948966
+ },
+ "p1-pared-12": {
+  "dz": -0.03
+ },
+ "p1-pared-8": {
+  "dz": -1.42,
+  "length": 0.78
+ },
+ "p1-pared-16": {
+  "dz": 0.29
+ },
+ "nueva-cierre-dormitorio-p1": {
+  "added": true,
+  "floor": 1,
+  "x": -3.165,
+  "z": -5.38,
+  "length": 1.23,
+  "width": 0.12
  }
 };

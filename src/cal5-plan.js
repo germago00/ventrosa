@@ -2,7 +2,7 @@ import {defaultCal5Edits} from './cal5-default-plan.js';
 import {showCal5Plan} from './cal5-plan-ui.js';
 export function createCal5Plan(){
  const enabled=['localhost','127.0.0.1','[::1]'].includes(location.hostname);
- const key='ventrosa.cal5.plano.v2',items=new Map(),floors=[];
+ const key='ventrosa.cal5.plano.v3',items=new Map(),floors=[];
  let edits=defaultCal5Edits;
  if(enabled)try{edits=JSON.parse(localStorage.getItem(key))||defaultCal5Edits;}catch{}
  function register(id,label,x,y,z,w,d,axis='both',bounds){

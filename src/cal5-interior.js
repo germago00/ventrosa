@@ -18,7 +18,7 @@ export function createCal5Interior(scene,env,{move,toggle,notify,story,buyHouse}
  const point=(x,y,z)=>({x:origin.x+co*x+si*z,y:origin.y+y,z:origin.z-si*x+co*z});
  const local=(x,z)=>[(x-origin.x)*co-(z-origin.z)*si,(x-origin.x)*si+(z-origin.z)*co];
  const doorX=edge.len*.25,storeDoorX=-doorX;
- const windows=[4.20,6.25].flatMap((y,index)=>[-doorX,doorX].map(x=>({x,y,width:index?.44:.51,height:index?.32:.85})));
+ const windows=[...[-doorX,doorX].map(x=>({x,y:4.20,width:.51,height:.85})),{x:0,y:6.62,width:.51,height:.49}];
  const root=dynamicObject(new THREE.Group(),'Casa la Cal 5 · interior');
  root.position.copy(origin);root.rotation.y=angle;root.visible=false;scene.add(root);
  const parts=[],solids=[],handles=new Set(),boxes=[],plan=createCal5Plan();
@@ -62,16 +62,18 @@ export function createCal5Interior(scene,env,{move,toggle,notify,story,buyHouse}
  const stairSize=plan.register('pb-escalera','Escalera',.055,.45,hallEnd-2.25,2.99,4.50,'fixed');
  const run=THREE.MathUtils.clamp(stairSize[3]??4.50,4.20,5.50);
  const lane=THREE.MathUtils.clamp(stairSize[4]??1.10,.96,1.23);
- const core={left:-1.44,right:1.55,back:hallEnd-run,front:hallEnd,width:lane};
+ const storeLeft=-1.44;
+ const core={left:-half+.12,right:-half+3.11,back:hallEnd-run,front:hallEnd,width:lane};
  const {left,right,back,front,width}=core;
  const [,rearShift]=plan.register('borde-fondo-p1','Borde del fondo',0,levels[1]+1,-19.20,half*2,.24,'z',[-6,1.30]);
  const upperBack=-19.20+rearShift;
  const arrivalZ=back+width/2;
  const arrival=[right-width,right,back,back+width];
- const upperSize=plan.register('p1-escalera','Escalera',(left+right)/2,3.10,front-.49,right-left,.98,'fixed');
- const upperWidth=THREE.MathUtils.clamp(upperSize[4]??.98,.86,1.28);
- const upperLength=THREE.MathUtils.clamp(upperSize[3]??right-left,2.55,right-left);
- const upperLane={x1:right-upperLength,x2:right,z1:front-upperWidth,z2:front,axis:'x',direction:-1,count:15};
+ const upperSize=plan.register('p1-escalera','Escalera',left+.55,4.0,back-2.22,1.10,4.44,'fixed');
+ const upperWidth=THREE.MathUtils.clamp(upperSize[4]??1.10,.96,1.28);
+ const upperLength=THREE.MathUtils.clamp(upperSize[3]??4.44,4.20,4.65);
+ const upperStart=back-1.10;
+ const upperLane={x1:left,x2:left+upperWidth,z1:upperStart-upperLength,z2:upperStart,axis:'z',direction:-1,count:16};
  const firstTurn=front-1.11,turnBack=firstTurn-width;
  const flights=[
   {x1:right-width,x2:right,z1:firstTurn,z2:front,axis:'z',direction:-1,count:3},
@@ -115,10 +117,10 @@ export function createCal5Interior(scene,env,{move,toggle,notify,story,buyHouse}
   for(let z=z1+.07;z<z2;z+=.22)box(x,y+railHeight/2,z,.036,railHeight,.034,tint.rail,false);
  };
  slab(0,-half,half,rearWall,frontWall,tint.stone);
- slab(0,left,half,woodEnd,rearWall,tint.stone);
+ slab(0,storeLeft,half,woodEnd,rearWall,tint.stone);
  slab(ceiling,-half,half,upperBack,frontWall,tint.plaster);
  slab(partitionHeight,-half,half,rearWall,upperBack,tint.stone);
- slab(partitionHeight,left,half,woodEnd,rearWall,tint.stone);
+ slab(partitionHeight,storeLeft,half,woodEnd,rearWall,tint.stone);
  function floorWithOpening(y,x1,x2,z1,z2){
   slab(y,-half,x1,upperBack,frontWall,tint.wood);
   slab(y,x2,half,upperBack,frontWall,tint.wood);
@@ -128,11 +130,11 @@ export function createCal5Interior(scene,env,{move,toggle,notify,story,buyHouse}
  floorWithOpening(levels[1],left,right,back,front);
  stairLanding(levels[1],arrival);
  // Separate vestibule and floor opening for the second staircase.
- floorWithOpening(levels[2],upperLane.x1,right,upperLane.z1,upperLane.z2);
- railX(left,right,upperLane.z1,levels[2]);
- railX(left,right,upperLane.z2,levels[2]);
- railZ(right,upperLane.z1,upperLane.z2,levels[2]);
- stairLanding(levels[1],[upperLane.x1,right,upperLane.z1,upperLane.z2]);
+ floorWithOpening(levels[2],upperLane.x1,upperLane.x2,upperLane.z1,upperLane.z2);
+ railX(upperLane.x1,upperLane.x2,upperLane.z2,levels[2]);
+ railZ(upperLane.x2,upperLane.z1,upperLane.z2,levels[2]);
+ railZ(upperLane.x1,upperLane.z1,upperLane.z2,levels[2]);
+ stairLanding(levels[1],[upperLane.x1,upperLane.x2,upperLane.z1,upperLane.z2]);
  const corners=[
   [right-width,right,turnBack,firstTurn],
   [left,left+width,turnBack,firstTurn],
@@ -160,7 +162,7 @@ export function createCal5Interior(scene,env,{move,toggle,notify,story,buyHouse}
  buildFlights([upperLane],levels[1],levels[2]);
  const partition=.12,openingDepth=1.18,storeDoorBase=(woodEnd+back-.98)/2;
  const [,storeDoorShift]=plan.register('pb-puerta-almacen','Puerta',left,1.04,storeDoorBase,.20,openingDepth,'z',
-  [woodEnd+openingDepth/2-storeDoorBase,back-openingDepth/2-storeDoorBase]);
+  [woodEnd+openingDepth/2-storeDoorBase,back-.08-openingDepth/2-storeDoorBase]);
  const storeDoorCenter=storeDoorBase+storeDoorShift;
  const openingBack=storeDoorCenter-openingDepth/2,openingFront=storeDoorCenter+openingDepth/2;
  const wallAlongZ=(x,a,b,h=partitionHeight,color=tint.plaster)=>box(x,h/2,(a+b)/2,partition,h,b-a,color);
@@ -172,7 +174,7 @@ export function createCal5Interior(scene,env,{move,toggle,notify,story,buyHouse}
   box((a+b)/2,2.08,z,width,.064,.19,tint.trim,false);
  };
  const woodDoorRight=half-.085;
- wallAlongX(front,left,right-width);
+ wallAlongX(front,-half,right-width);
  frame(front,right-width,right);
  const woodDoorWidth=.88,woodDoorCenter=woodDoorRight-woodDoorWidth/2;
  const [woodDoorShift]=plan.register('pb-puerta-lenero','Puerta',woodDoorCenter,1.04,front,woodDoorWidth,.20,'x',
@@ -192,12 +194,13 @@ export function createCal5Interior(scene,env,{move,toggle,notify,story,buyHouse}
  wallAlongZ(entryWallX,firstTurn+.13,front);
  // The passage sits halfway along the shared wall. Outside, the two doors
  // still line up with the facade, with the wide door closing the store.
- wallAlongZ(left,woodEnd,openingBack,partitionHeight,tint.brick);
- wallAlongZ(left,openingFront,frontWall,partitionHeight,tint.brick);
- box(left,(2.08+partitionHeight)/2,storeDoorCenter,partition,partitionHeight-2.08,openingDepth,tint.brick);
- for(const z of [openingBack+.028,openingFront-.028])box(left,1.05,z,.19,2.10,.056,tint.trim,false);
- box(left,2.08,storeDoorCenter,.19,.064,openingDepth,tint.trim,false);
- wallAlongX(woodEnd,left,half,partitionHeight,tint.brick);
+ wallAlongZ(storeLeft,woodEnd,openingBack,partitionHeight,tint.brick);
+ wallAlongZ(storeLeft,openingFront,back,partitionHeight,tint.brick);
+ wallAlongZ(storeLeft,front,frontWall,partitionHeight,tint.brick);
+ box(storeLeft,(2.08+partitionHeight)/2,storeDoorCenter,partition,partitionHeight-2.08,openingDepth,tint.brick);
+ for(const z of [openingBack+.028,openingFront-.028])box(storeLeft,1.05,z,.19,2.10,.056,tint.trim,false);
+ box(storeLeft,2.08,storeDoorCenter,.19,.064,openingDepth,tint.trim,false);
+ wallAlongX(woodEnd,storeLeft,half,partitionHeight,tint.brick);
 
  const logColors=[0x9d7b55,0xa7835a,0x765741];
  for(const z of [woodEnd+.28,woodEnd+2.35,woodEnd+4.4]){
@@ -221,7 +224,7 @@ export function createCal5Interior(scene,env,{move,toggle,notify,story,buyHouse}
   box(x,partitionHeight/2,(frontWall+rearWall)/2,.17,partitionHeight,frontWall-rearWall,tint.plaster);
   box(x,(height+partitionHeight)/2,(frontWall+upperBack)/2,.17,height-partitionHeight,frontWall-upperBack,tint.plaster);
  }
- box((left-half)/2,partitionHeight/2,rearWall,left+half,partitionHeight,.18,tint.plaster);
+ box((storeLeft-half)/2,partitionHeight/2,rearWall,storeLeft+half,partitionHeight,.18,tint.plaster);
  box(half,partitionHeight/2,(woodEnd+rearWall)/2,.17,partitionHeight,rearWall-woodEnd,tint.plaster);
  const rearWindowX=[-1.86,1.88];
  box(0,(height+levels[2])/2,upperBack,half*2,height-levels[2],.18,tint.plaster);
@@ -263,10 +266,81 @@ export function createCal5Interior(scene,env,{move,toggle,notify,story,buyHouse}
   const light=new THREE.PointLight(0xffe2b9,10,5.3,1.8);
   light.position.set(x,y,z);root.add(light);
  }});
+ const bats=[];
+ const atticY=levels[2];
+ for(const x of [-2.32,2.32]){
+  editable('p2-cama-'+x,'Cama',x,atticY+.34,-1.62,1.08,1.99,()=>{
+   box(x,atticY+.19,-1.62,1.08,.38,1.99,tint.wood);
+   box(x,atticY+.42,-1.62,1.06,.16,1.94,0xddd0b6);
+   box(x,atticY+.52,-1.90,1.02,.08,1.37,0x83705b,false);
+   box(x,atticY+.53,-.94,.83,.13,.36,0xe8dfce,false);
+   box(x,atticY+.48,-.64,1.12,.96,.095,tint.trim);
+  });
+ }
+ // A low masonry oven with a recessed arched mouth and soot-dark bricks.
+ const ovenX=1.86,ovenZ=-16.72,brick=[0x925941,0x9c6549,0xa77256,0x80503c];
+ box(ovenX,atticY+.37,ovenZ,1.91,.74,1.66,0x897566);
+ box(ovenX,atticY+.96,ovenZ-.18,1.91,.65,1.32,0x9c6549);
+ box(ovenX,atticY+1.39,ovenZ-.28,1.48,.29,1.07,0x925941);
+ box(ovenX-.62,atticY+1.69,ovenZ-.49,.30,.45,.31,0x80503c);
+ box(ovenX,atticY+.97,ovenZ+.843,.71,.42,.025,0x292321,false);
+ for(let row=0;row<5;row++){
+  for(let col=0;col<10;col++){
+   const x=(col-4.5)*.177+(row%2-.5)*.068;
+   if(row<3&&Math.abs(x)<(row===2?.29:.39))continue;
+   box(ovenX+x,atticY+.80+row*.118,ovenZ+.864,.16,.104,.057,brick[(col+2*row)%4],false);
+  }
+ }
+ const batMaterial=new THREE.MeshStandardMaterial({color:0x302529,side:THREE.DoubleSide});
+ const batBody=new THREE.SphereGeometry(.061,8,6);
+ const wingGeometry=new THREE.BufferGeometry();
+ wingGeometry.setAttribute('position',new THREE.Float32BufferAttribute([
+  0,0,.03,.13,.025,.085,.29,0,-.02, .29,0,-.02,.15,0,-.065,0,0,.03,
+  .15,0,-.065,.082,0,-.11,0,0,.03,
+ ],3));
+ wingGeometry.computeVertexNormals();
+ for(let i=0;i<2;i++){
+  const bat=new THREE.Group(),body=new THREE.Mesh(batBody,batMaterial);
+  body.scale.z=1.45;bat.add(body);
+  const wings=[1,-1].map(side=>{
+   const wing=new THREE.Mesh(wingGeometry,batMaterial);
+   wing.scale.x=side;bat.add(wing);return wing;
+  });
+  bats.push({bat,wings});root.add(bat);
+ }
+ // Surface relief and beams sit inside the walls, clear of the doorways.
+ for(const z of [-17,-14.5,-12,-9.5,-7]){
+  box(-2.61,2.67,z,2.27,.23,.22,tint.trim,false);
+  if(z>woodEnd)box(1.55,2.67,z,4.38,.23,.22,0x59402d,false);
+ }
+ for(const x of [-half+.10,half-.10]){
+  const end=x<0?-10.05:-6.05;
+  for(let row=0;row<9;row++){
+   for(let z=(x<0?rearWall:woodEnd)+.32+row%2*.18;z<end;z+=.51){
+    const variation=Math.abs(Math.round(z*71)+row*53)%7;
+    if(variation===0)continue;
+    box(x,.15+row*.268,z,.035,.15+variation*.012,.37+variation*.014,
+     [0x9f9077,0xb0a18a,0xaca089,0xb9a98e,0x928571,0xbaa990,0xa3957f][variation],false);
+   }
+  }
+ }
+
  for(const [id,wall] of plan.added){
   if(![0,2].includes(wall.floor)||![wall.x,wall.z].every(Number.isFinite))continue;
   const y=levels[wall.floor]+1.10;
-  editable(id,'Pared',wall.x,y,wall.z,2,.12,(dx,dz,length)=>box(wall.x,y,wall.z,length??2,2.2,.12,tint.plaster));
+  editable(id,'Pared',wall.x,y,wall.z,2,.12,(dx,dz,length)=>{
+   const span=length??2;
+   if(wall.floor!==2||!id.startsWith('nueva-3593')&&!id.startsWith('nueva-e5a4')){
+    box(wall.x,y,wall.z,span,2.2,.12,tint.plaster);return;
+   }
+   const ovenRoom=id.startsWith('nueva-e5a4');
+   const door=ovenRoom?-1.60:.6,halfSpan=span/2;
+   const start=ovenRoom?upperLane.x2-wall.x-dx:-halfSpan;
+   for(const [a,b] of [[start,door-.48],[door+.48,halfSpan]])
+    box(wall.x+(a+b)/2,y,wall.z,b-a,2.2,.12,tint.plaster);
+   box(wall.x+door,y+1.01,wall.z,.96,.18,.12,tint.plaster);
+   for(const x of [door-.46,door+.46])box(wall.x+x,y-.08,wall.z,.06,2.04,.18,tint.trim,false);
+  });
  }
  if(plan.enabled){
   const button=document.createElement('button');
@@ -304,7 +378,7 @@ export function createCal5Interior(scene,env,{move,toggle,notify,story,buyHouse}
       float calX=dot(calRelative,calRight),calZ=dot(calRelative,calOut),calY=calWorld.y-calBase;
       if(abs(calX)<3.81&&calZ<-.18&&calY>-.17){
        if(calZ>${(rearWall-.06).toFixed(3)}&&calY<${(partitionHeight+.03).toFixed(3)})discard;
-       if(calX>${left.toFixed(3)}&&calZ>${(woodEnd-.06).toFixed(3)}&&calY<${(partitionHeight+.03).toFixed(3)})discard;
+       if(calX>${storeLeft.toFixed(3)}&&calZ>${(woodEnd-.06).toFixed(3)}&&calY<${(partitionHeight+.03).toFixed(3)})discard;
        if(calZ>${(upperBack-.06).toFixed(3)}&&calY<7.63)discard;
       }
       if(calY>3.80&&calY<4.83&&calZ<${(upperBack+.11).toFixed(2)}&&calZ>${(upperBack-1.9).toFixed(2)}&&(abs(calX+1.86)<.46||abs(calX-1.88)<.46))discard;
@@ -364,6 +438,16 @@ export function createCal5Interior(scene,env,{move,toggle,notify,story,buyHouse}
  }
  hint.onclick=interact;
  function update(player,active,vehicle){
+  if(inside){
+   const time=performance.now()/1000;
+   for(const [index,{bat,wings}] of bats.entries()){
+    const phase=time*(1.55+index*.17)+index*2.7;
+    bat.position.set(1.15+Math.cos(phase)*1.45,atticY+1.65+Math.sin(phase*2)*.13,-15.65+Math.sin(phase)*2.1);
+    bat.rotation.y=-phase;
+    wings[0].rotation.z=Math.sin(time*28+index)*.78;
+    wings[1].rotation.z=-wings[0].rotation.z;
+   }
+  }
   const [x,z]=local(player.x,player.z);
   near=!inside&&!vehicle&&Math.abs(x-doorX)<.90&&z>0&&z<2.1&&Math.abs(player.y-outside.y)<1.4;
   exitNear=inside&&Math.hypot(x-doorX,z-frontWall)<1.6&&Math.abs(player.y-origin.y)<.8;

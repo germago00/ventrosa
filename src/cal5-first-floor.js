@@ -58,24 +58,17 @@ export function furnishCal5({box,y,ceiling,half,frontWall,upperBack,core,arrival
   }
  }
  const wx=(...args)=>wall('x',...args),wz=(...args)=>wall('z',...args);
- const bedrooms=-3.85,rearRooms=-14.05,upperDoor=(upperLane.z1+upperLane.z2)/2;
+ const bedrooms=-3.85,rearRooms=-14.05;
  wx(bedrooms,-half,0,[-1.85,.96]);wx(bedrooms,0,half,[1.70,.98]);wz(0,bedrooms,frontWall);
  // Arrival faces the living room. Plaza bedrooms are to its right.
- wz(left,back,front);wz(right,back,front,[arrivalZ,.88],[upperDoor,.88]);
- wx(back,-half,right);
+ wz(left,back,front);
+ wz(right,back,front,[arrivalZ,.92]);
+ wx(back,left,right,[(left+right)/2,right-left-.24]);
  wx(front,left,right);
- // Finish the rear of the stair enclosure as a service block. The route
- // to the other rooms stays on the living-room side of the enclosure.
- wx(-10.25,-half,right);
- wz(right,-10.25,back);
-
- const upperWall=(id,z)=>{
-  const x=(left+right)/2,midY=(y+ceiling)/2;
-  editable(id,'Pared',x,midY,z,right-left,.12,(dx,dz,length)=>
-   box(x,midY,z,length??right-left,ceiling-y,.12,tint.plaster));
- };
- upperWall('p1-tabique-escalera-norte',upperLane.z1);
- upperWall('p1-tabique-escalera-sur',upperLane.z2);
+ // Keep the new upper flight against the left exterior wall, with
+ // a clear entrance at its front end and the living room open.
+ wz(upperLane.x2,upperLane.z1,upperLane.z2);
+ wx(upperLane.z1,left,upperLane.x2);
  // The living room extends up to the bath; the passage follows the
  // outside edge of the stair enclosure and turns at the rear rooms.
  wz(2.42,-14.05,-10.65,[-11.55,.88],[-13.06,.88]);
@@ -84,7 +77,7 @@ export function furnishCal5({box,y,ceiling,half,frontWall,upperBack,core,arrival
  wx(-14.05,2.42,half);
  wz(-2.14,-12.15,-10.25,[-11.14,.88]);
  wx(-12.15,-half,-2.14);
- wx(rearRooms,-half,0,[-1.28,.96]);
+ wx(rearRooms,upperLane.x2,0,[-1.28,.96]);
  wx(rearRooms,0,2.18,[1.15,.94]);
  wz(0,upperBack,rearRooms);
 
@@ -128,7 +121,12 @@ export function furnishCal5({box,y,ceiling,half,frontWall,upperBack,core,arrival
    item(x+w/2,.13+row*.251,frontWall-.115,w,.24,.055,row%3?0xa99881:0xb7aa94,false);
   }
  }
- bed(-2.74,-1.51,1.39,0x77836d,true);bed(.72,-1.54,.91,0x71879a);
+ bed(-2.74,-1.51,1.39,0x77836d,true);fixture('p1-mesa-comedor',1.72,-1.84,1.42,.85,()=>{
+  item(1.72,.76,-1.84,1.42,.10,.85,tint.wood);
+  for(const x of [1.12,2.32])for(const z of [-2.16,-1.52])item(x,.35,z,.085,.70,.085,tint.trim);
+ });
+ chair(1.72,-.93,0x84634f,1);
+ chair(1.72,-2.76,0x84634f,-1);
  for(const h of [.30,.72,1.14,1.56,1.98])item(3.43,h,-1.32,.42,.055,1.22,tint.wood);
  for(const z of [-1.94,-.70])item(3.43,1.02,z,.42,2.04,.054,tint.trim);
  chair(3.12,-6.60,0x84634f,1);chair(3.12,-9.31,0x84634f,-1);
@@ -137,7 +135,11 @@ export function furnishCal5({box,y,ceiling,half,frontWall,upperBack,core,arrival
   item(3.47,.574,-11.50,.43,.025,1.08,0xbcc9c5,false);
  });
  fixture('p1-lavabo-bano',2.99,-10.99,.48,.44,()=>sink(2.99,-10.99,.48));
- fixture('p1-lavabo-aseo',-2.90,-10.57,.48,.44,()=>sink(-2.90,-10.57,.48));
+ fixture('p1-lavabo-aseo',-2.90,-10.57,.48,.44,()=>{
+  sink(-2.90,-10.57,.48);
+  item(-3.29,1.48,-10.57,.055,.62,.48,tint.trim,false);
+  item(-3.25,1.48,-10.57,.027,.53,.39,0x9cadad,false);
+ });
  fixture('p1-retrete',-3.33,-11.46,.37,.52,()=>item(-3.33,.24,-11.46,.37,.45,.52,0xe8e5db));
  fixture('p1-cisterna',-3.33,-11.68,.38,.18,()=>item(-3.33,.53,-11.68,.38,.43,.18,0xe6e1d7));
  const kitchenItem=(x,h,z,...params)=>item(x*.78,h,z-6.12,...params);
